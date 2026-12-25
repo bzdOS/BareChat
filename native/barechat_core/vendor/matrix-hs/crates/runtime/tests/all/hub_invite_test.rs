@@ -1,5 +1,5 @@
 // START_AI_HEADER
-// MODULE: crates/runtime/tests/hub_invite_test.rs
+// MODULE: crates/runtime/tests/all/hub_invite_test.rs
 // PURPOSE: Invites of a node: one code admits one device once; expired, foreign,
 //          revoked and conflicting ones are refused; neither the command's
 //          output nor the log shows a code or a key.
@@ -11,8 +11,8 @@
 use runtime::hub_invite::{self as invite, Refusal};
 use std::path::{Path, PathBuf};
 
-fn dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("hub-invite-{name}-{}", std::process::id()));
+fn dir(name: &str) -> test_dir::TestDir {
+    let dir = test_dir::TestDir::new(format!("hub-invite-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     dir
 }
@@ -169,7 +169,7 @@ fn no_secrets_in_output_or_log() {
     let state = dir("log");
     let first = issued(&state, 60);
     let child = std::process::Command::new(std::env::current_exe().unwrap())
-        .args(["no_secrets_in_output_or_log", "--exact", "--nocapture"])
+        .args(["hub_invite_test::no_secrets_in_output_or_log", "--exact", "--nocapture"])
         .env("HUB_INVITE_CHILD", &state)
         .env("HUB_INVITE_CODE", &first.code)
         .output()

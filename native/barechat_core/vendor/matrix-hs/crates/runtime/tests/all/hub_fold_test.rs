@@ -1,5 +1,5 @@
 // START_AI_HEADER
-// MODULE: crates/runtime/tests/hub_fold_test.rs
+// MODULE: crates/runtime/tests/all/hub_fold_test.rs
 // PURPOSE: The task logs of fixtures/hub_fold.json fold into what that file
 //          expects (hubd checks the same file), and an application writes a
 //          change that every fold puts after what the application has read.
@@ -7,15 +7,14 @@
 // END_AI_HEADER
 #![cfg(feature = "scripting")]
 
-#[path = "fixtures/hub_plugin/package.rs"]
-mod fixture;
+use crate::fixture;
 
 use runtime::embed::HubNode;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 
-fn hub_dir(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("mhs_fold_{tag}_{}", std::process::id()));
+fn hub_dir(tag: &str) -> test_dir::TestDir {
+    let dir = test_dir::TestDir::new(format!("mhs_fold_{tag}_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("projects")).unwrap();
     std::fs::write(dir.join("projects/home.md"), "# Home\n").unwrap();
@@ -54,7 +53,7 @@ fn tasks(dir: &Path) -> Value {
 
 #[test]
 fn the_logs_of_the_fixture_fold_into_its_tasks() {
-    let fixture: Value = serde_json::from_str(include_str!("fixtures/hub_fold.json")).unwrap();
+    let fixture: Value = serde_json::from_str(include_str!("../fixtures/hub_fold.json")).unwrap();
     let mut wrong = Vec::new();
     let all = ["cases", "mrgd_only"]
         .iter()

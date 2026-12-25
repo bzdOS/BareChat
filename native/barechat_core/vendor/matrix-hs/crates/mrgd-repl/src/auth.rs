@@ -195,7 +195,9 @@ pub fn authenticate(headers: &HeaderMap, state: &AppState) -> Result<(String, St
         .map_err(|e| HsError::Internal(e.to_string()))?;
     if let Some(record) = users.get(localpart) {
         // Local user: epoch must be valid (not revoked).
-        if token_epoch < record.epoch {
+        if token_epoch < record.epoch
+            && record.kept_token.as_deref() != Some(token_fingerprint(token).as_str())
+        {
             return Err(HsError::UnknownToken("invalid or revoked token".to_string()));
         }
     }
@@ -223,9 +225,23 @@ pub fn authenticate(headers: &HeaderMap, state: &AppState) -> Result<(String, St
         return Err(HsError::UnknownToken("device has been deleted".to_string()));
     }
 
+    state.note_device_in_use(&user_id, &device_id);
     state.touch_device_seen(&user_id, &device_id);
 
     Ok((user_id, device_id))
+}
+
+// token_fingerprint:start
+//   purpose: Name a token without keeping it: hex SHA-256 of its text.
+//   output: 64 hex characters
+//   sideEffects: none
+// token_fingerprint:end
+pub fn token_fingerprint(token: &str) -> String {
+    use sha2::Digest as _;
+    Sha256::digest(token.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 // extract_caller:start

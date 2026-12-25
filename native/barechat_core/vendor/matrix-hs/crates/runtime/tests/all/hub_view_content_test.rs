@@ -1,5 +1,5 @@
 // START_AI_HEADER
-// MODULE: crates/runtime/tests/hub_view_content_test.rs
+// MODULE: crates/runtime/tests/all/hub_view_content_test.rs
 // PURPOSE: What the hub view package carries, against task, journal and
 //          presence lines in the shapes a hub writes them: the added task under
 //          "t", later changes under "patch", one file per node.
@@ -7,8 +7,7 @@
 // END_AI_HEADER
 #![cfg(feature = "scripting")]
 
-#[path = "fixtures/hub_plugin/package.rs"]
-mod fixture;
+use crate::fixture;
 
 use runtime::scripting::Scripting;
 use serde_json::{json, Value};
@@ -16,7 +15,7 @@ use std::path::Path;
 
 // CONTRACT: Build the view of `room` over a fresh synthetic hub.
 fn view(tag: &str, room: &str) -> Value {
-    let dir = std::env::temp_dir().join(format!("mhs_viewcontent_{tag}_{}", std::process::id()));
+    let dir = test_dir::TestDir::new(format!("mhs_viewcontent_{tag}_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let hub = dir.join("hub");
     std::fs::create_dir_all(hub.join("projects")).unwrap();
@@ -144,7 +143,7 @@ fn kanban_cards_carry_what_the_client_draws() {
 
 #[test]
 fn an_old_high_task_is_not_cut_off_by_newer_ones() {
-    let dir = std::env::temp_dir().join(format!("hub-high-{}", std::process::id()));
+    let dir = test_dir::TestDir::new(format!("hub-high-{}", std::process::id()));
     std::fs::create_dir_all(dir.join("projects")).unwrap();
     std::fs::write(dir.join("projects/alpha.md"), "# Alpha\n").unwrap();
     let add = |id: &str, ts: &str, status: &str, importance: &str| {
@@ -173,7 +172,7 @@ fn an_old_high_task_is_not_cut_off_by_newer_ones() {
 #[test]
 fn blocked_and_running_tasks_stand_first_the_freshest_on_top() {
     // All of one priority, so only status and time decide.
-    let dir = std::env::temp_dir().join(format!("hub-order-{}", std::process::id()));
+    let dir = test_dir::TestDir::new(format!("hub-order-{}", std::process::id()));
     std::fs::create_dir_all(dir.join("projects")).unwrap();
     std::fs::write(dir.join("projects/alpha.md"), "# Alpha\n").unwrap();
     let add = |id: &str, ts: &str, status: &str| {
@@ -258,7 +257,7 @@ fn the_plugin_room_shows_the_whole_hub() {
 #[test]
 fn two_nodes_one_id_and_an_alias() {
     use std::io::Write;
-    let dir = std::env::temp_dir().join(format!("hub-two-nodes-{}", std::process::id()));
+    let dir = test_dir::TestDir::new(format!("hub-two-nodes-{}", std::process::id()));
     std::fs::create_dir_all(dir.join("projects")).unwrap();
     std::fs::write(dir.join("projects/alpha.md"), "# Alpha\n").unwrap();
     std::fs::write(dir.join("project-aliases.json"), r#"{"old":"alpha"}"#).unwrap();
@@ -302,7 +301,7 @@ fn roles(v: &Value) -> Vec<&str> {
 
 #[test]
 fn a_part_with_nothing_to_show_is_not_in_the_view() {
-    let dir = std::env::temp_dir().join(format!("hub-empty-parts-{}", std::process::id()));
+    let dir = test_dir::TestDir::new(format!("hub-empty-parts-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("projects")).unwrap();
     std::fs::write(dir.join("projects/alpha.md"), "# Alpha\n").unwrap();
@@ -320,7 +319,7 @@ fn a_part_with_nothing_to_show_is_not_in_the_view() {
 
 #[test]
 fn projects_come_freshest_first_with_open_tasks_and_the_last_write() {
-    let dir = std::env::temp_dir().join(format!("hub-rooms-order-{}", std::process::id()));
+    let dir = test_dir::TestDir::new(format!("hub-rooms-order-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("projects")).unwrap();
     for name in ["alpha", "beta", "gamma", "silent"] {
@@ -374,7 +373,7 @@ fn projects_come_freshest_first_with_open_tasks_and_the_last_write() {
 
 #[test]
 fn a_task_text_reaches_the_plugin_whole_and_without_its_secret() {
-    let dir = std::env::temp_dir().join(format!("hub-long-text-{}", std::process::id()));
+    let dir = test_dir::TestDir::new(format!("hub-long-text-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("projects")).unwrap();
     std::fs::write(dir.join("projects/alpha.md"), "# Alpha\n").unwrap();

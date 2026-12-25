@@ -1,5 +1,5 @@
 // START_AI_HEADER
-// MODULE: crates/runtime/tests/catalog_witness_real_bus_test.rs
+// MODULE: crates/runtime/tests/all/catalog_witness_real_bus_test.rs
 // PURPOSE: The witness-gated catalog install over the REAL Bus, not the
 //          in-process LoopbackWitnessRoom: three mesh nodes each run the
 //          server's HubState, node A publishes its signed head witness while
@@ -49,8 +49,8 @@ type = "lua_module"
 module = "demo"
 "#;
 
-    fn temp_base(tag: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("mhs_witness_{tag}_{}", std::process::id()));
+    fn temp_base(tag: &str) -> test_dir::TestDir {
+        let d = test_dir::TestDir::new(format!("mhs_witness_{tag}_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d

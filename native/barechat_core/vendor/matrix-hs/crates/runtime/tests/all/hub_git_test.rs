@@ -1,5 +1,5 @@
 // START_AI_HEADER
-// MODULE: crates/runtime/tests/hub_git_test.rs
+// MODULE: crates/runtime/tests/all/hub_git_test.rs
 // PURPOSE: The hub of an application kept in a plain git repository: devices
 //          join it over ssh:// or a local path, exchange through their own refs
 //          and converge. The server is the system sshd on the loopback with
@@ -9,8 +9,7 @@
 // END_AI_HEADER
 #![cfg(all(unix, feature = "scripting", feature = "hub-git"))]
 
-#[path = "fixtures/hub_plugin/package.rs"]
-mod fixture;
+use crate::fixture;
 
 use runtime::embed::{HubError, HubNode};
 use serde_json::{json, Value};
@@ -65,7 +64,7 @@ fn free_port() -> u16 {
 }
 
 struct Server {
-    dir: PathBuf,
+    dir: test_dir::TestDir,
     port: u16,
     sshd: Child,
     host_key: String,
@@ -86,7 +85,7 @@ impl Server {
     // not compress, served by a fresh sshd that lets the device key run git on
     // that repository and nothing else.
     fn start(name: &str, filler: usize) -> Server {
-        let dir = std::env::temp_dir().join(format!("mhs_hubgit_{name}_{}", std::process::id()));
+        let dir = test_dir::TestDir::new(format!("mhs_hubgit_{name}_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("work/projects")).expect("dirs");
 
@@ -690,7 +689,7 @@ fn a_hub_killed_mid_write_syncs_on_the_next_start() {
     }
     let lock = a_dir.join(".git/index.lock");
     let mut child = Command::new(std::env::current_exe().expect("test binary"))
-        .args(["--exact", "child_that_syncs"])
+        .args(["--exact", "hub_git_test::child_that_syncs"])
         .env("HUBGIT_CHILD", &a_dir)
         .spawn()
         .expect("child");
@@ -819,7 +818,7 @@ fn a_checkout_the_disk_cuts_off_is_not_sent_as_the_devices_change() {
         .arg(std::env::current_exe().expect("exe"))
         .args([
             "--exact",
-            "a_checkout_the_disk_cuts_off_is_not_sent_as_the_devices_change",
+            "hub_git_test::a_checkout_the_disk_cuts_off_is_not_sent_as_the_devices_change",
             "--nocapture",
         ])
         .env(CHILD, &b_dir)

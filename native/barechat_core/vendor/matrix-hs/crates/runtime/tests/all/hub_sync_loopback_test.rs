@@ -1,5 +1,5 @@
 // START_AI_HEADER
-// MODULE: crates/runtime/tests/hub_sync_loopback_test.rs
+// MODULE: crates/runtime/tests/all/hub_sync_loopback_test.rs
 // PURPOSE: The two-node hub-sync loopback scenario for the node's own protocol
 //          ("sync the hub" over the mesh), as a cargo test:
 //            - a project card, a journal line and a task-event line written on
@@ -18,8 +18,7 @@
 // END_AI_HEADER
 
 #[cfg(feature = "cluster")]
-#[path = "common/warm_up.rs"]
-mod warm_up;
+use crate::warm_up;
 
 #[cfg(feature = "cluster")]
 mod tests {
@@ -42,9 +41,9 @@ mod tests {
     //   output: created PathBuf
     //   sideEffects: removes a previous same-named dir, then creates it
     // tmp:end
-    fn tmp(tag: &str) -> PathBuf {
+    fn tmp(tag: &str) -> test_dir::TestDir {
         static N: AtomicU32 = AtomicU32::new(0);
-        let p = std::env::temp_dir().join(format!(
+        let p = test_dir::TestDir::new(format!(
             "mhs_loopback_{tag}_{}_{}",
             std::process::id(),
             N.fetch_add(1, Ordering::SeqCst)
@@ -283,6 +282,16 @@ mod tests {
         format!("{:x}", h.finalize())
     }
 
+    // The runtime, and with it every driver a test started, ends before the test's
+    // directories are removed: each test owns them outside of it.
+    fn runtime(workers: usize) -> tokio::runtime::Runtime {
+        tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(workers)
+            .enable_all()
+            .build()
+            .expect("runtime")
+    }
+
     // test:hub_sync_loopback_two_nodes:start
     //   purpose: A's task/journal/card edits appear on B (and `hub task`-shaped
     //            data is there for a listing on B), B→A the same, and a B
@@ -291,12 +300,16 @@ mod tests {
     //   output: assertions (see inline reasons)
     //   sideEffects: two temp hub dirs; two (three, with the restart) spawned drivers
     // test:hub_sync_loopback_two_nodes:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-    async fn hub_sync_loopback_two_nodes() {
+    #[test]
+    fn hub_sync_loopback_two_nodes() {
+        let root = tmp("two");
+        runtime(4).block_on(hub_sync_loopback_two_nodes_run(&root));
+    }
+
+    async fn hub_sync_loopback_two_nodes_run(root: &test_dir::TestDir) {
         let _zg = mrgd::test_util::ZENOH_TEST_LOCK.acquire().await.unwrap();
         let [sess_a, sess_b] = mrgd::test_util::open_mesh().await;
         let shared_prefix = mrgd::test_util::unique_prefix("mrgd/matrix/room/hubsync");
-        let root = tmp("two");
         let (dir_a, dir_b) = (root.join("hub-a"), root.join("hub-b"));
         for d in [&dir_a, &dir_b] {
             std::fs::create_dir_all(d).unwrap();
@@ -436,7 +449,7 @@ mod tests {
         state_a.key_store.insert("node-b", state_b2.signer.verifying_key_bytes());
         let b2_state_dir = cfg_b2.state_dir.clone();
         let host_b2 = Arc::new(HubState::new(state_b2.clone()));
-        let (_stop_b2, _join_b2) = spawn_driver_in_thread(host_b2, cfg_b2);
+        let (stop_b2, join_b2) = spawn_driver_in_thread(host_b2, cfg_b2);
 
         // A restarted node re-queries its peers for the rooms it holds (the
         // node's own catch-up pass, the same call the re-query loop runs); drive
@@ -500,5 +513,8 @@ mod tests {
         assert_eq!(project_room_id("alpha"), "!hub-alpha:hubd");
 
         let _ = std::fs::remove_dir_all(&root);
+        // Its thread writes into the directory; wait it out.
+        drop(stop_b2);
+        join_b2.join().unwrap();
     }
 }

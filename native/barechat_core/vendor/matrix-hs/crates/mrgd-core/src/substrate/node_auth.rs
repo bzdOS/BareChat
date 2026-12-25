@@ -31,7 +31,7 @@
 
 use std::{
     collections::HashMap,
-    fs, io,
+    fs,
     path::Path,
     sync::{Arc, Mutex},
 };
@@ -144,11 +144,8 @@ impl NodeSigner {
             // Generate fresh seed.
             let signing_key = SigningKey::generate(&mut OsRng);
             let seed = *signing_key.as_bytes();
-            // Write to .tmp then rename for atomicity.
-            let tmp_path = data_dir.join("node_ed25519.key.tmp");
-            write_secret_file(&tmp_path, &seed)
-                .map_err(|e| format!("node_auth: write tmp key: {e}"))?;
-            fs::rename(&tmp_path, &key_path).map_err(|e| format!("node_auth: rename key: {e}"))?;
+            crate::durable::replace_file(&key_path, &seed, true)
+                .map_err(|e| format!("node_auth: write key: {e}"))?;
             seed
         };
 
@@ -217,11 +214,8 @@ impl NodeSigner {
         let mut old_seed = [0u8; 32];
         old_seed.copy_from_slice(&bytes);
         let new_signing_key = SigningKey::generate(&mut OsRng);
-        let tmp_path = data_dir.join("node_ed25519.key.tmp");
-        write_secret_file(&tmp_path, new_signing_key.as_bytes())
-            .map_err(|e| format!("node_auth: rotate write tmp: {e}"))?;
-        fs::rename(&tmp_path, &key_path)
-            .map_err(|e| format!("node_auth: rotate rename key: {e}"))?;
+        crate::durable::replace_file(&key_path, new_signing_key.as_bytes(), true)
+            .map_err(|e| format!("node_auth: rotate write key: {e}"))?;
         Ok((
             NodeSigner {
                 signing_key: SigningKey::from_bytes(&old_seed),
@@ -302,25 +296,6 @@ impl NodeSigner {
             rotation: None,
         })
     }
-}
-
-// write_secret_file:start
-//   purpose: Write `bytes` to `path` with mode 0600 (owner read/write only).
-//            On non-Unix platforms the mode step is skipped (best-effort security).
-//   input:  path — destination path; bytes — data to write
-//   output: Result<(), io::Error>
-//   sideEffects: creates/overwrites file at path; may set permissions
-// write_secret_file:end
-fn write_secret_file(path: &Path, bytes: &[u8]) -> Result<(), io::Error> {
-    fs::write(path, bytes)?;
-    // Attempt to set 0600 permissions. Not fatal on failure (non-Unix, etc.).
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let perms = fs::Permissions::from_mode(0o600);
-        let _ = fs::set_permissions(path, perms);
-    }
-    Ok(())
 }
 
 // parse_node_keys:start
@@ -657,18 +632,12 @@ impl NodeKeyStore {
             m.insert("revoked".to_string(), serde_json::Value::Object(rev_obj));
             m
         });
-        let tmp = path.with_extension("json.tmp");
         let data = match serde_json::to_vec(&root) {
             Ok(d) => d,
             Err(_) => return,
         };
-        if std::fs::write(&tmp, &data).is_ok() {
-            let _ = std::fs::rename(&tmp, path);
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt;
-                let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
-            }
+        if let Err(e) = crate::durable::replace_file(path, &data, true) {
+            crate::wall_eprintln!("node_auth: save {}: {e}", path.display());
         }
     }
 }
@@ -1374,11 +1343,11 @@ mod tests {
     //   output: PathBuf (created, mode implied by umask)
     //   sideEffects: creates the directory
     // make_temp_dir:end
-    fn make_temp_dir(name: &str) -> std::path::PathBuf {
+    fn make_temp_dir(name: &str) -> test_dir::TestDir {
         use std::sync::atomic::{AtomicU32, Ordering};
         static SEQ: AtomicU32 = AtomicU32::new(0);
         let n = SEQ.fetch_add(1, Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!(
+        let dir = test_dir::TestDir::new(format!(
             "matrix_hs_node_auth_{}_{name}_{n}",
             std::process::id()
         ));

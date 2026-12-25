@@ -1,5 +1,5 @@
 // START_AI_HEADER
-// MODULE: crates/runtime/tests/hub_room_curation_test.rs
+// MODULE: crates/runtime/tests/all/hub_room_curation_test.rs
 // PURPOSE: Room curation — the liveness gate and the keep-list:
 //            - (в) the tick's ensure step creates NO room for a queue entity whose
 //              file mtime is older than the 7-day threshold, and the room returns
@@ -30,9 +30,9 @@ mod room_curation_tests {
     // CONTRACT: Unique per-test temp root (pid + counter). Layout mirrors the
     // readonly harness: hub copy under srv/hub, cursors under data/ — data must sit
     // OUTSIDE the hub tree or the readonly config refuses (fail-closed).
-    fn tmp(tag: &str) -> PathBuf {
+    fn tmp(tag: &str) -> test_dir::TestDir {
         static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-        let p = std::env::temp_dir().join(format!(
+        let p = test_dir::TestDir::new(format!(
             "mrgd-roomcur-{tag}-{}-{}",
             std::process::id(),
             N.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
@@ -152,6 +152,16 @@ mod room_curation_tests {
         std::fs::write(hub(root).join("projects").join(format!("{slug}.md")), format!("# {slug}\n")).unwrap();
     }
 
+    // The runtime, and with it every driver a test started, ends before the test's
+    // directories are removed: each test owns them outside of it.
+    fn runtime(workers: usize) -> tokio::runtime::Runtime {
+        tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(workers)
+            .enable_all()
+            .build()
+            .expect("runtime")
+    }
+
     // test:ensure_step_skips_dead_queue_entity:start
     //   purpose: (в) With a live and a dead queue entity in the hub copy, the tick's
     //            ensure step seeds and fills the live room and creates NO room for
@@ -161,9 +171,13 @@ mod room_curation_tests {
     //   output: assertions on room existence and ingest
     //   sideEffects: temp dir; spawned driver task
     // test:ensure_step_skips_dead_queue_entity:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn ensure_step_skips_dead_queue_entity() {
+    #[test]
+    fn ensure_step_skips_dead_queue_entity() {
         let root = tmp("queue");
+        runtime(2).block_on(ensure_step_skips_dead_queue_entity_run(&root));
+    }
+
+    async fn ensure_step_skips_dead_queue_entity_run(root: &test_dir::TestDir) {
         let live = queue_file(&root, "liveq", "\n## 2026-11-30 10:00 · from andrey\nlive line\n");
         let dead = queue_file(&root, "deadq", "\n## 2026-10-01 10:00 · from andrey\ndead line\n");
         set_age(&dead, 8 * 86_400 + 60); // старше порога QUEUE_LIVE_SECS (7 суток)
@@ -211,9 +225,13 @@ mod room_curation_tests {
     //   output: assertions on room existence
     //   sideEffects: temp dir; spawned driver task
     // test:keep_entity_is_alive_despite_stale_mtime:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn keep_entity_is_alive_despite_stale_mtime() {
+    #[test]
+    fn keep_entity_is_alive_despite_stale_mtime() {
         let root = tmp("keep");
+        runtime(2).block_on(keep_entity_is_alive_despite_stale_mtime_run(&root));
+    }
+
+    async fn keep_entity_is_alive_despite_stale_mtime_run(root: &test_dir::TestDir) {
         let stale = queue_file(&root, "keptq", "\n## 2026-10-01 10:00 · from andrey\nold line\n");
         set_age(&stale, 30 * 86_400); // мёртвая по mtime, но в keep-списке
 
@@ -234,9 +252,13 @@ mod room_curation_tests {
     //   output: assertions on both project rooms
     //   sideEffects: temp dir; spawned driver task
     // test:journal_of_dead_project_creates_no_room:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn journal_of_dead_project_creates_no_room() {
+    #[test]
+    fn journal_of_dead_project_creates_no_room() {
         let root = tmp("proj");
+        runtime(2).block_on(journal_of_dead_project_creates_no_room_run(&root));
+    }
+
+    async fn journal_of_dead_project_creates_no_room_run(root: &test_dir::TestDir) {
         project_card(&root, "liveproj");
         project_card(&root, "deadproj");
         set_age(&hub(&root).join("projects/deadproj.md"), 15 * 86_400); // старше 14 суток
@@ -304,9 +326,13 @@ mod room_curation_tests {
     //   output: m.room.avatar appears; no m.room.name, no m.room.create
     //   sideEffects: temp dir; spawned driver task
     // test:existing_room_gets_avatar_after_project_goes_dead:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn existing_room_gets_avatar_after_project_goes_dead() {
+    #[test]
+    fn existing_room_gets_avatar_after_project_goes_dead() {
         let root = tmp("avatar");
+        runtime(2).block_on(existing_room_gets_avatar_after_project_goes_dead_run(&root));
+    }
+
+    async fn existing_room_gets_avatar_after_project_goes_dead_run(root: &test_dir::TestDir) {
         project_card(&root, "ghostproj");
         set_age(&hub(&root).join("projects/ghostproj.md"), 15 * 86_400);
 
@@ -564,9 +590,13 @@ mod room_curation_tests {
     //           state (the dead room was never created)
     //   sideEffects: temp dir; spawned bridge task; in-process test server
     // test:owner_sync_sees_only_live_room:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn owner_sync_sees_only_live_room() {
+    #[test]
+    fn owner_sync_sees_only_live_room() {
         let root = tmp("sync");
+        runtime(2).block_on(owner_sync_sees_only_live_room_run(&root));
+    }
+
+    async fn owner_sync_sees_only_live_room_run(root: &test_dir::TestDir) {
         queue_file(&root, "liveq", "\n## 2026-11-30 10:00 · from x\nalive\n");
         set_age(&queue_file(&root, "deadq", "\n## 2026-10-01 10:00 · from x\ndead\n"), 8 * 86_400 + 60);
 
@@ -582,7 +612,7 @@ mod room_curation_tests {
         );
 
         state
-            .apply_remote_state_event(mrgd::state::StateEvent {
+            .apply_host_state(mrgd::state::StateEvent {
                 event_type: "m.room.member".to_string(),
                 state_key: "@owner:hubtest".to_string(),
                 sender: "@owner:hubtest".to_string(),

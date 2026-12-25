@@ -433,6 +433,16 @@ pub async fn post_register(
         }
     };
 
+    if username == mrgd_repl::state::authority::BRIDGE_LOCALPART {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({
+                "errcode": "M_EXCLUSIVE",
+                "error":   format!("the username '{username}' is reserved"),
+            })),
+        )
+            .into_response();
+    }
     if !is_valid_username(username) {
         return (
             StatusCode::BAD_REQUEST,
@@ -653,8 +663,14 @@ pub async fn post_register(
                 .into_response();
         }
     }
-    // Persist the new user registration (best-effort — after successful uniqueness check).
-    state.persist_user(username, &password_hash, &device_id);
+    // Not saved, not registered.
+    if let Err(e) = state.persist_user(username, &password_hash, &device_id) {
+        eprintln!("matrix-hs persist: {e}");
+        if let Ok(mut users) = state.users.lock() {
+            users.remove(username);
+        }
+        return crate::error::storage_response();
+    }
 
     // One-time token consumption (token gate): truncate the token file AFTER the
     // account exists, so a replayed token reads as empty and fails closed. An fs
@@ -674,7 +690,8 @@ pub async fn post_register(
 
     // ── 6. Build success response ─────────────────────────────────────────────
     let user_id = format!("@{}:{}", username, state.server_name);
-    state.add_device(&user_id, &device_id);
+    // Refused only for the device list; its first request records it again.
+    let _ = state.add_device(&user_id, &device_id);
     let server_name = &state.server_name;
 
     // Device-list change tracking (E2EE device-lists feature): a new account means a

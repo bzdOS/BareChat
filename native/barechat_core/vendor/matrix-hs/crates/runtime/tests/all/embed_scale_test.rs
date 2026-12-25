@@ -1,5 +1,5 @@
 // START_AI_HEADER
-// MODULE: crates/runtime/tests/embed_scale_test.rs
+// MODULE: crates/runtime/tests/all/embed_scale_test.rs
 // PURPOSE: Measurement of the embedded hub over a hub of working size: for the
 //          open, the first view, the arrival of one edit and the whole tour of
 //          rooms, the time, processor time, peak and resident memory and bytes
@@ -9,14 +9,13 @@
 //          [HUB_MEASURE_RECORD=<record of the repository the hub is joined from>
 //          HUB_MEASURE_WRITER=<that repository's work tree, to send one edit>]
 //          cargo test --release -p runtime --features hub-git
-//          --test embed_scale_test -- --ignored --nocapture
+//          --test all embed_scale_test:: -- --ignored --nocapture
 // DEPENDENCIES: runtime::embed
 // PUBLIC_API: (test) measure
 // END_AI_HEADER
 #![cfg(feature = "scripting")]
 
-#[path = "fixtures/hub_plugin/package.rs"]
-mod fixture;
+use crate::fixture;
 
 use runtime::embed::HubNode;
 use serde_json::Value;

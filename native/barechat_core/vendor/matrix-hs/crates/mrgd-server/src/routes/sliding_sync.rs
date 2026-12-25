@@ -34,12 +34,6 @@ pub struct SsQuery {
     pub conn_id: Option<String>,
 }
 
-fn parse_pos(pos: &Option<String>) -> Option<u64> {
-    pos.as_deref()
-        .and_then(|s| s.strip_prefix('s'))
-        .and_then(|n| n.parse::<u64>().ok())
-}
-
 // required_state spec matcher: each entry is [event_type, state_key]; "*" is wildcard.
 fn state_matches(specs: &[Value], ev_type: &str, ev_key: &str) -> bool {
     specs.iter().any(|pair| {
@@ -71,7 +65,8 @@ pub async fn post_sliding_sync(
     #[cfg(feature = "cluster")]
     crate::routes::sync::drain_all_cluster(&state).await?;
 
-    let since_pos = parse_pos(&q.pos);
+    // As in /sync: a position that says nothing starts the connection anew.
+    let since_pos = q.pos.as_deref().and_then(|p| state.read_token(p));
     let timeout_ms = q.timeout.unwrap_or(0);
 
     if since_pos.is_some() && timeout_ms > 0 {
@@ -154,8 +149,12 @@ pub async fn post_sliding_sync(
     let (global_account_data, rooms_account_data) =
         build_account_data_extension(&state, Some(&caller));
 
+    // The extension has its own token; only it acknowledges to-device messages,
+    // for a client may run a connection that does not read them.
+    let to_device_token = req.pointer("/extensions/to_device/since").and_then(Value::as_str);
+    let to_device_since = to_device_token.and_then(|s| state.read_token(s));
     let to_device_events = state
-        .drain_to_device(&caller.0, &caller.1, since_pos)
+        .drain_to_device(&caller.0, &caller.1, to_device_since, current_pos)
         .map_err(HsError::Internal)?;
 
     // e2ee.device_one_time_keys_count: caller's own remaining OTK inventory (reuses
@@ -170,18 +169,26 @@ pub async fn post_sliding_sync(
         .map(crate::routes::keys::count_by_algorithm)
         .unwrap_or_else(|| json!({}));
 
-    Ok(Json(json!({
-        "pos": format!("s{current_pos}"),
+    let mut body = json!({
+        "pos": state.next_token(current_pos, q.pos.as_deref()),
         "lists": lists_resp,
         "rooms": rooms_map,
         "extensions": {
-            "to_device":    { "events": to_device_events, "next_batch": format!("s{current_pos}") },
+            "to_device":    { "events": to_device_events, "next_batch": state.next_token(current_pos, to_device_token) },
             "e2ee":         { "device_one_time_keys_count": device_one_time_keys_count, "device_unused_fallback_key_types": [] },
             "account_data": { "global": global_account_data, "rooms": rooms_account_data },
             "receipts":     { "rooms": receipts_rooms },
             "typing":       { "rooms": typing_rooms }
         }
-    })))
+    });
+    if let Some(rooms) = body["rooms"].as_object_mut() {
+        for room in rooms.values_mut() {
+            if let Some(events) = room["timeline"].as_array_mut() {
+                state.echo_txn(events, &caller.0, &caller.1);
+            }
+        }
+    }
+    Ok(Json(body))
 }
 
 // build_ephemeral_extensions:start
@@ -332,21 +339,11 @@ fn build_rooms(
         count += 1;
         let timeline_entries = rt_guard
             .get(room_id.as_str())
-            .map(|v| v.as_slice())
+            .map(|v| &v[..])
             .unwrap_or(&[]);
 
-        let mut msgs: Vec<Value> = timeline_entries
-            .iter()
-            .filter(|e| e.state_key.is_none())
-            .map(|e| {
-                let j = e.to_json(room_id.as_str());
-                state.apply_redaction(&j)
-            })
-            .collect();
-        let total = msgs.len();
-        if msgs.len() > timeline_limit {
-            msgs = msgs.split_off(msgs.len() - timeline_limit);
-        }
+        let msgs = crate::routes::sync::newest_messages(state, room_id, timeline_entries, timeline_limit);
+        let total = timeline_entries.iter().filter(|e| e.state_key.is_none()).count();
         let limited = total > timeline_limit;
 
         let req_state: Vec<Value> = state_events

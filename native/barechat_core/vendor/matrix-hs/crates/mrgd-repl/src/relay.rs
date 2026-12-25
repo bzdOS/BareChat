@@ -733,21 +733,9 @@ impl RelayStore {
             if kept.is_empty() {
                 let _ = std::fs::remove_file(&path);
             } else {
-                let tmp = path.with_extension("jsonl.purge.tmp");
-                let write = (|| -> Result<(), Box<dyn std::error::Error>> {
-                    use std::io::Write;
-                    let mut f = std::fs::File::create(&tmp)?;
-                    for line in &kept {
-                        writeln!(f, "{line}")?;
-                    }
-                    f.flush()?;
-                    f.sync_data()?;
-                    drop(f);
-                    std::fs::rename(&tmp, &path)?;
-                    Ok(())
-                })();
-                if write.is_err() {
-                    let _ = std::fs::remove_file(&tmp);
+                let text: String = kept.iter().map(|line| format!("{line}\n")).collect();
+                if let Err(e) = mrgd_core::durable::replace_file(&path, text.as_bytes(), false) {
+                    mrgd_core::wall_eprintln!("[matrix-hs] relay: rewrite {}: {e}", path.display());
                 }
             }
         }
@@ -1026,19 +1014,9 @@ impl InviteMailbox {
             if kept.is_empty() {
                 let _ = std::fs::remove_file(&path);
             } else {
-                let tmp = path.with_extension("jsonl.tmp");
-                if let Ok(mut f) = std::fs::OpenOptions::new()
-                    .create(true)
-                    .write(true)
-                    .truncate(true)
-                    .open(&tmp)
-                {
-                    use std::io::Write;
-                    for k in &kept {
-                        let _ = writeln!(f, "{k}");
-                    }
-                    let _ = f.sync_data();
-                    let _ = std::fs::rename(&tmp, &path);
+                let text: String = kept.iter().map(|line| format!("{line}\n")).collect();
+                if let Err(e) = mrgd_core::durable::replace_file(&path, text.as_bytes(), false) {
+                    mrgd_core::wall_eprintln!("[matrix-hs] relay: rewrite {}: {e}", path.display());
                 }
             }
         }
@@ -1569,7 +1547,7 @@ mod tests {
     // deposit_rejects_unsafe_room_hash:end
     #[test]
     fn deposit_rejects_unsafe_room_hash() {
-        let tmp = std::env::temp_dir().join(format!("relay-hash-guard-{}", std::process::id()));
+        let tmp = test_dir::TestDir::new(format!("relay-hash-guard-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         let store = RelayStore::open(
             tmp.clone(),
@@ -1611,7 +1589,7 @@ mod tests {
         let hash = "a".repeat(24) + "22";
         assert!(is_valid_room_hash(&hash));
         // rooms with no record are open (bootstrap phase)
-        let tmp = std::env::temp_dir().join(format!("relay-acl-{}", std::process::id()));
+        let tmp = test_dir::TestDir::new(format!("relay-acl-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         let table = AclTable::open(&tmp).unwrap();
         assert!(table.allows(&hash, "zid-any"));
@@ -1670,7 +1648,7 @@ mod tests {
         let room_hash = crate::substrate::keyexpr::room_hash(&secret, room_id);
         let zids = vec!["zid-keeper".to_string()];
         let acl = sign_acl(&owner, "owner.test", &room_hash, zids);
-        let tmp = std::env::temp_dir().join(format!("relay-acl-cap-{}", std::process::id()));
+        let tmp = test_dir::TestDir::new(format!("relay-acl-cap-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         let relay_dir = tmp.join("data");
         let acl_dir = relay_dir.clone();
@@ -1714,7 +1692,7 @@ mod tests {
         let total = store.room_bytes(&room_hash);
         assert!(total <= 512 + 2048, "room bytes {total} over cap+slack");
 
-        let gtmp = std::env::temp_dir().join(format!("relay-acl-gcap-{}", std::process::id()));
+        let gtmp = test_dir::TestDir::new(format!("relay-acl-gcap-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&gtmp);
         let gtable = AclTable::open(&gtmp.join("data")).unwrap();
         gtable.apply(&keys, &acl).unwrap();
@@ -1753,7 +1731,7 @@ mod tests {
         let keys = NodeKeyStore::new();
         assert!(keys.insert("owner.test", owner.verifying_key_bytes()));
         let hash = "c".repeat(24) + "22";
-        let tmp = std::env::temp_dir().join(format!("relay-acl-upd-{}", std::process::id()));
+        let tmp = test_dir::TestDir::new(format!("relay-acl-upd-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         let table = AclTable::open(&tmp).unwrap();
         let first = sign_acl(&owner, "owner.test", &hash, vec!["zid-1".to_string()]);
@@ -1775,7 +1753,7 @@ mod tests {
     // deposit_rewrites_sender_deadline:end
     #[test]
     fn deposit_rewrites_sender_deadline() {
-        let tmp = std::env::temp_dir().join(format!("relay-ttl-rw-{}", std::process::id()));
+        let tmp = test_dir::TestDir::new(format!("relay-ttl-rw-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         let ttl_secs = 60u64;
         let store = RelayStore::open(
@@ -1824,7 +1802,7 @@ mod tests {
     // ttl_purge_drops_expired:end
     #[test]
     fn ttl_purge_drops_expired() {
-        let tmp = std::env::temp_dir().join(format!("relay-ttl-{}", std::process::id()));
+        let tmp = test_dir::TestDir::new(format!("relay-ttl-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         let store = RelayStore::open(
             tmp.clone(),
@@ -1887,7 +1865,7 @@ mod tests {
     fn invite_mailbox_deposit_load_roundtrip() {
         let ck = b"0123456789abcdef0123456789abcdef";
         let h = crate::substrate::keyexpr::node_id_hash(ck, "node-b");
-        let tmp = std::env::temp_dir().join(format!("relay-invbox-rt-{}", std::process::id()));
+        let tmp = test_dir::TestDir::new(format!("relay-invbox-rt-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         let mb = InviteMailbox::open(
             &tmp,
@@ -1920,7 +1898,7 @@ mod tests {
     fn invite_mailbox_gates_hash_and_caps() {
         let ck = b"0123456789abcdef0123456789abcdef";
         let h = crate::substrate::keyexpr::node_id_hash(ck, "node-c");
-        let tmp = std::env::temp_dir().join(format!("relay-invbox-gate-{}", std::process::id()));
+        let tmp = test_dir::TestDir::new(format!("relay-invbox-gate-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         let mb = InviteMailbox::open(
             &tmp,
@@ -1951,7 +1929,7 @@ mod tests {
     // deposit_dedups_identical_envelope:end
     #[test]
     fn deposit_dedups_identical_envelope() {
-        let tmp = std::env::temp_dir().join(format!(
+        let tmp = test_dir::TestDir::new(format!(
             "relay-dedup-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()

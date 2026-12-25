@@ -273,7 +273,7 @@ pub(crate) fn settle(repo: &Repository) -> Result<(), String> {
 //   sideEffects: rewrites or removes the file
 // put_back:end
 fn put_back(file: &Path, head: Option<Vec<u8>>, wanted: Option<Vec<u8>>) -> std::io::Result<()> {
-    let now = match std::fs::read(file) {
+    let now = match crate::hub_write::read(file) {
         Ok(now) => Some(now),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
         Err(e) => return Err(e),
@@ -329,6 +329,7 @@ fn undo_cut_checkout(hub_dir: &Path, alone: bool) -> Result<(), String> {
     };
     let git = |e: git2::Error| e.message().to_string();
     let repo = Repository::open(hub_dir).map_err(git)?;
+    crate::git_sync::no_links(&repo)?;
     // An unreadable marker was itself cut off: the checkout had not begun.
     if let Ok(target) = Oid::from_str(text.trim()) {
         if let Ok(target) = repo.find_tree(target) {
@@ -369,7 +370,7 @@ fn cut_short(repo: &Repository, path: &Path, wanted: Oid) -> bool {
     if wanted.is_zero() {
         return false;
     }
-    match std::fs::read(path) {
+    match crate::hub_write::read(path) {
         Ok(there) => repo.find_blob(wanted).is_ok_and(|blob| {
             there.len() < blob.content().len() && blob.content().starts_with(&there)
         }),
@@ -385,7 +386,7 @@ mod tests {
     // copy of its lock's descriptor is still open.
     #[test]
     fn a_dropped_owner_frees_the_hub_under_a_copy_of_its_descriptor() {
-        let dir = std::env::temp_dir().join(format!("mrgd_owner_{}", std::process::id()));
+        let dir = test_dir::TestDir::new(format!("mrgd_owner_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("dir");
         let held = own(&dir, true).expect("own").expect("the first");
@@ -402,7 +403,7 @@ mod tests {
     // stop the next one, and a lock that is not its own stays.
     #[test]
     fn the_next_writer_clears_what_a_stopped_one_left() {
-        let dir = std::env::temp_dir().join(format!("mrgd_writing_{}", std::process::id()));
+        let dir = test_dir::TestDir::new(format!("mrgd_writing_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("dir");
         let repo = Repository::init(&dir).expect("init");
@@ -426,7 +427,7 @@ mod tests {
     // what another writer has written since stays.
     #[test]
     fn a_nodes_cut_checkout_keeps_what_was_written_since() {
-        let dir = std::env::temp_dir().join(format!("mrgd_cut_{}", std::process::id()));
+        let dir = test_dir::TestDir::new(format!("mrgd_cut_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("dir");
         let repo = Repository::init(&dir).expect("init");

@@ -1,5 +1,5 @@
 // START_AI_HEADER
-// MODULE: crates/runtime/tests/hub_project_reply_test.rs
+// MODULE: crates/runtime/tests/all/hub_project_reply_test.rs
 // PURPOSE: Per-project reply path (readonly return half, crates/runtime/src/hub.rs) — one
 //          test per claim of the reply contract:
 //            - head_role_map reads <hub_dir>/resources/*.md: type: role + rank: head
@@ -27,10 +27,10 @@ mod tests {
     use std::collections::{HashMap, HashSet};
     use std::path::{Path, PathBuf};
 
-    struct Tmp(PathBuf);
+    struct Tmp(test_dir::TestDir);
     impl Tmp {
         fn new(tag: &str) -> Self {
-            let dir = std::env::temp_dir().join(format!("mhs_reply_test_{}_{tag}", std::process::id()));
+            let dir = test_dir::TestDir::new(format!("mhs_reply_test_{}_{tag}", std::process::id()));
             let _ = std::fs::remove_dir_all(&dir);
             std::fs::create_dir_all(&dir).expect("tmp dir");
             Self(dir)

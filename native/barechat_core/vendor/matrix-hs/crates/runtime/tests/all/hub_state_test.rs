@@ -1,5 +1,5 @@
 // START_AI_HEADER
-// MODULE: crates/runtime/tests/hub_state_test.rs
+// MODULE: crates/runtime/tests/all/hub_state_test.rs
 // PURPOSE: Golden test of GET /_mrgd/hub_state: the endpoint's JSON equals the
 //          hub-rooms state model built from the same mirror, AND equals a
 //          literal expected document; the card key comes from the crate; the
@@ -19,8 +19,8 @@ mod tests {
 
     // CONTRACT: Fresh per-test hubd copy with the mirror layout the bridge
     // reads: project dirs, task events, a journal and two queue files.
-    fn hub_copy(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("mhs_hubstate_{tag}_{}", std::process::id()));
+    fn hub_copy(tag: &str) -> test_dir::TestDir {
+        let dir = test_dir::TestDir::new(format!("mhs_hubstate_{tag}_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("projects")).unwrap();
         std::fs::create_dir_all(dir.join("queues")).unwrap();

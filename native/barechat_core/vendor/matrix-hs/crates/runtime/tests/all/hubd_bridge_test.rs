@@ -1,5 +1,5 @@
 // START_AI_HEADER
-// MODULE: crates/runtime/tests/hubd_bridge_test.rs
+// MODULE: crates/runtime/tests/all/hubd_bridge_test.rs
 // PURPOSE: Tests for the hubd queue bridge. Two groups:
 //          (1) pure — block parse/render round-trip, well-known room determinism,
 //              origin routing, timestamp formatting;
@@ -29,10 +29,10 @@ mod tests {
     //   output: created PathBuf
     //   sideEffects: creates a directory
     // tmpdir:end
-    fn tmpdir(tag: &str) -> PathBuf {
+    fn tmpdir(tag: &str) -> test_dir::TestDir {
         static N: AtomicU32 = AtomicU32::new(0);
         let n = N.fetch_add(1, Ordering::SeqCst);
-        let p = std::env::temp_dir().join(format!("mrgd-hubd-{tag}-{}-{n}", std::process::id()));
+        let p = test_dir::TestDir::new(format!("mrgd-hubd-{tag}-{}-{n}", std::process::id()));
         std::fs::create_dir_all(p.join("queues")).expect("mkdir");
         p
     }

@@ -1,5 +1,5 @@
 // START_AI_HEADER
-// MODULE: crates/runtime/tests/seam_remote_parity.rs
+// MODULE: crates/runtime/tests/all/seam_remote_parity.rs
 // PURPOSE: Seam acceptance: one and the same Lua plugin produces the same named
 //          hook results on an in-process carrier and on a remote carrier reached
 //          through a client trait over the client-server API. Both carriers load
@@ -93,9 +93,9 @@ end
     // base_dir:end
     static SEQ: AtomicU64 = AtomicU64::new(0);
 
-    fn base_dir(tag: &str) -> PathBuf {
+    fn base_dir(tag: &str) -> test_dir::TestDir {
         let n = SEQ.fetch_add(1, Ordering::SeqCst);
-        let dir = std::env::temp_dir().join(format!(
+        let dir = test_dir::TestDir::new(format!(
             "seam_remote_parity_{tag}_{}_{n}",
             std::process::id()
         ));

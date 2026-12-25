@@ -1,5 +1,5 @@
 // START_AI_HEADER
-// MODULE: crates/runtime/tests/mcp_tests.rs
+// MODULE: crates/runtime/tests/all/mcp_tests.rs
 // PURPOSE: Integration tests for MCP plugin process host (ADR 2.2).
 //          Uses a minimal stdio JSON-RPC stub child to verify handshake,
 //          registration, stop, and handshake timeout behavior.

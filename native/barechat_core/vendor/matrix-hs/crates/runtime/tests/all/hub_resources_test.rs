@@ -1,5 +1,5 @@
 // START_AI_HEADER
-// MODULE: crates/runtime/tests/hub_resources_test.rs
+// MODULE: crates/runtime/tests/all/hub_resources_test.rs
 // PURPOSE: What hub_resources gives a plugin from resources/*.md: names, kinds
 //          and links, and nothing else of a card.
 // DEPENDENCIES: runtime::scripting, serde_json
@@ -10,7 +10,7 @@ use runtime::scripting::Scripting;
 use serde_json::{json, Value};
 use std::path::PathBuf;
 
-struct Hub(PathBuf);
+struct Hub(test_dir::TestDir);
 
 impl Drop for Hub {
     fn drop(&mut self) {
@@ -21,7 +21,7 @@ impl Drop for Hub {
 impl Hub {
     fn new(tag: &str) -> Hub {
         let dir =
-            std::env::temp_dir().join(format!("mrgd_resources_{tag}_{}", std::process::id()));
+            test_dir::TestDir::new(format!("mrgd_resources_{tag}_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("hub/projects")).unwrap();
         std::fs::create_dir_all(dir.join("plugin")).unwrap();

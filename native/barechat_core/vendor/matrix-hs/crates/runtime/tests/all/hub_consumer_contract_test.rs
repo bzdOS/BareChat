@@ -1,5 +1,5 @@
 // START_AI_HEADER
-// MODULE: crates/runtime/tests/hub_consumer_contract_test.rs
+// MODULE: crates/runtime/tests/all/hub_consumer_contract_test.rs
 // PURPOSE: Contract test of the compatibility half of the typed task and
 //          journal events: beside each typed event the replicator still
 //          publishes the legacy append event a consumer folding hub files
@@ -16,8 +16,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 // CONTRACT: Fresh per-test temp dir with an empty .mxstate sub-directory.
-fn tmp(tag: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("mhs_consumer_contract_{tag}_{}", std::process::id()));
+fn tmp(tag: &str) -> test_dir::TestDir {
+    let d = test_dir::TestDir::new(format!("mhs_consumer_contract_{tag}_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(d.join(".mxstate")).unwrap();
     d
@@ -72,6 +72,16 @@ async fn wait_for(mut pred: impl FnMut() -> bool) -> bool {
     pred()
 }
 
+// The runtime, and with it every driver a test started, ends before the test's
+// directories are removed: each test owns them outside of it.
+fn runtime(workers: usize) -> tokio::runtime::Runtime {
+    tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(workers)
+        .enable_all()
+        .build()
+        .expect("runtime")
+}
+
 // test:hub_consumer_contract_fold:start
 //   purpose: A task-log line and a journal line each ship BOTH halves: the
 //            typed event (task edit / journal entry, with net.hubd.raw) and
@@ -82,9 +92,13 @@ async fn wait_for(mut pred: impl FnMut() -> bool) -> bool {
 //   output: assertions (see inline reasons)
 //   sideEffects: temp dir; spawned driver task
 // test:hub_consumer_contract_fold:end
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn hub_consumer_contract_fold() {
+#[test]
+fn hub_consumer_contract_fold() {
     let dir = tmp("fold");
+    runtime(2).block_on(hub_consumer_contract_fold_run(&dir));
+}
+
+async fn hub_consumer_contract_fold_run(dir: &test_dir::TestDir) {
     let state = AppState::with_server_name("hubtest".to_string());
     let task_line = r#"{"ev":"add","id":"demo-1","project":"demo","text":"consumer contract"}"#;
     let journal_line = r#"{"ts":1742000000000,"project":"demo","agent":"agent-lead","kind":"note","text":"consumer contract"}"#;

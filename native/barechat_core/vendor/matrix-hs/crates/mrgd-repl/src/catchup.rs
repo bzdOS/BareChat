@@ -983,6 +983,38 @@ fn try_promote_room_from_pdu_delta(
     false
 }
 
+// CONTRACT: What of a merge may join the timeline: events whose ancestors are
+// all here, oldest first. `held_back` are earlier ones the merge may have freed.
+fn in_causal_order<'a>(
+    state: &AppState,
+    room_id: &str,
+    new: Vec<&'a crate::substrate::matrix_events::Pdu>,
+    held_back: &'a [crate::substrate::matrix_events::Pdu],
+) -> Vec<&'a crate::substrate::matrix_events::Pdu> {
+    if new.is_empty() && held_back.is_empty() {
+        return new;
+    }
+    let mut pool = new;
+    let rooms = state.lock_rooms();
+    let Some(log) = rooms.get(room_id) else {
+        return pool;
+    };
+    if !held_back.is_empty() {
+        let rt = state.room_timeline.lock().ok();
+        let known = rt.as_ref().and_then(|rt| rt.get(room_id));
+        pool.extend(
+            held_back.iter().filter(|p| !known.is_some_and(|t| t.contains(&p.event_id))),
+        );
+    }
+    if !log.missing_prevs().is_empty() {
+        let shown: std::collections::HashSet<&str> =
+            log.ordered().iter().map(|p| p.event_id.as_str()).collect();
+        pool.retain(|p| shown.contains(p.event_id.as_str()));
+    }
+    pool.sort_by_key(|p| (p.depth, p.ts, &p.event_id));
+    pool
+}
+
 // merge_catchup_delta:start
 //   purpose: Merge a RoomLogDelta received from a history catch-up query into the
 //            local AppState: updates the RoomLog, room_timeline, and (if persistence
@@ -1019,8 +1051,19 @@ pub fn merge_catchup_delta(
 ) {
     use std::sync::atomic::Ordering;
 
+    // Not taken is not held: the next pass asks for it again.
+    if state.flush_unwritten().is_err() {
+        return;
+    }
+
     // Ensure room structures exist.
     state.ensure_room_state(room_id);
+
+    // Judged and added under one gate, let go once the log has them.
+    let room_gate = state.room_gate(room_id);
+    let gate = room_gate.lock().unwrap_or_else(|e| e.into_inner());
+    let permitted = state.permitted_delta(room_id, delta);
+    let delta: &crate::substrate::matrix_events::RoomLogDelta = &permitted;
 
     // Candidates first: the PDUs of this delta that the local log does not hold YET.
     // Membership is answered by the log's own grow-only map (O(1)), so the steady-state
@@ -1047,6 +1090,21 @@ pub fn merge_catchup_delta(
     // known_ids is only needed for candidates, so build it lazily and only then.
     let mut known_ids_built: Option<std::collections::HashSet<String>> = None;
 
+    // Events held here but hidden until an ancestor comes: if this delta brings
+    // it, they become new to the timeline together with it.
+    let held_back: Vec<crate::substrate::matrix_events::Pdu> = match state.lock_rooms().get(room_id) {
+        Some(log) if !log.missing_prevs().is_empty() => {
+            let shown: std::collections::HashSet<&str> =
+                log.ordered().iter().map(|p| p.event_id.as_str()).collect();
+            log.delta_signed()
+                .pdus
+                .into_iter()
+                .filter(|p| !shown.contains(p.event_id.as_str()))
+                .collect()
+        }
+        _ => Vec::new(),
+    };
+
     // Merge PDUs into RoomLog (verified — P1.1 internal-task) and collect the new, ACCEPTED ones
     // (not previously known AND actually present in the log after verification — a
     // rejected PDU must never surface to room_timeline/persistence).
@@ -1058,6 +1116,7 @@ pub fn merge_catchup_delta(
             let (_accepted, rejected) = log.apply_delta_verified(delta, &state.key_store);
             rejected
         };
+        drop(gate);
 
         // Re-check presence AFTER verification: a PDU that failed signature/sender-binding
         // is in neither the log nor the timeline and must not surface.
@@ -1193,7 +1252,7 @@ pub fn merge_catchup_delta(
             };
             let ev_type = ev.event_type.clone();
             let ev_key = ev.state_key.clone();
-            match state.apply_remote_state_event(ev) {
+            match state.apply_caught_up_state(ev) {
                 Ok(true) => mrgd_core::wall_eprintln!(
                     "[matrix-hs] catch-up state projection: applied {ev_type}/{ev_key} in {room_id}"
                 ),
@@ -1205,11 +1264,14 @@ pub fn merge_catchup_delta(
         }
     }
 
+    let new_pdus = in_causal_order(state, room_id, new_pdus, &held_back);
+
     if new_pdus.is_empty() {
         return;
     }
 
     // Add new PDUs to room_timeline and optionally persist them.
+    state.merge_point("append");
     let mut rt = match state.room_timeline.lock() {
         Ok(g) => g,
         Err(e) => {
@@ -1224,8 +1286,14 @@ pub fn merge_catchup_delta(
     // deadlock.
     let mut arrived_redactions: Vec<(String, serde_json::Value)> = Vec::new();
 
+    let mut appended = false;
     for pdu in &new_pdus {
-        let pos = state.stream_pos.fetch_add(1, Ordering::SeqCst);
+        // The other pass was here first: nothing of this one is written.
+        if timeline_vec.has_message(&pdu.event_id) {
+            continue;
+        }
+        appended = true;
+        let pos = state.event_pos(room_id, &pdu.event_id);
         crate::sweep_alloc::add(
             crate::sweep_alloc::Site::JsonContentParse,
             pdu.content.len() as u64,
@@ -1247,7 +1315,7 @@ pub fn merge_catchup_delta(
         // internal-task: persist the signed-PDU meta sidecar for this catch-up PDU too, so a
         // later restart of THIS node replays it as verifiable rather than falling back
         // to an unsigned synthetic Pdu.
-        state.persist_room_pdu_meta(
+        let _ = state.persist_room_pdu_meta(
             room_id,
             &pdu.event_id,
             &pdu.sig,
@@ -1257,7 +1325,7 @@ pub fn merge_catchup_delta(
             &pdu.content,
         );
         // Persist new event to journal (best-effort), after its meta.
-        state.persist_room_event(room_id, &ev);
+        let _ = state.persist_room_event(room_id, &ev);
         let mut entry = crate::state::TimelineEntry::from_json(ev);
         entry.pos = pos;
         timeline_vec.push(entry);
@@ -1265,12 +1333,12 @@ pub fn merge_catchup_delta(
 
     // Phase 1 GC: apply retention cap to the batch just appended.
     let cap = state.timeline_max_events;
-    if cap > 0 && timeline_vec.len() > cap {
-        timeline_vec.drain(0..timeline_vec.len() - cap);
-    }
+    timeline_vec.trim_to(cap);
 
     // Notify any waiters (long-poll sync).
-    state.notify.notify_waiters();
+    if appended {
+        state.notify.notify_waiters();
+    }
 
     drop(rt);
 
@@ -1365,7 +1433,7 @@ pub fn merge_state_catchup(
             "[matrix-hs] state catch-up candidate room={room_id} {}/{} ts={} id={}",
             ev.event_type, ev.state_key, ev.origin_server_ts, ev.event_id
         );
-        match state.apply_remote_state_event(ev) {
+        match state.apply_caught_up_state(ev) {
             Ok(true) => applied += 1,
             Ok(false) => skipped += 1,
             Err(e) => {
@@ -2875,6 +2943,11 @@ fn drain_invite_backoff_map(
 // drain_cluster_state:end
 #[cfg(feature = "cluster")]
 pub async fn drain_cluster_state(state: &Arc<AppState>) -> Result<(), HsError> {
+    // What is not taken stays in the inbox until the disk takes writes again.
+    if state.flush_unwritten().is_err() {
+        return Ok(());
+    }
+
     let cluster = match &state.cluster {
         Some(c) => c,
         None => return Ok(()),

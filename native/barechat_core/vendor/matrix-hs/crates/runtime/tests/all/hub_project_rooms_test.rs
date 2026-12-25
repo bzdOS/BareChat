@@ -1,5 +1,5 @@
 // START_AI_HEADER
-// MODULE: crates/runtime/tests/hub_project_rooms_test.rs
+// MODULE: crates/runtime/tests/all/hub_project_rooms_test.rs
 // PURPOSE: Mesh-free tests of the per-project journal rooms mode
 //          (MATRIX_HS_HUBD_HUB_ROOMS=per-project, src/hub_replic.rs):
 //            - journal lines from every journal.<node>.jsonl route into
@@ -35,9 +35,12 @@ mod project_rooms_tests {
     use std::path::{Path, PathBuf};
     use std::sync::Arc;
 
+    // The tests here run on one thread: the driver they start never stops, and
+    // on a second thread it would write into the directory while its owner
+    // removes it. On one thread it runs only while the test waits.
     // CONTRACT: Fresh per-test temp dir with an empty .mxstate sub-directory.
-    fn tmp(tag: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("mhs_projroom_{tag}_{}", std::process::id()));
+    fn tmp(tag: &str) -> test_dir::TestDir {
+        let d = test_dir::TestDir::new(format!("mhs_projroom_{tag}_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(d.join(".mxstate")).unwrap();
         d
@@ -311,7 +314,7 @@ mod project_rooms_tests {
     //   output: assertions (see inline reasons)
     //   sideEffects: temp dir; spawned driver task
     // test:per_project_routes_journal_lines:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn per_project_routes_journal_lines() {
         let dir = tmp("route");
         let state = AppState::with_server_name("hubtest".to_string());
@@ -526,7 +529,7 @@ mod project_rooms_tests {
     //   output: assertions
     //   sideEffects: temp dir; spawned driver task
     // test:per_project_off_keeps_single_room:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn per_project_off_keeps_single_room() {
         let dir = tmp("off");
         let state = AppState::with_server_name("hubtest".to_string());
@@ -592,7 +595,7 @@ mod project_rooms_tests {
     //   output: users map has the role-carded agent and NOT the outsider
     //   sideEffects: temp dir; spawned driver task
     // test:journal_agent_outside_allow_list_creates_no_user:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn journal_agent_outside_allow_list_creates_no_user() {
         let dir = tmp("allowlist");
         let state = AppState::with_server_name("hubtest".to_string());
@@ -639,7 +642,7 @@ mod project_rooms_tests {
     //   output: password_hash and device_id unchanged
     //   sideEffects: temp dir; spawned driver task
     // test:ensure_agent_user_never_touches_real_account:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn ensure_agent_user_never_touches_real_account() {
         let dir = tmp("realkeep");
         let state = AppState::with_server_name("hubtest".to_string());
@@ -732,7 +735,7 @@ mod project_rooms_tests {
     //   output: assertions (see inline reasons)
     //   sideEffects: temp dir; spawned driver task
     // test:role_profiles_names_avatars_members:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn role_profiles_names_avatars_members() {
         let dir = tmp("profiles");
         let state = AppState::with_server_name("hubtest".to_string());
@@ -1032,7 +1035,7 @@ mod project_rooms_tests {
     //   output: room state assertions
     //   sideEffects: temp dir; spawned driver task
     // test:room_name_from_card_header_and_topic_from_digest:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn room_name_from_card_header_and_topic_from_digest() {
         let dir = tmp("name-topic");
         let state = AppState::with_server_name("hubtest".to_string());
@@ -1113,7 +1116,7 @@ mod project_rooms_tests {
     //   output: topic is "[filtered]"-ed and no address prefix survives
     //   sideEffects: temp dir; spawned driver task
     // test:topic_redacts_secret_shaped_digest:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn topic_redacts_secret_shaped_digest() {
         let dir = tmp("topic-redact");
         let state = AppState::with_server_name("hubtest".to_string());
@@ -1156,7 +1159,7 @@ mod project_rooms_tests {
     //   output: msgtype/relates_to assertions per body
     //   sideEffects: temp dir; spawned driver task
     // test:feed_push_filter_only_kinds_are_m_text:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn feed_push_filter_only_kinds_are_m_text() {
         let dir = tmp("pushfilter");
         let state = AppState::with_server_name("hubtest".to_string());
@@ -1225,7 +1228,7 @@ mod project_rooms_tests {
     //   output: root/chain/relates_to assertions (see inline reasons)
     //   sideEffects: temp dir; spawned driver task
     // test:feed_service_day_thread_one_root_upserted:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn feed_service_day_thread_one_root_upserted() {
         let dir = tmp("svcday");
         let state = AppState::with_server_name("hubtest".to_string());
@@ -1316,7 +1319,7 @@ mod project_rooms_tests {
     //   output: the batch appears
     //   sideEffects: temp dir; spawned driver task
     // test:feed_quiet_room_flushes_after_clock_step_back:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn feed_quiet_room_flushes_after_clock_step_back() {
         let dir = tmp("clockback");
         let state = AppState::with_server_name("hubtest".to_string());
@@ -1370,7 +1373,7 @@ mod project_rooms_tests {
     //   output: assertions (see inline reasons)
     //   sideEffects: temp dir; spawned driver task
     // test:task_root_model_one_root_per_id:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn task_root_model_one_root_per_id() {
         let dir = tmp("taskroot");
         let state = AppState::with_server_name("hubtest".to_string());
@@ -1553,7 +1556,7 @@ mod project_rooms_tests {
     //   output: presence in fleet-infra (threaded), absence in alpha
     //   sideEffects: temp dir; spawned driver task
     // test:feed_resource_lines_route_to_fleet_infra:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn feed_resource_lines_route_to_fleet_infra() {
         let dir = tmp("resource");
         let state = AppState::with_server_name("hubtest".to_string());
@@ -1607,7 +1610,7 @@ mod project_rooms_tests {
     //   output: room state assertions; no messages in either room
     //   sideEffects: temp dir; spawned driver task
     // test:feed_quiet_room_named_every_tick:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn feed_quiet_room_named_every_tick() {
         let dir = tmp("quietsync");
         let state = AppState::with_server_name("hubtest".to_string());
@@ -1682,7 +1685,7 @@ mod project_rooms_tests {
     //   output: create/name/topic present after first ensure, count stable
     //   sideEffects: none
     // test:stateless_room_gets_create_name_topic:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn stateless_room_gets_create_name_topic() {
         let dir = tmp("stateless");
         let state = AppState::with_server_name("hubtest".to_string());
@@ -1744,7 +1747,7 @@ mod project_rooms_tests {
     //   output: one day root, zero thread-reply notices, all bodies buffered
     //   sideEffects: temp dir; spawned driver task
     // test:feed_notice_rate_burst_is_one_notice:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn feed_notice_rate_burst_is_one_notice() {
         let dir = tmp("noticerate");
         let state = AppState::with_server_name("hubtest".to_string());
@@ -1810,7 +1813,7 @@ mod project_rooms_tests {
     //           present; boundary cases as asserted
     //   sideEffects: temp dir; spawned driver task
     // test:secrets_filtered_from_published_bodies:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn secrets_filtered_from_published_bodies() {
         // Unit: the cut fires only at word starts, never inside words.
         let rfc1918_a = ip("192", "168", "15", "2");
@@ -1906,7 +1909,7 @@ mod project_rooms_tests {
     //            the replay clock (replay с ts=now broke the §9 ts slice). The
     //            room's create state stays pinned at ts 0.
     // test:journal_line_replay_keeps_source_ts:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn journal_line_replay_keeps_source_ts() {
         let dir = tmp("tsreplay");
         let state = AppState::with_server_name("hubtest".to_string());
@@ -1962,7 +1965,7 @@ mod project_rooms_tests {
     //           them (see inline reasons)
     //   sideEffects: temp dir; spawned driver task
     // test:owner_mentions_only_on_escalation_and_question:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn owner_mentions_only_on_escalation_and_question() {
         let dir = tmp("ownerping");
         let state = AppState::with_server_name("hubtest".to_string());
@@ -2123,7 +2126,7 @@ mod project_rooms_tests {
     //   output: space/child/parent/owner state assertions
     //   sideEffects: temp dir; spawned driver task
     // test:fleet_space_links_project_rooms:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn fleet_space_links_project_rooms() {
         let dir = tmp("fleetspace");
         let state = AppState::with_server_name("hubtest".to_string());
@@ -2242,7 +2245,7 @@ mod project_rooms_tests {
     //   output: member-join assertions on the space state
     //   sideEffects: temp dir; spawned driver task
     // test:fleet_space_seed_holds_operators:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn fleet_space_seed_holds_operators() {
         let operators = vec!["@space-viewer:hubtest".to_string()];
         let dir = tmp("fleetspaceop");
@@ -2305,8 +2308,12 @@ mod project_rooms_tests {
     //   output: no member event for the env mxid; the configured one stays
     //   sideEffects: temp dir; spawned driver task; env set and restored
     // test:fleet_space_tick_ignores_env_flip:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn fleet_space_tick_ignores_env_flip() {
+        // It changes what the process shares, so it runs in one of its own.
+        if !test_dir::alone(module_path!(), "fleet_space_tick_ignores_env_flip") {
+            return;
+        }
         struct EnvGuard {
             saved: Option<String>,
         }
@@ -2370,7 +2377,7 @@ mod project_rooms_tests {
     //   output: alias directory + canonical_alias state assertions
     //   sideEffects: temp dir; spawned driver task
     // test:project_rooms_resolve_proj_aliases:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn project_rooms_resolve_proj_aliases() {
         let dir = tmp("proialias");
         let state = AppState::with_server_name("hubtest".to_string());
@@ -2468,7 +2475,7 @@ mod project_rooms_tests {
     //   output: avatar/media assertions for the three room kinds
     //   sideEffects: temp dir; spawned driver task
     // test:room_avatars_are_stored_media:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn room_avatars_are_stored_media() {
         let dir = tmp("roomav");
         let state = AppState::with_server_name("hubtest".to_string());
@@ -2525,7 +2532,7 @@ mod project_rooms_tests {
     //   output: room membership assertions per line
     //   sideEffects: temp dir; spawned driver task
     // test:owner_routed_lines_land_in_owner_room:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn owner_routed_lines_land_in_owner_room() {
         let dir = tmp("ownerroute");
         let state = AppState::with_server_name("hubtest".to_string());
@@ -2654,7 +2661,7 @@ mod project_rooms_tests {
     //   output: assertion on published root body's title line
     //   sideEffects: temp dir; spawned driver task
     // test:task_root_format_title_truncation_live:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn task_root_format_title_truncation_live() {
         let dir = tmp("ttlcut");
         let state = AppState::with_server_name("hubtest".to_string());
@@ -2741,7 +2748,7 @@ mod project_rooms_tests {
     //   output: status line words present in published bodies
     //   sideEffects: temp dir; spawned driver task
     // test:task_root_format_status_line_live:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn task_root_format_status_line_live() {
         let dir = tmp("ststatus");
         let state = AppState::with_server_name("hubtest".to_string());
@@ -2845,7 +2852,7 @@ mod project_rooms_tests {
     //   output: asserted on published bodies
     //   sideEffects: temp dir; spawned driver task
     // test:task_root_format_body_overflow_live:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn task_root_format_body_overflow_live() {
         let dir = tmp("blen");
         let state = AppState::with_server_name("hubtest".to_string());
@@ -2900,7 +2907,7 @@ mod project_rooms_tests {
     //   output: room_tags_for(@hubd) contains m.lowpriority on each hub room
     //   sideEffects: temp dir; spawned driver task
     // test:hub_rooms_carry_lowpriority_tag:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn hub_rooms_carry_lowpriority_tag() {
         let dir = tmp("lowtag");
         let state = AppState::with_server_name("hubtest".to_string());
@@ -2948,7 +2955,7 @@ mod project_rooms_tests {
     //   output: formatted_body contains data-mx-color
     //   sideEffects: temp dir; spawned driver task
     // test:task_root_formatted_body_has_data_mx_color:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn task_root_formatted_body_has_data_mx_color() {
         let dir = tmp("dmcolor");
         let state = AppState::with_server_name("hubtest".to_string());
@@ -2986,7 +2993,7 @@ mod project_rooms_tests {
     //   output: formatted_body contains <details> and <summary>
     //   sideEffects: temp dir; spawned driver task
     // test:task_root_long_body_is_details_summary:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[tokio::test]
     async fn task_root_long_body_is_details_summary() {
         let dir = tmp("details");
         let state = AppState::with_server_name("hubtest".to_string());

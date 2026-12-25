@@ -63,7 +63,7 @@ fn child(shell: &str, dir: &Path, record: &Value) -> Command {
     child
         .args(["-c", shell])
         .arg(std::env::current_exe().expect("test binary"))
-        .args(["--exact", "resume::child_that_joins", "--nocapture"])
+        .args(["--exact", "hub_git_test::resume::child_that_joins", "--nocapture"])
         .env(CHILD_DIR, dir)
         .env(CHILD_RECORD, record.to_string());
     child

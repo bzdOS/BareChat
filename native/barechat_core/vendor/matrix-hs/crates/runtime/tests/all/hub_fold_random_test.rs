@@ -1,5 +1,5 @@
 // START_AI_HEADER
-// MODULE: crates/runtime/tests/hub_fold_random_test.rs
+// MODULE: crates/runtime/tests/all/hub_fold_random_test.rs
 // PURPOSE: A random run of task edits against the fold of the task logs. The
 //          state of a node that follows the logs as they grow (it reads only
 //          what was appended) must equal a plain replay of the edits, and equal
@@ -11,8 +11,7 @@
 
 #![cfg(feature = "scripting")]
 
-#[path = "fixtures/hub_plugin/package.rs"]
-mod fixture;
+use crate::fixture;
 
 use runtime::embed::HubNode;
 use serde_json::{json, Map, Value};
@@ -154,7 +153,7 @@ fn hub(dir: &Path) {
 // test:fold_follows_random_edits:end
 #[test]
 fn fold_follows_random_edits() {
-    let root = std::env::temp_dir().join(format!("mhs_fold_random_{}", std::process::id()));
+    let root = test_dir::TestDir::new(format!("mhs_fold_random_{}", std::process::id()));
     for seed in 1..=HUBS {
         let mut rng = Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15));
         let dir = root.join(format!("live{seed}"));

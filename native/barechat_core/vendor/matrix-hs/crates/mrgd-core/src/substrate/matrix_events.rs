@@ -33,6 +33,7 @@ use crate::substrate::crdt::{CrdtError, CrdtSink};
 use crate::substrate::node_auth::{canonical_bytes as pdu_canonical_bytes, NodeKeyStore, NodeSigner};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use sha2::{Digest, Sha256};
+use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet, VecDeque};
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -275,6 +276,12 @@ pub struct RoomLog {
     /// (merges by max), which is what keeps garbage collection convergent — see
     /// collect_below.
     collected_depth: u64,
+    /// Deepest event the RAM window has dropped (0 = none). Like collected_depth
+    /// for ordering — those events are on disk, not missing — but local only.
+    trimmed_depth: u64,
+    /// Events ever taken in; unlike len() it moves when the window drops one
+    /// for each one added.
+    grown: u64,
     /// Reversible RAM window: keep only the newest N events resident in RAM.
     /// 0 = unlimited (whole log resident, original behaviour). This is NOT garbage
     /// collection: it does not raise collected_depth, does not delete on disk, and
@@ -321,7 +328,10 @@ impl RoomLog {
         if self.is_collected(&pdu) {
             return;
         }
-        self.events.entry(pdu.event_id.clone()).or_insert(pdu);
+        if let Entry::Vacant(slot) = self.events.entry(pdu.event_id.clone()) {
+            slot.insert(pdu);
+            self.grown += 1;
+        }
         self.trim_to_ram_window();
     }
 
@@ -392,6 +402,7 @@ impl RoomLog {
         let cutoff_idx = keys.len() - n;
         let cutoff = keys[cutoff_idx].clone();
         let before = self.events.len();
+        self.trimmed_depth = self.trimmed_depth.max(keys[cutoff_idx - 1].0);
         // Remove events strictly less than cutoff; keep cutoff and above.
         self.events.retain(|_, p| {
             (p.depth, p.ts, p.event_id.clone()) >= cutoff
@@ -479,7 +490,10 @@ impl RoomLog {
             if self.is_collected(pdu) {
                 continue;
             }
-            self.events.entry(id.clone()).or_insert_with(|| pdu.clone());
+            if let Entry::Vacant(slot) = self.events.entry(id.clone()) {
+                slot.insert(pdu.clone());
+                self.grown += 1;
+            }
         }
         // Adopt the other's window if it is tighter.
         if other.ram_window > 0 && (self.ram_window == 0 || other.ram_window < self.ram_window) {
@@ -520,6 +534,69 @@ impl RoomLog {
             pdus: self.events.values().filter(|p| p.is_signed()).cloned().collect(),
             collected_depth: self.collected_depth,
         }
+    }
+
+    // CONTRACT: Are the events under this one dropped on purpose (collected, or
+    // out of the RAM window), so that their absence hides nothing?
+    fn parents_gone(&self, pdu: &Pdu) -> bool {
+        let horizon = self.collected_depth.max(self.trimmed_depth);
+        horizon > 0 && pdu.depth <= horizon + 1
+    }
+
+    /// How many events this log has ever taken in.
+    pub fn grown(&self) -> u64 {
+        self.grown
+    }
+
+    // RoomLog::missing_prevs:start
+    //   purpose: The ancestors the log waits for: prev ids of held events that
+    //            are neither held nor collected (the rule ordered() defers by).
+    //   output: ids in a stable order; empty when nothing is deferred
+    //   sideEffects: none
+    // RoomLog::missing_prevs:end
+    pub fn missing_prevs(&self) -> std::collections::BTreeSet<String> {
+        self.events
+            .values()
+            .filter(|p| !self.parents_gone(p))
+            .flat_map(|p| p.prev_events.iter())
+            .filter(|prev| !self.events.contains_key(prev.as_str()))
+            .cloned()
+            .collect()
+    }
+
+    // RoomLog::ancestry:start
+    //   purpose: What to answer a peer that lacks `wanted`: those events and
+    //            their nearest ancestors, so a run of lost events comes at once.
+    //   input:  wanted ids, none meaning the newest events of this log (those
+    //           nothing follows); limit — most events returned
+    //   output: signed PDUs held here, nearest first
+    //   sideEffects: none
+    // RoomLog::ancestry:end
+    pub fn ancestry(&self, wanted: &[String], limit: usize) -> RoomLogDelta {
+        let mut queue: VecDeque<&str> = wanted.iter().map(String::as_str).collect();
+        if wanted.is_empty() {
+            let followed: HashSet<&str> =
+                self.events.values().flat_map(|p| p.prev_events.iter().map(String::as_str)).collect();
+            queue = self
+                .events
+                .keys()
+                .map(String::as_str)
+                .filter(|id| !followed.contains(id))
+                .collect();
+        }
+        let mut seen: HashSet<&str> = HashSet::new();
+        let mut pdus = Vec::new();
+        while let Some(id) = queue.pop_front() {
+            if pdus.len() >= limit {
+                break;
+            }
+            let Some(pdu) = self.events.get(id) else { continue };
+            if seen.insert(&pdu.event_id) && pdu.is_signed() {
+                pdus.push(pdu.clone());
+                queue.extend(pdu.prev_events.iter().map(String::as_str));
+            }
+        }
+        RoomLogDelta { pdus, collected_depth: self.collected_depth }
     }
 
     // RoomLog::tip:start
@@ -580,9 +657,10 @@ impl RoomLog {
             if self.is_collected(pdu) {
                 continue;
             }
-            self.events
-                .entry(pdu.event_id.clone())
-                .or_insert_with(|| pdu.clone());
+            if let Entry::Vacant(slot) = self.events.entry(pdu.event_id.clone()) {
+                slot.insert(pdu.clone());
+                self.grown += 1;
+            }
         }
         self.trim_to_ram_window();
     }
@@ -703,12 +781,11 @@ impl RoomLog {
             // sweep-alloc: the entry API takes an owned key, so `event_id` is cloned for
             // every PDU; the PDU itself is cloned only when the event was not held yet.
             let mut cloned_pdu = false;
-            self.events
-                .entry(pdu.event_id.clone())
-                .or_insert_with(|| {
-                    cloned_pdu = true;
-                    pdu.clone()
-                });
+            if let Entry::Vacant(slot) = self.events.entry(pdu.event_id.clone()) {
+                slot.insert(pdu.clone());
+                cloned_pdu = true;
+                self.grown += 1;
+            }
             alloc += pdu.event_id.len() as u64;
             if cloned_pdu {
                 alloc += pdu_heap_bytes(pdu);
@@ -779,7 +856,7 @@ impl RoomLog {
                     if !blocked.contains(pdu.event_id.as_str()) {
                         *in_degree.entry(&pdu.event_id).or_insert(0) += 1;
                     }
-                } else if self.collected_depth > 0 && pdu.depth <= self.collected_depth + 1 {
+                } else if self.parents_gone(pdu) {
                     // Missing because it was COLLECTED, not because it has yet to
                     // arrive. depth is assigned as parent+1 (routes/send.rs), so every
                     // prev of an event at depth d sits at d-1; a missing prev is
@@ -2540,6 +2617,30 @@ mod ram_window_tests {
         // setting 0 stops trimming but doesn't restore trimmed (RAM-only reversible only on restart from disk)
         log.set_ram_window(0);
         assert_eq!(log.trim_to_ram_window(), 0, "window=0 trim is no-op");
+    }
+
+    // what the window dropped is on disk, not missing
+    #[test]
+    fn trimmed_history_neither_hides_the_rest_nor_counts_as_a_gap() {
+        let mut log = RoomLog::new();
+        add_n(&mut log, 10);
+        log.set_ram_window(3);
+        assert_eq!(log.ordered().len(), 3);
+        assert!(log.missing_prevs().is_empty());
+        // Full window: an addition drops one, yet the log is seen to have grown.
+        let grown = log.grown();
+        let ghost = Pdu::new(
+            "!r:s".to_string(),
+            "@u:s".to_string(),
+            "m.room.message".to_string(),
+            b"after".to_vec(),
+            vec!["$never-seen".to_string()],
+            20,
+            20,
+        );
+        log.add(ghost);
+        assert_eq!((log.len(), log.grown()), (3, grown + 1));
+        assert_eq!(log.missing_prevs().len(), 1);
     }
 
     // trim keeps newest by (depth, ts, event_id)

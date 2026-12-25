@@ -734,8 +734,7 @@ fn first_load(served: &Served, branch: &str) -> Result<(git_sync::Pack, std::fs:
     std::fs::write(&limits, PACK_LIMITS).map_err(io)?;
     let pack = git_sync::pack_into(&served.hub, &branch, &[], Some(&limits), &mut out)?
         .ok_or_else(|| "pack: nothing to send".to_string())?;
-    out.flush().map_err(io)?;
-    drop(out);
+    out.into_inner().map_err(|e| io(e.into_error()))?.sync_all().map_err(io)?;
     stage("pack built");
     let ready = dir.join(name(pack.tip));
     std::fs::rename(&next, &ready).map_err(io)?;
@@ -1586,7 +1585,7 @@ mod tests {
     // another channel.
     #[test]
     fn a_request_is_good_for_one_node_and_one_channel() {
-        let root = std::env::temp_dir().join(format!("hub-peer-admit-{}", std::process::id()));
+        let root = test_dir::TestDir::new(format!("hub-peer-admit-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let device = signer(&root.join("device"), "phone").unwrap();
         let mut request = Request {
@@ -1650,8 +1649,8 @@ mod tests {
     #[allow(clippy::type_complexity)]
     fn direct_node(
         name: &str,
-    ) -> (PathBuf, Arc<Served>, direct::Listener, String, Arc<Mutex<Vec<String>>>) {
-        let root = std::env::temp_dir().join(format!("hub-peer-{name}-{}", std::process::id()));
+    ) -> (test_dir::TestDir, Arc<Served>, direct::Listener, String, Arc<Mutex<Vec<String>>>) {
+        let root = test_dir::TestDir::new(format!("hub-peer-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let (hub, mailbox, state) = (
             root.join("hub"),

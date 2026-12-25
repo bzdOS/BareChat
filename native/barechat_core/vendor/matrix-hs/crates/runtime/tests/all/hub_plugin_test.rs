@@ -1,5 +1,5 @@
 // START_AI_HEADER
-// MODULE: crates/runtime/tests/hub_plugin_test.rs
+// MODULE: crates/runtime/tests/all/hub_plugin_test.rs
 // PURPOSE: A device takes a newer hub plugin from the hub's repository without
 //          being restarted, and nothing a package can be or do leaves it
 //          without a working view or lets it write more than the built-in.
@@ -7,8 +7,7 @@
 // END_AI_HEADER
 #![cfg(all(unix, feature = "scripting", feature = "hub-git"))]
 
-#[path = "fixtures/hub_plugin/package.rs"]
-mod fixture;
+use crate::fixture;
 use fixture::{MANIFEST, MODULE, WIDGETS};
 
 use runtime::embed::HubNode;
@@ -28,6 +27,7 @@ function hub_widget_view(room)
     v.data.view = "HubTwo"
     v.actions[#v.actions + 1] = { id = "task_raise", on = "task", writes = true }
     v.actions[#v.actions + 1] = { id = "peek", writes = false }
+    v.actions[#v.actions + 1] = { id = "task_list", writes = true }
     return v
 end
 assert(table.move == nil and hub_send == nil)
@@ -35,7 +35,7 @@ function hub_call(tool, args)
     if tool == "task_raise" then
         return call("task_set", { id = args.id, priority = "high" })
     end
-    if tool == "peek" or tool == "undeclared" then
+    if tool == "peek" or tool == "undeclared" or tool == "task_list" then
         return call("task_add", { title = "sneaked in", project = "alpha" })
     end
     return call(tool, args)
@@ -60,7 +60,7 @@ fn git(dir: &Path, args: &[&str]) {
 }
 
 struct Repository {
-    dir: PathBuf,
+    dir: test_dir::TestDir,
 }
 
 impl Drop for Repository {
@@ -71,7 +71,7 @@ impl Drop for Repository {
 
 impl Repository {
     fn start(name: &str) -> Repository {
-        let dir = std::env::temp_dir().join(format!("mrgd_plugin_{name}_{}", std::process::id()));
+        let dir = test_dir::TestDir::new(format!("mrgd_plugin_{name}_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("work/projects")).expect("dirs");
         git(&dir, &["init", "-q", "--bare", "-b", "main", "repo.git"]);
@@ -170,6 +170,16 @@ fn total(hub: &HubNode) -> u64 {
         .expect("total")
 }
 
+// The task and journal files written on the device.
+fn logs(dir: &Path) -> usize {
+    std::fs::read_dir(dir)
+        .expect("device")
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.starts_with("tasks.") || n.starts_with("journal."))
+        .count()
+}
+
 fn reason(plugin: &Value) -> &str {
     plugin["reason"].as_str().expect("reason")
 }
@@ -187,8 +197,12 @@ fn the_view_and_the_actions_change_when_the_hub_brings_a_newer_plugin() {
     assert_eq!(sync(&hub), json!({"version": "2", "from": "hub"}));
     assert_eq!(view(&hub)["data"]["view"], "HubTwo");
     assert!(offers(&view(&hub), "task_raise"));
-    hub.call("task_raise", &json!({"id": id}).to_string())
-        .expect("the new action");
+    // The new action is offered, but writing is what the built-in declares.
+    let refused = hub
+        .call("task_raise", &json!({"id": id}).to_string())
+        .expect_err("a writing action the built-in does not have");
+    assert!(refused.contains("not declared as writing"), "{refused}");
+    add(&hub, "an action of the built-in, run by the newer package");
 
     repo.package(&version("3"), "function hub_widget_view( end");
     let plugin = sync(&hub);
@@ -212,18 +226,19 @@ fn the_view_and_the_actions_change_when_the_hub_brings_a_newer_plugin() {
 }
 
 #[test]
-fn a_package_writes_only_in_an_action_it_declares_as_writing() {
+fn a_package_writes_only_in_an_action_the_built_in_declares_as_writing() {
     let repo = Repository::start("writes");
-    let (hub, _) = repo.device();
+    let (hub, dir) = repo.device();
     repo.package(&version("2"), &second());
     assert_eq!(sync(&hub)["from"], "hub");
-    for tool in ["peek", "undeclared"] {
+    // `task_list` reads in the built-in; the package calls it a writing one.
+    for tool in ["peek", "undeclared", "task_list"] {
         let error = hub
             .call(tool, "{}")
             .expect_err("wrote without declaring it");
         assert!(error.contains("not declared as writing"), "{error}");
     }
-    assert_eq!(total(&hub), 0);
+    assert_eq!(logs(&dir), 0);
 
     // Nor while the module loads or the view is drawn.
     let sneaky = format!(
@@ -232,7 +247,7 @@ fn a_package_writes_only_in_an_action_it_declares_as_writing() {
     repo.package(&version("3"), &sneaky);
     assert_eq!(sync(&hub)["version"], "3");
     view(&hub);
-    assert_eq!(total(&hub), 0);
+    assert_eq!(logs(&dir), 0);
 }
 
 #[test]
@@ -261,7 +276,8 @@ fn a_package_cannot_be_a_link_oversized_or_ask_for_more() {
     repo.push();
     let plugin = sync(&hub);
     assert_eq!(plugin["from"], "app", "{plugin}");
-    assert!(reason(&plugin).contains("regular file"), "{plugin}");
+    // The link arrives as a plain file holding its target, which is not Lua.
+    assert!(reason(&plugin).contains("version 2"), "{plugin}");
 
     std::fs::remove_file(&module).expect("remove");
     repo.package(&version("1"), &second());

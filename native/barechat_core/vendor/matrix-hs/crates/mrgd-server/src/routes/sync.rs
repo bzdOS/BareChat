@@ -34,6 +34,7 @@ use axum::{
     http::HeaderMap,
     Json,
 };
+use mrgd_repl::state::TimelineEntry;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::HashSet;
@@ -110,20 +111,6 @@ impl SyncFilter {
     }
 }
 
-// parse_since:start
-//   purpose: Parse a since token of the form "s<N>" into u64.
-//            Returns None if absent or malformed.
-//   input:  since — optional string from query param
-//   output: Option<u64>
-//   sideEffects: none
-// parse_since:end
-fn parse_since(since: &Option<String>) -> Option<u64> {
-    since
-        .as_deref()
-        .and_then(|s| s.strip_prefix('s'))
-        .and_then(|n| n.parse::<u64>().ok())
-}
-
 // compute_longpoll_wait_ms:start
 //   purpose: Compute the long-poll wait timeout respecting the nginx 60s budget.
 //            nginx proxy_read_timeout is 60s; we leave 5s margin for response
@@ -165,7 +152,14 @@ pub async fn get_sync(
     #[cfg(feature = "cluster")]
     drain_all_cluster(&state).await?;
 
-    let since_pos = parse_since(&params.since);
+    // A token this server cannot tell anything from (another run without stored
+    // positions) is answered like a first sync, marked limited where it omits.
+    // A sync token, whether or not it says anything about this node's stream.
+    let asked = params.since.as_deref().filter(|s| {
+        s.strip_prefix('s').is_some_and(|n| n.starts_with(|c: char| c.is_ascii_digit()))
+    });
+    let since_pos = asked.and_then(|s| state.read_token(s));
+    let resumed = asked.is_some() && since_pos.is_none();
     let timeout_ms = params.timeout.unwrap_or(0);
 
     // Long-poll: if incremental sync with no new events and timeout > 0, wait.
@@ -200,7 +194,7 @@ pub async fn get_sync(
     }
 
     let current_pos = state.stream_pos.load(Ordering::SeqCst);
-    let next_batch = format!("s{current_pos}");
+    let next_batch = state.next_token(current_pos, asked);
 
     // SECURITY: /sync requires authentication per Matrix CS spec — unauthenticated requests
     // must receive 401 M_MISSING_TOKEN; a bad token gets 401 M_UNKNOWN_TOKEN.
@@ -218,6 +212,8 @@ pub async fn get_sync(
     let join_rooms = build_join_rooms(
         &state,
         since_pos,
+        current_pos,
+        resumed,
         Some(account_data_user),
         &sync_filter,
         &ignored,
@@ -225,7 +221,7 @@ pub async fn get_sync(
     let invite_rooms = build_invite_rooms(&state, account_data_user, &ignored);
 
     let to_device_events = state
-        .drain_to_device(&caller.0, &caller.1, since_pos)
+        .drain_to_device(&caller.0, &caller.1, since_pos, current_pos)
         .map_err(HsError::Internal)?;
 
     // device_lists.changed: Matrix-correct only on an INCREMENTAL sync (since given) — an
@@ -249,7 +245,15 @@ pub async fn get_sync(
             changed.sort();
             changed
         }
-        _ => Vec::new(),
+        // Which changed is not known: have the client ask for all of them.
+        None if resumed => {
+            let mut all = state.users_sharing_room_with(&caller.0);
+            all.insert(caller.0.clone());
+            let mut all: Vec<String> = all.into_iter().collect();
+            all.sort();
+            all
+        }
+        None => Vec::new(),
     };
 
     // device_one_time_keys_count: the CALLER's own remaining OTK inventory (reuses
@@ -304,6 +308,13 @@ pub async fn get_sync(
     });
     if let Some(new_user_id) = renamed_field {
         body["org.mrgd.renamed"] = json!({ "user_id": new_user_id });
+    }
+    if let Some(rooms) = body["rooms"]["join"].as_object_mut() {
+        for room in rooms.values_mut() {
+            if let Some(events) = room["timeline"]["events"].as_array_mut() {
+                state.echo_txn(events, &caller.0, &caller.1);
+            }
+        }
     }
 
     Ok(Json(body))
@@ -404,6 +415,32 @@ fn lazy_room_state(state_events: &[StateEvent], caller: &str, senders: &HashSet<
 }
 // END_LAZY_ROOM_STATE
 
+// newest_messages:start
+//   purpose: The newest `limit` message events of a timeline as served, without
+//            rendering the older ones.
+//   input:  state for redactions, room id, the room's entries, limit
+//   output: Vec<Value>, oldest first
+//   sideEffects: none
+// newest_messages:end
+// START_NEWEST_MESSAGES
+pub(crate) fn newest_messages(
+    state: &AppState,
+    room_id: &str,
+    entries: &[TimelineEntry],
+    limit: usize,
+) -> Vec<Value> {
+    let mut newest: Vec<Value> = entries
+        .iter()
+        .rev()
+        .filter(|e| e.state_key.is_none())
+        .take(limit)
+        .map(|e| state.apply_redaction(&e.to_json(room_id)))
+        .collect();
+    newest.reverse();
+    newest
+}
+// END_NEWEST_MESSAGES
+
 // event_senders:start
 //   purpose: The distinct senders of a list of client events.
 //   input:  events — client event Values
@@ -446,6 +483,8 @@ fn event_senders(events: &[Value]) -> HashSet<&str> {
 fn build_join_rooms(
     state: &Arc<AppState>,
     since_pos: Option<u64>,
+    until: u64,
+    resumed: bool,
     account_data_user: Option<&str>,
     sync_filter: &SyncFilter,
     ignored: &HashSet<String>,
@@ -514,8 +553,11 @@ fn build_join_rooms(
 
         let timeline_entries = rt_guard
             .get(room_id.as_str())
-            .map(|v| v.as_slice())
+            .map(|v| &v[..])
             .unwrap_or(&[]);
+        // What arrived after next_batch was read belongs to the next response.
+        let timeline_entries =
+            &timeline_entries[..timeline_entries.partition_point(|e| e.pos < until)];
 
         let (timeline_events, state_json_events): (Vec<Value>, Vec<Value>) = match since_pos {
             None => {
@@ -524,25 +566,10 @@ fn build_join_rooms(
                 // NOTE: with lazy_load_members the snapshot carries the whole
                 // room state except the members nobody needs, and no timeline
                 // at all (timeline.limited=true).
-                let msgs: Vec<Value> = {
-                    let candidates: Vec<Value> = timeline_entries
-                        .iter()
-                        .filter(|e| e.state_key.is_none())
-                        .map(|e| {
-                            let j = e.to_json(room_id.as_str());
-                            state.apply_redaction(&j)
-                        })
-                        .collect();
-                    // Respect room.timeline.limit — do not return more than the client asked for.
-                    let limit = sync_filter.room_timeline_limit;
-                    if candidates.len() > limit {
-                        candidates.into_iter().rev().take(limit).rev().collect()
-                    } else {
-                        candidates
-                    }
-                };
+                let msgs =
+                    newest_messages(&state, room_id, timeline_entries, sync_filter.room_timeline_limit);
 
-                if sync_filter.lazy_load_members {
+                if sync_filter.lazy_load_members && !resumed {
                     // Members kept: the caller and the senders of the timeline
                     // that would have been returned. The snapshot itself carries
                     // no timeline: timeline.limited (set below) tells the client
@@ -557,10 +584,8 @@ fn build_join_rooms(
             Some(n) => {
                 // Incremental sync: events with pos > n.
                 // Split into state events (have state_key) and message events (no state_key).
-                let new_entries = timeline_entries
-                    .iter()
-                    .filter(|e| e.pos >= n)
-                    .collect::<Vec<_>>();
+                // Positions are minted under the timeline lock, so they ascend.
+                let new_entries = &timeline_entries[timeline_entries.partition_point(|e| e.pos < n)..];
 
                 let mut msgs: Vec<Value> = Vec::new();
                 let mut state_evs: Vec<Value> = Vec::new();
@@ -634,6 +659,15 @@ fn build_join_rooms(
             }
         };
 
+        // Messages a resumed client is not handed here, counted before the
+        // ignored ones are taken out.
+        let omitted = if resumed {
+            let messages = timeline_entries.iter().filter(|e| e.state_key.is_none()).count();
+            messages.saturating_sub(timeline_events.len())
+        } else {
+            0
+        };
+
         // Ignored senders' TIMELINE events are withheld from /sync, initial and
         // incremental alike. Filter before the incremental "room has new events"
         // check so a room whose only new events are from ignored users is not
@@ -698,8 +732,11 @@ fn build_join_rooms(
             0
         };
         let trimmed = dropped_head_len > 0;
-        let prev_batch = if trimmed {
-            format!("t{dropped_head_len}")
+        // Where /messages goes on from: with a cap it pages over the dropped
+        // head and the timeline, without one over the timeline alone.
+        let before = if state.timeline_max_events > 0 { dropped_head_len } else { omitted };
+        let prev_batch = if before > 0 {
+            format!("t{before}")
         } else {
             String::new()
         };
@@ -708,7 +745,7 @@ fn build_join_rooms(
         // given and must page through /messages. A trimmed timeline is limited
         // for the same reason in every other mode.
         let history_withheld = since_pos.is_none() && sync_filter.lazy_load_members;
-        let limited = trimmed || history_withheld;
+        let limited = trimmed || history_withheld || omitted > 0;
 
         join_rooms.insert(
             room_id.clone(),
@@ -888,6 +925,11 @@ pub async fn drain_all_cluster(state: &Arc<AppState>) -> Result<(), HsError> {
 pub(crate) async fn drain_cluster_deltas(state: &Arc<AppState>) -> Result<(), HsError> {
     use crate::substrate::matrix_events::delta_from_bytes;
 
+    // What is not taken stays in the inbox until the disk takes writes again.
+    if state.flush_unwritten().is_err() {
+        return Ok(());
+    }
+
     let cluster = match &state.cluster {
         Some(c) => c,
         None => return Ok(()),
@@ -920,34 +962,20 @@ pub(crate) async fn drain_cluster_deltas(state: &Arc<AppState>) -> Result<(), Hs
         }
 
         // Collect known event_ids in room_timeline.
-        let known_ids: std::collections::HashSet<String> = {
-            let rt = state
-                .room_timeline
-                .lock()
-                .map_err(|e| HsError::Internal(e.to_string()))?;
-            rt.get(room_id.as_str())
-                .map(|v| {
-                    v.iter()
-                        .map(|e| e.event_id.to_string())
-                        .collect()
-                })
-                .unwrap_or_default()
-        };
-
         // Apply deltas to local RoomLog — verified (P1.1 internal-task): every incoming PDU must
         // carry a valid signature from a known signer_node with sender domain ==
         // signer_node, or it is rejected and never enters the log.
         let new_pdus: Vec<crate::routes::sync::ClusterPdu>;
         {
-            let mut rooms = state
+            // The RoomLog is locked per delta: permitted_delta reads it too.
+            let before: std::collections::HashSet<String> = state
                 .rooms
                 .lock()
-                .map_err(|e| HsError::Internal(e.to_string()))?;
-            let log = rooms.entry(room_id.clone()).or_default();
-            log.set_ram_window(state.roomlog_ram_window);
-
-            let before: std::collections::HashSet<String> =
-                log.ordered().iter().map(|p| p.event_id.clone()).collect();
+                .map_err(|e| HsError::Internal(e.to_string()))?
+                .get(room_id)
+                .map(|log| log.ordered().iter().map(|p| p.event_id.clone()).collect())
+                .unwrap_or_default();
+            state.merge_point("snapshot");
 
             let mut total_accepted = 0usize;
             let mut total_rejected = 0usize;
@@ -997,6 +1025,13 @@ pub(crate) async fn drain_cluster_deltas(state: &Arc<AppState>) -> Result<(), Hs
                     total_rejected += 1;
                     continue;
                 };
+                // Judged and added under one gate.
+                let gate = state.room_gate(room_id);
+                let _gate = gate.lock().unwrap_or_else(|e| e.into_inner());
+                let delta = state.permitted_delta(room_id, &delta);
+                let mut rooms = state.lock_rooms();
+                let log = rooms.entry(room_id.clone()).or_default();
+                log.set_ram_window(state.roomlog_ram_window);
                 let (accepted, rejected) = log.apply_delta_verified(&delta, &state.key_store);
                 if accepted > 0 || rejected > 0 {
                     mrgd_core::wall_eprintln!(
@@ -1025,10 +1060,18 @@ pub(crate) async fn drain_cluster_deltas(state: &Arc<AppState>) -> Result<(), Hs
                 }
             }
 
-            let after = log.ordered();
+            let mut rooms = state.lock_rooms();
+            let after = rooms.entry(room_id.clone()).or_default().ordered();
+            let timeline = state
+                .room_timeline
+                .lock()
+                .map_err(|e| HsError::Internal(e.to_string()))?;
+            let known = timeline.get(room_id.as_str());
             new_pdus = after
                 .iter()
-                .filter(|p| !before.contains(&p.event_id) && !known_ids.contains(&p.event_id))
+                .filter(|p| {
+                    !before.contains(&p.event_id) && !known.is_some_and(|t| t.contains(&p.event_id))
+                })
                 .map(|p| ClusterPdu {
                     event_id: p.event_id.clone(),
                     kind: p.kind.clone(),
@@ -1054,14 +1097,19 @@ pub(crate) async fn drain_cluster_deltas(state: &Arc<AppState>) -> Result<(), Hs
         // in the other order underneath this lock would risk a deadlock.
         let mut arrived_redactions: Vec<(String, Value)> = Vec::new();
         if !new_pdus.is_empty() {
-            any_new = true;
+            state.merge_point("append");
             let mut rt = state
                 .room_timeline
                 .lock()
                 .map_err(|e| HsError::Internal(e.to_string()))?;
             let timeline_vec = rt.entry(room_id.clone()).or_default();
             for pdu in &new_pdus {
-                let pos = state.stream_pos.fetch_add(1, Ordering::SeqCst);
+                // The other pass was here first: nothing of this one is written.
+                if timeline_vec.has_message(&pdu.event_id) {
+                    continue;
+                }
+                any_new = true;
+                let pos = state.event_pos(&room_id, &pdu.event_id);
                 let content_val: Value =
                     serde_json::from_slice(&pdu.content).unwrap_or_else(|_| json!({}));
                 let mut ev = json!({
@@ -1079,7 +1127,7 @@ pub(crate) async fn drain_cluster_deltas(state: &Arc<AppState>) -> Result<(), Hs
                 }
                 // internal-task: persist the signed-PDU meta sidecar for this remote PDU too, so a
                 // restart of THIS node replays it as verifiable, not unsigned.
-                state.persist_room_pdu_meta(
+                let _ = state.persist_room_pdu_meta(
                     &pdu.room_id,
                     &pdu.event_id,
                     &pdu.sig,
@@ -1089,16 +1137,14 @@ pub(crate) async fn drain_cluster_deltas(state: &Arc<AppState>) -> Result<(), Hs
                     &pdu.content,
                 );
                 // Persist remote PDU to the room journal (best-effort), after its meta.
-                state.persist_room_event(&pdu.room_id, &ev);
+                let _ = state.persist_room_event(&pdu.room_id, &ev);
                 let mut entry = mrgd_repl::state::TimelineEntry::from_json(ev);
                 entry.pos = pos;
                 timeline_vec.push(entry);
             }
             // Phase 1 GC: apply retention cap to the batch just appended.
             let cap = state.timeline_max_events;
-            if cap > 0 && timeline_vec.len() > cap {
-                timeline_vec.drain(0..timeline_vec.len() - cap);
-            }
+            timeline_vec.trim_to(cap);
         }
         // Phase 1 GC: cap the RoomLog for the room we just merged into.
         state.collect_room_log(&room_id[..]);

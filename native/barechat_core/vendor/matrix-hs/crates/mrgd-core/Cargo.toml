@@ -1,6 +1,6 @@
 [package]
 name = "mrgd-core"
-version = "0.1.0"
+version = "0.1.2"
 edition = "2021"
 
 [dependencies]
@@ -18,6 +18,7 @@ chacha20poly1305 = "0.10"
 hmac = "0.12"
 
 [dev-dependencies]
+test-dir = { path = "../test-dir" }
 tokio = { version = "1", features = ["test-util"] }
 
 [features]

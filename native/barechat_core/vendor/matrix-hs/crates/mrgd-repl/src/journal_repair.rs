@@ -60,7 +60,7 @@ pub fn mend_tails(data_dir: &Path) {
 
 // CONTRACT: A last line without a newline is completed if it is a whole record,
 // otherwise saved to <path>.torn and cut.
-fn mend_tail(path: &Path) -> io::Result<()> {
+pub fn mend_tail(path: &Path) -> io::Result<()> {
     let mut file = OpenOptions::new().read(true).write(true).open(path)?;
     let len = file.metadata()?.len();
     let mut tail = Vec::new();
@@ -92,14 +92,29 @@ fn mend_tail(path: &Path) -> io::Result<()> {
         torn.write_all(&tail)?;
         torn.write_all(b"\n")?;
         torn.sync_data()?;
+        let line = 1 + newlines_before(&mut file, start)?;
         file.set_len(start)?;
         eprintln!(
-            "matrix-hs replay: {}: cut an unfinished line of {} bytes, kept in .torn",
+            "matrix-hs replay: {}: cut unfinished line {line} of {} bytes, kept in .torn",
             path.display(),
             tail.len()
         );
     }
     file.sync_data()
+}
+
+// CONTRACT: The number of newlines in the first `end` bytes of the file.
+fn newlines_before(file: &mut fs::File, end: u64) -> io::Result<usize> {
+    file.seek(SeekFrom::Start(0))?;
+    let mut block = [0u8; 4096];
+    let (mut left, mut count) = (end, 0);
+    while left > 0 {
+        let size = left.min(block.len() as u64) as usize;
+        file.read_exact(&mut block[..size])?;
+        count += block[..size].iter().filter(|b| **b == b'\n').count();
+        left -= size as u64;
+    }
+    Ok(count)
 }
 
 // CONTRACT: The lines of a journal, ending after an error that reading further
@@ -178,7 +193,7 @@ mod tests {
 
     #[test]
     fn a_journal_that_cannot_be_read_is_set_aside_and_its_lines_end() {
-        let dir = std::env::temp_dir().join(format!("mrgd_repair_{}", std::process::id()));
+        let dir = test_dir::TestDir::new(format!("mrgd_repair_{}", std::process::id()));
         let journal = dir.join("x.jsonl");
         fs::create_dir_all(&journal).unwrap();
         let reader = BufReader::new(File::open(&journal).unwrap());
@@ -190,7 +205,7 @@ mod tests {
 
     #[test]
     fn a_tail_longer_than_a_block_is_cut_whole() {
-        let path = std::env::temp_dir().join(format!("mrgd_tail_{}.jsonl", std::process::id()));
+        let path = test_dir::TestDir::new(format!("mrgd_tail_{}.jsonl", std::process::id()));
         let torn = beside(&path, ".torn");
         let tail = format!("{{\"event_id\":\"{}", "x".repeat(10_000));
         fs::write(&path, format!("{{}}\n{tail}")).unwrap();

@@ -1,5 +1,5 @@
 // START_AI_HEADER
-// MODULE: crates/runtime/tests/hub_sync_test.rs
+// MODULE: crates/runtime/tests/all/hub_sync_test.rs
 // PURPOSE: Contract test of the client-facing hub sync surface
 //          (GET/POST /_mrgd/hub_sync) on a fixture hub catalog: the three
 //          status values offline -> synced(time) -> syncing, the call's effect
@@ -24,8 +24,8 @@ mod tests {
     //   output:  created empty directory path
     //   sideEffects: removes any previous same-named dir, then creates it
     // tmp:end
-    fn tmp(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
+    fn tmp(tag: &str) -> test_dir::TestDir {
+        let dir = test_dir::TestDir::new(format!(
             "mhs_hubsync_surface_{tag}_{}",
             std::process::id()
         ));

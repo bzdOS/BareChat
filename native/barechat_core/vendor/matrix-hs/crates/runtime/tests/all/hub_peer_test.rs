@@ -1,5 +1,5 @@
 // START_AI_HEADER
-// MODULE: crates/runtime/tests/hub_peer_test.rs
+// MODULE: crates/runtime/tests/all/hub_peer_test.rs
 // PURPOSE: The hub between two nodes over loopback, on the carrier and on the
 //          "direct" kind: join by invite,
 //          only new commits, the merge of diverged histories on a shallow copy,
@@ -11,8 +11,7 @@
 // END_AI_HEADER
 #![cfg(feature = "carrier")]
 
-#[path = "fixtures/hub_plugin/package.rs"]
-mod fixture;
+use crate::fixture;
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -136,8 +135,8 @@ fn a_listener_on_a_direct_wire_reads_neither_the_code_nor_the_hub() {
 }
 
 fn wire_is_closed(kind: &str) {
-    let root: PathBuf =
-        std::env::temp_dir().join(format!("hub-wire-{kind}-{}", std::process::id()));
+    let root =
+        test_dir::TestDir::new(format!("hub-wire-{kind}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let (hub, mailbox, state) = (
         root.join("hub"),
@@ -216,8 +215,8 @@ fn noise(length: usize) -> String {
 }
 
 fn exchange_over(kind: &str) {
-    let root: PathBuf =
-        std::env::temp_dir().join(format!("hub-peer-{kind}-{}", std::process::id()));
+    let root =
+        test_dir::TestDir::new(format!("hub-peer-{kind}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let (hub, mailbox, state) = (
         root.join("hub"),
@@ -347,9 +346,9 @@ fn exchange_over(kind: &str) {
 }
 
 // A node serving a small hub on a direct address of loopback.
-fn direct_node(name: &str) -> (PathBuf, String, String, peer::Server) {
-    let root: PathBuf =
-        std::env::temp_dir().join(format!("hub-direct-{name}-{}", std::process::id()));
+fn direct_node(name: &str) -> (test_dir::TestDir, String, String, peer::Server) {
+    let root =
+        test_dir::TestDir::new(format!("hub-direct-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let hub = root.join("hub");
     Repository::init_opts(&hub, RepositoryInitOptions::new().initial_head("main")).unwrap();
@@ -409,7 +408,7 @@ const AT_ONCE: Duration = Duration::from_secs(5);
 
 #[test]
 fn a_direct_node_listens_only_on_an_address_it_was_given() {
-    let root = std::env::temp_dir().join(format!("hub-direct-addr-{}", std::process::id()));
+    let root = test_dir::TestDir::new(format!("hub-direct-addr-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let hub = root.join("hub");
     Repository::init_opts(&hub, RepositoryInitOptions::new().initial_head("main")).unwrap();

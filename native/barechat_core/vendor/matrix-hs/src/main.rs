@@ -134,10 +134,10 @@ mod probe_dispatch_tests {
 
     #[test]
     fn probe_tail_extracts_name_and_tail() {
-        let a = args(&["matrix-hs", "probe", "heap-survey", "/tmp/dir", "label"]);
+        let a = args(&["matrix-hs", "probe", "heap-survey", "/some/dir", "label"]);
         let (name, tail) = probe_tail(&a);
         assert_eq!(name, "heap-survey");
-        assert_eq!(tail, &["/tmp/dir".to_string(), "label".to_string()][..]);
+        assert_eq!(tail, &["/some/dir".to_string(), "label".to_string()][..]);
     }
 
     #[test]
@@ -1190,6 +1190,9 @@ async fn build_state(
             });
         }
 
+        if data_dir.is_none() {
+            state.begin_stream();
+        }
         if let Some(ref dir) = data_dir {
             println!("persistence: replaying from {}", dir.display());
             // Room replay is the startup RSS peak (thousands of room journals in
@@ -1208,7 +1211,8 @@ async fn build_state(
             }
             // Design section 5, restart: pending invites come back with the journals, so
             // an invite received before this restart still puts its room in the set.
-            mrgd::node_invite::restore_pending_invites(&state, dir);
+            mrgd::node_invite::restore_pending_invites(&state, dir)
+                .map_err(|e| format!("replay failed: {e}"))?;
             // Compaction rewrites journals, so it must not run while the background
             // room replay still reads them: only the one-pass path compacts now; the
             // streaming path compacts after its replay task finishes.

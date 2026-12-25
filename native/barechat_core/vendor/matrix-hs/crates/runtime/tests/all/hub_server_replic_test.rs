@@ -1,5 +1,5 @@
 // START_AI_HEADER
-// MODULE: crates/runtime/tests/hub_server_replic_test.rs
+// MODULE: crates/runtime/tests/all/hub_server_replic_test.rs
 //          each with its own temp hub dir. Proves:
 //            - node A's journal/task-log appends land on node B's disk
 //            - project cards converge both ways (A→B and B→A), LWW
@@ -11,8 +11,7 @@
 // END_AI_HEADER
 
 #[cfg(feature = "cluster")]
-#[path = "common/warm_up.rs"]
-mod warm_up;
+use crate::warm_up;
 
 #[cfg(feature = "cluster")]
 mod tests {
@@ -38,7 +37,8 @@ mod tests {
         name: &str,
         sess: zenoh::Session,
         prefix: String,
-    ) -> (Arc<AppState>, PathBuf) {
+        dir: &std::path::Path,
+    ) -> (Arc<AppState>, std::path::PathBuf) {
         let state = AppState::with_appservice(
             AppState::with_cluster(ClusterConfig::new(
                 sess,
@@ -47,14 +47,12 @@ mod tests {
             )),
             AppServiceConfig { token: format!("{name}-as"), prefix: format!("{name}_") },
         );
-        let dir = std::env::temp_dir().join(format!(
-            "mhs_hubreplic_{}_{}",
-            name,
-            std::process::id()
-        ));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        (state, dir)
+        std::fs::create_dir_all(dir).unwrap();
+        (state, dir.to_path_buf())
+    }
+
+    fn node_dirs() -> (test_dir::TestDir, test_dir::TestDir) {
+        (test_dir::TestDir::new("hubreplic-a"), test_dir::TestDir::new("hubreplic-b"))
     }
 
     // wait_for:start
@@ -152,6 +150,16 @@ mod tests {
         }
     }
 
+    // The runtime, and with it every driver a test started, ends before the test's
+    // directories are removed: each test owns them outside of it.
+    fn runtime(workers: usize) -> tokio::runtime::Runtime {
+        tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(workers)
+            .enable_all()
+            .build()
+            .expect("runtime")
+    }
+
     // test:hub_replic_journals_cards_converge:start
     //   purpose: The full loop — node-a ingests its own journal + task log +
     //            a card edit, they arrive on node-b's disk; bob-side card
@@ -161,15 +169,20 @@ mod tests {
     //   output: assertions (see inline reasons)
     //   sideEffects: writes two temp hub dirs; spawns two replicators
     // test:hub_replic_journals_cards_converge:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn hub_replic_journals_cards_converge() {
+    #[test]
+    fn hub_replic_journals_cards_converge() {
+        let (node_a, node_b) = node_dirs();
+        runtime(2).block_on(hub_replic_journals_cards_converge_run(&node_a, &node_b));
+    }
+
+    async fn hub_replic_journals_cards_converge_run(node_a: &std::path::Path, node_b: &std::path::Path) {
         let _zg = mrgd::test_util::ZENOH_TEST_LOCK.acquire().await.unwrap();
         let [sess_a, sess_b] = mrgd::test_util::open_mesh().await;
         // ONE shared key prefix for both nodes — two calls would mint two
         // disjoint key-spaces and the peers would never hear each other.
         let shared_prefix = mrgd::test_util::unique_prefix("mrgd/matrix/room/hubreplic");
-        let (state_a, dir_a) = mk_node("poola", sess_a, shared_prefix.clone());
-        let (state_b, dir_b) = mk_node("beta", sess_b, shared_prefix);
+        let (state_a, dir_a) = mk_node("poola", sess_a, shared_prefix.clone(), node_a);
+        let (state_b, dir_b) = mk_node("beta", sess_b, shared_prefix, node_b);
 
         // Seed each hub's own files the way hubd would have written them.
         std::fs::create_dir_all(dir_a.join(".mxstate")).unwrap();
@@ -345,13 +358,18 @@ mod tests {
     //   output: assertions (see inline reasons)
     //   sideEffects: writes two temp hub dirs; spawns two replicators
     // test:hub_replic_concurrent_task_edits_converge:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn hub_replic_concurrent_task_edits_converge() {
+    #[test]
+    fn hub_replic_concurrent_task_edits_converge() {
+        let (node_a, node_b) = node_dirs();
+        runtime(2).block_on(hub_replic_concurrent_task_edits_converge_run(&node_a, &node_b));
+    }
+
+    async fn hub_replic_concurrent_task_edits_converge_run(node_a: &std::path::Path, node_b: &std::path::Path) {
         let _zg = mrgd::test_util::ZENOH_TEST_LOCK.acquire().await.unwrap();
         let [sess_a, sess_b] = mrgd::test_util::open_mesh().await;
         let shared_prefix = mrgd::test_util::unique_prefix("mrgd/matrix/room/hubreplic_task");
-        let (state_a, dir_a) = mk_node("poola", sess_a, shared_prefix.clone());
-        let (state_b, dir_b) = mk_node("beta", sess_b, shared_prefix);
+        let (state_a, dir_a) = mk_node("poola", sess_a, shared_prefix.clone(), node_a);
+        let (state_b, dir_b) = mk_node("beta", sess_b, shared_prefix, node_b);
 
         std::fs::create_dir_all(dir_a.join(".mxstate")).unwrap();
         std::fs::create_dir_all(dir_a.join("projects")).unwrap();
@@ -670,8 +688,13 @@ mod tests {
     //   output: assertions (see inline reasons)
     //   sideEffects: writes two temp hub dirs; spawns two replicators
     // test:hub_replic_task_concurrent_edits_converge:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn hub_replic_task_concurrent_edits_converge() {
+    #[test]
+    fn hub_replic_task_concurrent_edits_converge() {
+        let (node_a, node_b) = node_dirs();
+        runtime(2).block_on(hub_replic_task_concurrent_edits_converge_run(&node_a, &node_b));
+    }
+
+    async fn hub_replic_task_concurrent_edits_converge_run(node_a: &std::path::Path, node_b: &std::path::Path) {
         use hub_rooms::{build_hub_state, HubStateInput};
 
         // Fold a mirror-order event list into the served task state.
@@ -688,8 +711,8 @@ mod tests {
         // ONE shared key prefix — two calls would mint two disjoint key-spaces.
         let shared_prefix =
             mrgd::test_util::unique_prefix("mrgd/matrix/room/hubreplic_task_edits");
-        let (state_a, dir_a) = mk_node("statea", sess_a, shared_prefix.clone());
-        let (state_b, dir_b) = mk_node("stateb", sess_b, shared_prefix);
+        let (state_a, dir_a) = mk_node("statea", sess_a, shared_prefix.clone(), node_a);
+        let (state_b, dir_b) = mk_node("stateb", sess_b, shared_prefix, node_b);
 
         std::fs::create_dir_all(dir_a.join(".mxstate")).unwrap();
         std::fs::create_dir_all(dir_a.join("projects")).unwrap();
@@ -970,12 +993,12 @@ mod tests {
     // concurrently; after convergence both sections survive on both nodes and
     // the assembled cards are byte-identical. `reverse` swaps who writes
     // first, so the reverse arrival order must give the same result.
-    async fn card_section_scenario(reverse: bool) {
+    async fn card_section_scenario(reverse: bool, node_a: &std::path::Path, node_b: &std::path::Path) {
         let _zg = mrgd::test_util::ZENOH_TEST_LOCK.acquire().await.unwrap();
         let [sess_a, sess_b] = mrgd::test_util::open_mesh().await;
         let shared_prefix = mrgd::test_util::unique_prefix("mrgd/matrix/room/hubreplic_sections");
-        let (state_a, dir_a) = mk_node("poola", sess_a, shared_prefix.clone());
-        let (state_b, dir_b) = mk_node("beta", sess_b, shared_prefix);
+        let (state_a, dir_a) = mk_node("poola", sess_a, shared_prefix.clone(), node_a);
+        let (state_b, dir_b) = mk_node("beta", sess_b, shared_prefix, node_b);
         for dir in [&dir_a, &dir_b] {
             std::fs::create_dir_all(dir.join(".mxstate")).unwrap();
             std::fs::create_dir_all(dir.join("projects")).unwrap();
@@ -1080,9 +1103,14 @@ mod tests {
     //   output: assertions
     //   sideEffects: writes two temp hub dirs; spawns two replicators
     // test:hub_replic_concurrent_card_section_edits_converge:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn hub_replic_concurrent_card_section_edits_converge() {
-        card_section_scenario(false).await;
+    #[test]
+    fn hub_replic_concurrent_card_section_edits_converge() {
+        let (node_a, node_b) = node_dirs();
+        runtime(2).block_on(hub_replic_concurrent_card_section_edits_converge_run(&node_a, &node_b));
+    }
+
+    async fn hub_replic_concurrent_card_section_edits_converge_run(node_a: &std::path::Path, node_b: &std::path::Path) {
+        card_section_scenario(false, node_a, node_b).await;
     }
 
     // test:hub_replic_concurrent_card_section_edits_reverse_order_converge:start
@@ -1092,9 +1120,14 @@ mod tests {
     //   output: assertions
     //   sideEffects: writes two temp hub dirs; spawns two replicators
     // test:hub_replic_concurrent_card_section_edits_reverse_order_converge:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn hub_replic_concurrent_card_section_edits_reverse_order_converge() {
-        card_section_scenario(true).await;
+    #[test]
+    fn hub_replic_concurrent_card_section_edits_reverse_order_converge() {
+        let (node_a, node_b) = node_dirs();
+        runtime(2).block_on(hub_replic_concurrent_card_section_edits_reverse_order_converge_run(&node_a, &node_b));
+    }
+
+    async fn hub_replic_concurrent_card_section_edits_reverse_order_converge_run(node_a: &std::path::Path, node_b: &std::path::Path) {
+        card_section_scenario(true, node_a, node_b).await;
     }
 
     // CONTRACT: Two nodes on one mesh rewrite the SAME card section while
@@ -1104,12 +1137,15 @@ mod tests {
     // lost the room-order race sends it, and every node computes that same
     // sender, so it is not doubled. Returns the two hub dirs so the card race
     // reproducer below can assert on what each node assembled.
-    async fn conflict_notice_scenario() -> (PathBuf, PathBuf) {
+    async fn conflict_notice_scenario(
+        node_a: &std::path::Path,
+        node_b: &std::path::Path,
+    ) -> (std::path::PathBuf, std::path::PathBuf) {
         let _zg = mrgd::test_util::ZENOH_TEST_LOCK.acquire().await.unwrap();
         let [sess_a, sess_b] = mrgd::test_util::open_mesh().await;
         let shared_prefix = mrgd::test_util::unique_prefix("mrgd/matrix/room/hubreplic_conflict");
-        let (state_a, dir_a) = mk_node("poola", sess_a, shared_prefix.clone());
-        let (state_b, dir_b) = mk_node("beta", sess_b, shared_prefix);
+        let (state_a, dir_a) = mk_node("poola", sess_a, shared_prefix.clone(), node_a);
+        let (state_b, dir_b) = mk_node("beta", sess_b, shared_prefix, node_b);
         for dir in [&dir_a, &dir_b] {
             std::fs::create_dir_all(dir.join(".mxstate")).unwrap();
             std::fs::create_dir_all(dir.join("projects")).unwrap();
@@ -1248,9 +1284,14 @@ mod tests {
     //   output: assertions
     //   sideEffects: writes two temp hub dirs; spawns two replicators
     // test:hub_replic_conflict_notifies_project_room_once:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn hub_replic_conflict_notifies_project_room_once() {
-        let _ = conflict_notice_scenario().await;
+    #[test]
+    fn hub_replic_conflict_notifies_project_room_once() {
+        let (node_a, node_b) = node_dirs();
+        runtime(2).block_on(hub_replic_conflict_notifies_project_room_once_run(&node_a, &node_b));
+    }
+
+    async fn hub_replic_conflict_notifies_project_room_once_run(node_a: &std::path::Path, node_b: &std::path::Path) {
+        let _ = conflict_notice_scenario(node_a, node_b).await;
     }
 
     // test:hub_replic_conflict_card_race_converges:start
@@ -1262,9 +1303,14 @@ mod tests {
     //   output: assertions
     //   sideEffects: writes two temp hub dirs; spawns two replicators
     // test:hub_replic_conflict_card_race_converges:end
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn hub_replic_conflict_card_race_converges() {
-        let (dir_a, dir_b) = conflict_notice_scenario().await;
+    #[test]
+    fn hub_replic_conflict_card_race_converges() {
+        let (node_a, node_b) = node_dirs();
+        runtime(2).block_on(hub_replic_conflict_card_race_converges_run(&node_a, &node_b));
+    }
+
+    async fn hub_replic_conflict_card_race_converges_run(node_a: &std::path::Path, node_b: &std::path::Path) {
+        let (dir_a, dir_b) = conflict_notice_scenario(node_a, node_b).await;
         assert!(
             wait_for_secs(
                 || {

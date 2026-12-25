@@ -76,6 +76,7 @@
 // END_AI_HEADER
 
 use crate::journal_repair::journal_lines;
+pub use crate::journal_repair::mend_tail;
 use std::{
     collections::{HashMap, HashSet},
     fs::{self, File, OpenOptions},
@@ -134,6 +135,10 @@ pub fn sanitize_filename(s: &str) -> String {
 //   sideEffects: if data_dir is Some, creates the directory tree on construction
 pub struct PersistCtx {
     pub data_dir: Option<PathBuf>,
+    /// Journal lines of what is already in memory and could not be written, in
+    /// the order they must reach the disk.
+    unwritten: std::sync::Mutex<std::collections::VecDeque<(PathBuf, String)>>,
+    behind: std::sync::atomic::AtomicBool,
 }
 // PersistCtx:end
 
@@ -155,7 +160,7 @@ impl PersistCtx {
                 );
             }
         }
-        PersistCtx { data_dir }
+        PersistCtx { data_dir, unwritten: Default::default(), behind: Default::default() }
     }
     // PersistCtx::new:end
 
@@ -174,30 +179,6 @@ impl PersistCtx {
 
 /// The journal of deactivations and revocation epochs, in the data directory.
 pub const ACCOUNT_STATE_JOURNAL: &str = "account_state.jsonl";
-
-// append_line:start
-//   purpose: Append a JSON-lines record to a file with O_APPEND + fsync semantics.
-//            O_APPEND makes the seek-then-write atomic at the OS level; fsync
-//            ensures the bytes reach stable storage before we return.
-//            File handles are CACHED across calls (one open per path, not one per
-//            line) — measured 2026-08-22: open+write+fsync+close per event capped
-//            ingest at ~312 ev/s on a decent SSD, and on the weak household node
-//            the syscall pair dominates. The cache is invalidated by compaction
-//            (which replaces files by rename) under the same mutex, so no handle
-//            ever points at a replaced inode. That mutex also makes
-//            append-during-compaction safe, which it was NOT before (a rename
-//            between another thread's open and write silently lost the line).
-//            On any error: print to stderr and return (best-effort, never panic).
-//   input:  path — file path to open or create; value — JSON value to serialise as one line
-//   output: none (errors logged to stderr, not propagated)
-//   sideEffects: opens/creates file (cached), appends one line, calls fsync;
-//                on a multi-thread tokio runtime the whole call runs under
-//                block_in_place (see off_executor), so a stalled fsync parks one
-//                thread and not one of the workers that serve HTTP
-fn append_line(path: &Path, value: &Value) {
-    off_executor(|| append_line_blocking(path, value))
-}
-// append_line:end
 
 // off_executor:start
 //   purpose: Run blocking disk work without costing the async runtime a worker.
@@ -223,29 +204,40 @@ pub(crate) fn off_executor<R>(f: impl FnOnce() -> R) -> R {
 }
 // off_executor:end
 
-// append_line_blocking:start
-//   purpose: The synchronous body of append_line: encode, take the append lock,
-//            write, flush, and fsync per the durability policy below.
-//   input:  path — journal file; value — JSON value to write as one line
-//   output: none (errors logged to stderr, not propagated)
-//   sideEffects: opens/creates file (cached), appends one line, calls fsync
-fn append_line_blocking(path: &Path, value: &Value) {
-    append_test_hook(path);
-    let line = match serde_json::to_string(value) {
-        Ok(mut s) => {
-            s.push('\n');
-            s
+// CONTRACT: A file a journal line goes to the end of.
+pub(crate) trait Tail {
+    fn end(&mut self) -> std::io::Result<u64>;
+    fn put(&mut self, bytes: &[u8], sync: bool) -> std::io::Result<()>;
+    fn cut(&mut self, end: u64) -> std::io::Result<()>;
+}
+
+impl Tail for File {
+    fn end(&mut self) -> std::io::Result<u64> {
+        Ok(self.metadata()?.len())
+    }
+    fn put(&mut self, bytes: &[u8], sync: bool) -> std::io::Result<()> {
+        self.write_all(bytes)?;
+        self.flush()?;
+        if sync {
+            self.sync_data()?;
         }
-        Err(e) => {
-            eprintln!("matrix-hs persist: encode for {}: {e}", path.display());
-            return;
-        }
-    };
-    if let Err(e) = write_line(path, &line, false) {
-        eprintln!("matrix-hs persist: {e}");
+        Ok(())
+    }
+    fn cut(&mut self, end: u64) -> std::io::Result<()> {
+        self.set_len(end)
     }
 }
-// append_line_blocking:end
+
+// CONTRACT: The whole line or nothing of it: after a failed write or sync the
+// file is cut back to what it was, so that what was reported as not saved is not
+// there after a restart and the next line does not join half of this one.
+fn append_whole(file: &mut impl Tail, line: &[u8], sync: bool) -> std::io::Result<()> {
+    let end = file.end()?;
+    file.put(line, sync).inspect_err(|_| {
+        // Shortening needs no space; if it fails too, the next open mends the tail.
+        let _ = file.cut(end);
+    })
+}
 
 // write_line:start
 //   purpose: Append one encoded line through the append cache and report a
@@ -255,17 +247,22 @@ fn append_line_blocking(path: &Path, value: &Value) {
 //   output: Ok(()) once written (and synced when a sync was due or forced)
 //   sideEffects: appends to the file
 fn write_line(path: &Path, line: &str, force_sync: bool) -> Result<(), String> {
+    append_test_hook(path);
     (|| -> Result<(), Box<dyn std::error::Error>> {
         let mut files = append_files().lock().map_err(|_| "append cache poisoned")?;
         use std::collections::hash_map::Entry;
         let file = match files.entry(path.to_path_buf()) {
             Entry::Occupied(o) => o.into_mut(),
-            Entry::Vacant(v) => v.insert(
-                OpenOptions::new().create(true).append(true).open(path)?,
-            ),
+            Entry::Vacant(v) => {
+                // A writer that died inside a line, a previous process or an
+                // earlier failed write here: this line must not join it.
+                match mend_tail(path) {
+                    Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+                    _ => {}
+                }
+                v.insert(OpenOptions::new().create(true).append(true).open(path)?)
+            }
         };
-        file.write_all(line.as_bytes())?;
-        file.flush()?;
         // Durability policy. Default: fsync every line (the journal is the ONLY
         // copy of an accepted event on a single-node deployment — e.g. the
         // household anchor — so losing the tail means losing messages).
@@ -281,12 +278,16 @@ fn write_line(path: &Path, line: &str, force_sync: bool) -> Result<(), String> {
         } else {
             fsync_due(interval)
         };
-        if sync_now {
-            file.sync_data()?;
-        }
+        append_whole(file, line.as_bytes(), sync_now)?;
         Ok(())
     })()
-    .map_err(|e| format!("append {}: {e}", path.display()))
+    .map_err(|e| {
+        // The next append opens the file anew and looks at its end first.
+        if let Ok(mut files) = append_files().lock() {
+            files.remove(path);
+        }
+        format!("append {}: {e}", path.display())
+    })
 }
 // write_line:end
 
@@ -372,6 +373,34 @@ fn append_files(
 }
 // append_files:end
 
+// CONTRACT: The whole of what was opened, or nothing: a journal that is not
+// there is empty, one that cannot be read to its end is an error naming it.
+// What is read back is rewritten or decides what stays revoked, so a part of
+// it must never pass for all of it.
+pub(crate) fn read_journal(source: std::io::Result<impl std::io::Read>, path: &Path) -> Result<Vec<u8>, String> {
+    let all = source.and_then(|mut file| {
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes)?;
+        Ok(bytes)
+    });
+    match all {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        all => all.map_err(|e| format!("cannot read {}: {e}", path.display())),
+    }
+}
+
+pub(crate) fn read_journal_file(path: &Path) -> Result<Vec<u8>, String> {
+    read_journal(File::open(path), path)
+}
+
+// CONTRACT: Call after replacing a journal by another file: the next line must
+// not go to the old one.
+pub(crate) fn forget_append_handle(path: &Path) {
+    if let Ok(mut files) = append_files().lock() {
+        files.remove(path);
+    }
+}
+
 // compaction_test_hook:start
 //   purpose: Test-only seam. Lets a test run code at the exact point a compaction
 //            has finished reading and writing its temp file but not yet swapped
@@ -412,6 +441,78 @@ fn append_test_hook(path: &Path) {
     };
     if let Some(h) = hook {
         h();
+    }
+}
+
+type Unwritten = std::collections::VecDeque<(PathBuf, String)>;
+
+fn write_unwritten(queue: &mut Unwritten) -> Result<(), String> {
+    while let Some((path, line)) = queue.front() {
+        write_line(path, line, false)?;
+        queue.pop_front();
+    }
+    Ok(())
+}
+
+impl AppState {
+    // CONTRACT: Write what an earlier failure left unwritten; Ok when nothing is
+    // left. While it is not, a client's write is refused before it changes
+    // anything, and nothing is taken from a peer.
+    pub fn flush_unwritten(&self) -> Result<(), String> {
+        let ctx = &self.persist;
+        if !ctx.behind.load(std::sync::atomic::Ordering::Acquire) {
+            return Ok(());
+        }
+        off_executor(|| {
+            let mut queue = ctx.unwritten.lock().unwrap_or_else(|e| e.into_inner());
+            write_unwritten(&mut queue)?;
+            ctx.behind.store(false, std::sync::atomic::Ordering::Release);
+            Ok(())
+        })
+    }
+
+    // CONTRACT: The journal line of something that stays in memory either way: a
+    // room event, a revocation, what a peer sent. Err: it waits in the queue and
+    // is written when the disk takes it again.
+    pub(crate) fn write_or_queue(&self, path: PathBuf, record: &Value) -> Result<(), String> {
+        let ctx = &self.persist;
+        let line = format!("{record}\n");
+        off_executor(|| {
+            let mut queue = ctx.unwritten.lock().unwrap_or_else(|e| e.into_inner());
+            let written = write_unwritten(&mut queue).and_then(|()| write_line(&path, &line, false));
+            if let Err(e) = &written {
+                eprintln!("matrix-hs persist: {e}; kept to be written later");
+                queue.push_back((path, line));
+            }
+            ctx.behind.store(!queue.is_empty(), std::sync::atomic::Ordering::Release);
+            written
+        })
+    }
+
+    // CONTRACT: One line of a journal in the data directory: Err means it is not
+    // there, and the caller does not apply the change. Ok without a data dir.
+    pub(crate) fn journal_line(&self, journal: &str, record: &Value) -> Result<(), String> {
+        let Some(dir) = &self.persist.data_dir else {
+            return Ok(());
+        };
+        let line = format!("{record}\n");
+        off_executor(|| write_line(&dir.join(journal), &line, false))
+            .inspect_err(|e| eprintln!("matrix-hs persist: {e}"))
+    }
+
+    // CONTRACT: `write` puts a change on disk, `apply` makes it in memory, in one
+    // order for all callers, so that a replay ends where the memory is. Neither
+    // may call this or `remember` again.
+    pub fn save_then<R>(
+        &self,
+        write: impl FnOnce() -> Result<(), String>,
+        apply: impl FnOnce() -> R,
+    ) -> Result<R, String> {
+        off_executor(|| {
+            let _order = self.account_journal.order.lock().unwrap_or_else(|e| e.into_inner());
+            write()?;
+            Ok(apply())
+        })
     }
 }
 
@@ -669,7 +770,7 @@ pub fn compact_room_pdumeta_above(dir: &Path, room_id: &str, event_ids_kept: &Ha
         let journal_ids: Option<HashSet<String>> = if recs.iter().any(|(_, _, k)| !*k) {
             let jpath = dir.join("rooms").join(format!("{}.jsonl", sanitize_filename(room_id)));
             Some(
-                read_room_journal_events(&jpath)
+                whole_room_journal(&jpath)?
                     .iter()
                     .filter_map(|ev| ev.get("event_id").and_then(|v| v.as_str()).map(str::to_string))
                     .collect(),
@@ -736,7 +837,7 @@ pub fn persist_room_gc(dir: &Path, room_id: &str, depth: u64) {
     if let Some(parent) = path.parent() {
         let _ = fs::create_dir_all(parent);
     }
-    if let Err(e) = fs::write(&path, depth.to_string()) {
+    if let Err(e) = mrgd_core::durable::replace_file(&path, depth.to_string().as_bytes(), false) {
         eprintln!("matrix-hs persist_room_gc {room_id}: {e}");
     }
 }
@@ -811,9 +912,9 @@ pub fn prune_room_journal(dir: &Path, room_id: &str, event_ids_kept: &HashSet<St
             consumed += n as u64;
             read.push(std::mem::take(&mut buf));
         }
-        let above: HashSet<String> = read_room_journal_events(
+        let above: HashSet<String> = whole_room_journal(
             &dir.join("rooms").join(format!("{}.pdumeta.jsonl", sanitize_filename(room_id))),
-        )
+        )?
         .iter()
         .filter(|m| m.get("depth").and_then(Value::as_u64).is_some_and(|d| d > cut))
         .filter_map(|m| m.get("event_id").and_then(Value::as_str).map(str::to_string))
@@ -987,6 +1088,14 @@ pub fn compact_to_device_journal(dir: &Path, keep_msg_ids: &HashSet<String>) {
 }
 
 // CONTRACT: Test-only wrapper exposing read_room_journal_events.
+// CONTRACT: As read_room_journal_events, for a caller that drops what it does
+// not find: an unreadable journal is an error, not an empty one.
+fn whole_room_journal(path: &Path) -> Result<Vec<Value>, String> {
+    let bytes = read_journal_file(path)?;
+    let lines = bytes.split(|&b| b == b'\n').filter_map(|l| serde_json::from_slice(l).ok());
+    Ok(lines.collect())
+}
+
 pub fn read_room_journal_events_for_test(path: &Path) -> Vec<Value> {
     read_room_journal_events(path)
 }
@@ -1100,18 +1209,18 @@ impl AppState {
     //   input:  room_id — Matrix room identifier; ev — client event JSON value
     //   output: none
     //   sideEffects: appends one JSON line to rooms/<sanitized_room_id>.jsonl
-    pub fn persist_room_event(&self, room_id: &str, ev: &Value) {
+    pub fn persist_room_event(&self, room_id: &str, ev: &Value) -> Result<(), String> {
         if self.room_set_aside(room_id) {
-            return;
+            return Ok(());
         }
         let ctx = &self.persist;
         let dir = match &ctx.data_dir {
             Some(d) => d,
-            None => return,
+            None => return Ok(()),
         };
         let filename = format!("{}.jsonl", sanitize_filename(room_id));
         let path = dir.join("rooms").join(filename);
-        append_line(&path, ev);
+        self.write_or_queue(path, ev)
     }
     // AppState::persist_room_event:end
 
@@ -1152,14 +1261,14 @@ impl AppState {
         prev_events: &[String],
         depth: u64,
         content: &[u8],
-    ) {
+    ) -> Result<(), String> {
         if self.room_set_aside(room_id) {
-            return;
+            return Ok(());
         }
         let ctx = &self.persist;
         let dir = match &ctx.data_dir {
             Some(d) => d,
-            None => return,
+            None => return Ok(()),
         };
         let filename = format!("{}.pdumeta.jsonl", sanitize_filename(room_id));
         let path = dir.join("rooms").join(filename);
@@ -1171,7 +1280,7 @@ impl AppState {
             "depth":       depth,
             "content":     URL_SAFE_NO_PAD.encode(content),
         });
-        append_line(&path, &rec);
+        self.write_or_queue(path, &rec)
     }
     // AppState::persist_room_pdu_meta:end
 
@@ -1183,11 +1292,11 @@ impl AppState {
     //   input:  localpart, password_hash (Argon2id PHC string), device_id
     //   output: none
     //   sideEffects: appends one JSON line to accounts.jsonl
-    pub fn persist_user(&self, localpart: &str, password_hash: &str, device_id: &str) {
+    pub fn persist_user(&self, localpart: &str, password_hash: &str, device_id: &str) -> Result<(), String> {
         let ctx = &self.persist;
         let dir = match &ctx.data_dir {
             Some(d) => d,
-            None => return,
+            None => return Ok(()),
         };
         let path = dir.join("accounts.jsonl");
         let rec = json!({
@@ -1195,7 +1304,8 @@ impl AppState {
             "password_hash": password_hash,
             "device_id":     device_id,
         });
-        append_line(&path, &rec);
+        let line = format!("{rec}\n");
+        off_executor(|| write_line(&path, &line, false))
     }
     // AppState::persist_user:end
 
@@ -1204,7 +1314,7 @@ impl AppState {
     //            the request that asked for it is answered. It goes to
     //            account_state.jsonl, which replay applies on top of
     //            accounts.jsonl, so no account line, however late, undoes it.
-    //   input:  record — {"localpart", "deactivated": true} or {"localpart", "epoch"}
+    //   input:  record — {"localpart", "deactivated": true} or {"localpart", "epoch"[, "keep"]}
     //   output: Err when the record did not reach the disk; Ok without a data dir
     //   sideEffects: appends one line to account_state.jsonl
     // AppState::persist_account_state:end
@@ -1212,8 +1322,16 @@ impl AppState {
         let Some(dir) = &self.persist.data_dir else {
             return Ok(());
         };
+        self.write_account_line(record, true)
+    }
+
+    // CONTRACT: One line of account_state.jsonl; `durable` syncs it now.
+    pub(crate) fn write_account_line(&self, record: &Value, durable: bool) -> Result<(), String> {
+        let Some(dir) = &self.persist.data_dir else {
+            return Ok(());
+        };
         let line = format!("{record}\n");
-        off_executor(|| write_line(&dir.join(ACCOUNT_STATE_JOURNAL), &line, true))
+        off_executor(|| write_line(&dir.join(ACCOUNT_STATE_JOURNAL), &line, durable))
     }
 
     // AppState::persist_alias:start
@@ -1223,15 +1341,9 @@ impl AppState {
     //   input:  alias — full Matrix alias string; room_id — room identifier
     //   output: none
     //   sideEffects: appends one JSON line to aliases.jsonl
-    pub fn persist_alias(&self, alias: &str, room_id: &str) {
-        let ctx = &self.persist;
-        let dir = match &ctx.data_dir {
-            Some(d) => d,
-            None => return,
-        };
-        let path = dir.join("aliases.jsonl");
+    pub fn persist_alias(&self, alias: &str, room_id: &str) -> Result<(), String> {
         let rec = json!({ "alias": alias, "room_id": room_id });
-        append_line(&path, &rec);
+        self.journal_line("aliases.jsonl", &rec)
     }
     // AppState::persist_alias:end
 
@@ -1257,8 +1369,11 @@ impl AppState {
                 inserted = true;
             }
         }
-        if inserted {
-            self.persist_alias(alias, room_id);
+        // Not journalled, not kept: the next call tries again.
+        if inserted && self.persist_alias(alias, room_id).is_err() {
+            if let Ok(mut aliases) = self.aliases.lock() {
+                aliases.remove(alias);
+            }
         }
     }
 
@@ -1294,14 +1409,22 @@ impl AppState {
         content: &Value,
         msg_id: &str,
         pos: u64,
-    ) {
-        let ctx = &self.persist;
-        let dir = match &ctx.data_dir {
-            Some(d) => d,
-            None => return,
-        };
-        let path = dir.join("to_device.jsonl");
-        let rec = json!({
+    ) -> Result<(), String> {
+        let rec = Self::to_device_line(target_user, target_device, sender, event_type, content, msg_id, pos);
+        self.journal_line("to_device.jsonl", &rec)
+    }
+
+    // CONTRACT: One line of to_device.jsonl.
+    pub(crate) fn to_device_line(
+        target_user: &str,
+        target_device: &str,
+        sender: &str,
+        event_type: &str,
+        content: &Value,
+        msg_id: &str,
+        pos: u64,
+    ) -> Value {
+        json!({
             "pos":           pos,
             "msg_id":        msg_id,
             "target_user":   target_user,
@@ -1309,8 +1432,7 @@ impl AppState {
             "sender":        sender,
             "event_type":    event_type,
             "content":       content,
-        });
-        append_line(&path, &rec);
+        })
     }
 
     // AppState::persist_media_blob:start
@@ -1324,25 +1446,26 @@ impl AppState {
     //           string as received/defaulted at upload; bytes — raw file contents
     //   output: none (errors logged to stderr)
     //   sideEffects: creates <data_dir>/media/ (if absent) and writes two files
-    pub fn persist_media_blob(&self, media_id: &str, content_type: &str, bytes: &[u8]) {
+    pub fn persist_media_blob(&self, media_id: &str, content_type: &str, bytes: &[u8]) -> Result<(), String> {
         let ctx = &self.persist;
         let dir = match &ctx.data_dir {
             Some(d) => d,
-            None => return,
+            None => return Ok(()),
         };
         let media_dir = dir.join("media");
-        let result = (|| -> Result<(), Box<dyn std::error::Error>> {
-            fs::create_dir_all(&media_dir)?;
-            let filename = sanitize_filename(media_id);
-            let blob_path = media_dir.join(&filename);
-            fs::write(&blob_path, bytes)?;
-            let ct_path = media_dir.join(format!("{filename}.ct"));
-            fs::write(&ct_path, content_type.as_bytes())?;
-            Ok(())
-        })();
-        if let Err(e) = result {
+        let filename = sanitize_filename(media_id);
+        let blob_path = media_dir.join(&filename);
+        let written = fs::create_dir_all(&media_dir)
+            .and_then(|()| mrgd_core::durable::replace_file(&blob_path, bytes, false))
+            .and_then(|()| {
+                let ct_path = media_dir.join(format!("{filename}.ct"));
+                mrgd_core::durable::replace_file(&ct_path, content_type.as_bytes(), false)
+            });
+        written.map_err(|e| {
+            let _ = fs::remove_file(&blob_path);
             eprintln!("matrix-hs persist: persist_media_blob {media_id}: {e}");
-        }
+            format!("media {media_id}: {e}")
+        })
     }
     // AppState::persist_media_blob:end
 
@@ -1359,16 +1482,12 @@ impl AppState {
         version: &str,
         algorithm: &Value,
         auth_data: &Value,
-    ) {
-        let Some(dir) = &self.persist.data_dir else {
-            return;
-        };
-        let path = dir.join("room_key_versions.jsonl");
+    ) -> Result<(), String> {
         let rec = json!({
             "op": "create", "user_id": user_id, "version": version,
             "algorithm": algorithm, "auth_data": auth_data,
         });
-        append_line(&path, &rec);
+        self.journal_line("room_key_versions.jsonl", &rec)
     }
     // AppState::persist_room_key_version_create:end
 
@@ -1388,11 +1507,7 @@ impl AppState {
         version: &str,
         algorithm: Option<&Value>,
         auth_data: Option<&Value>,
-    ) {
-        let Some(dir) = &self.persist.data_dir else {
-            return;
-        };
-        let path = dir.join("room_key_versions.jsonl");
+    ) -> Result<(), String> {
         let mut rec = serde_json::Map::new();
         rec.insert("op".to_string(), json!("update"));
         rec.insert("user_id".to_string(), json!(user_id));
@@ -1403,7 +1518,7 @@ impl AppState {
         if let Some(ad) = auth_data {
             rec.insert("auth_data".to_string(), ad.clone());
         }
-        append_line(&path, &Value::Object(rec));
+        self.journal_line("room_key_versions.jsonl", &Value::Object(rec))
     }
     // AppState::persist_room_key_version_update:end
 
@@ -1413,13 +1528,9 @@ impl AppState {
     //   input:  user_id, version
     //   output: none
     //   sideEffects: appends one JSON line to room_key_versions.jsonl
-    pub fn persist_room_key_version_delete(&self, user_id: &str, version: &str) {
-        let Some(dir) = &self.persist.data_dir else {
-            return;
-        };
-        let path = dir.join("room_key_versions.jsonl");
+    pub fn persist_room_key_version_delete(&self, user_id: &str, version: &str) -> Result<(), String> {
         let rec = json!({ "op": "delete", "user_id": user_id, "version": version });
-        append_line(&path, &rec);
+        self.journal_line("room_key_versions.jsonl", &rec)
     }
     // AppState::persist_room_key_version_delete:end
 
@@ -1437,16 +1548,12 @@ impl AppState {
         room_id: &str,
         session_id: &str,
         data: &Value,
-    ) {
-        let Some(dir) = &self.persist.data_dir else {
-            return;
-        };
-        let path = dir.join("room_key_data.jsonl");
+    ) -> Result<(), String> {
         let rec = json!({
             "op": "put", "user_id": user_id, "version": version,
             "room_id": room_id, "session_id": session_id, "data": data,
         });
-        append_line(&path, &rec);
+        self.journal_line("room_key_data.jsonl", &rec)
     }
     // AppState::persist_room_key_put:end
 
@@ -1464,11 +1571,7 @@ impl AppState {
         version: &str,
         room_id: Option<&str>,
         session_id: Option<&str>,
-    ) {
-        let Some(dir) = &self.persist.data_dir else {
-            return;
-        };
-        let path = dir.join("room_key_data.jsonl");
+    ) -> Result<(), String> {
         let rec = match (room_id, session_id) {
             (Some(rid), Some(sid)) => json!({
                 "op": "delete_session", "user_id": user_id, "version": version,
@@ -1481,7 +1584,7 @@ impl AppState {
                 "op": "delete_all", "user_id": user_id, "version": version,
             }),
         };
-        append_line(&path, &rec);
+        self.journal_line("room_key_data.jsonl", &rec)
     }
     // AppState::persist_room_key_delete:end
 
@@ -1494,15 +1597,11 @@ impl AppState {
     //   input:  user_id, device_id, keys — the blob stored in device_keys
     //   output: none
     //   sideEffects: appends one JSON line to e2ee_device_keys.jsonl
-    pub fn persist_device_keys(&self, user_id: &str, device_id: &str, keys: &Value) {
-        let Some(dir) = &self.persist.data_dir else {
-            return;
-        };
-        let path = dir.join("e2ee_device_keys.jsonl");
+    pub fn persist_device_keys(&self, user_id: &str, device_id: &str, keys: &Value) -> Result<(), String> {
         let rec = json!({
             "op": "device_keys", "user_id": user_id, "device_id": device_id, "keys": keys,
         });
-        append_line(&path, &rec);
+        self.journal_line("e2ee_device_keys.jsonl", &rec)
     }
     // AppState::persist_device_keys:end
 
@@ -1521,15 +1620,11 @@ impl AppState {
         user_id: &str,
         device_id: &str,
         otks: &std::collections::HashMap<String, Value>,
-    ) {
-        let Some(dir) = &self.persist.data_dir else {
-            return;
-        };
-        let path = dir.join("e2ee_device_otks.jsonl");
+    ) -> Result<(), String> {
         let rec = json!({
             "op": "device_otks", "user_id": user_id, "device_id": device_id, "otks": otks,
         });
-        append_line(&path, &rec);
+        self.journal_line("e2ee_device_otks.jsonl", &rec)
     }
     // AppState::persist_device_otks:end
 
@@ -1542,15 +1637,14 @@ impl AppState {
     //   input:  user_id, device_id
     //   output: none
     //   sideEffects: appends one JSON line to e2ee_device_keys.jsonl
-    pub fn persist_device_keys_deleted(&self, user_id: &str, device_id: &str) {
-        let Some(dir) = &self.persist.data_dir else {
-            return;
-        };
-        let path = dir.join("e2ee_device_keys.jsonl");
+    pub fn persist_device_keys_deleted(&self, user_id: &str, device_id: &str) -> Result<(), String> {
         let rec = json!({
             "op": "device_keys_deleted", "user_id": user_id, "device_id": device_id,
         });
-        append_line(&path, &rec);
+        let Some(dir) = &self.persist.data_dir else {
+            return Ok(());
+        };
+        self.write_or_queue(dir.join("e2ee_device_keys.jsonl"), &rec)
     }
     // AppState::persist_device_keys_deleted:end
 
@@ -1561,15 +1655,14 @@ impl AppState {
     //   input:  user_id, device_id
     //   output: none
     //   sideEffects: appends one JSON line to e2ee_device_otks.jsonl
-    pub fn persist_device_otks_deleted(&self, user_id: &str, device_id: &str) {
-        let Some(dir) = &self.persist.data_dir else {
-            return;
-        };
-        let path = dir.join("e2ee_device_otks.jsonl");
+    pub fn persist_device_otks_deleted(&self, user_id: &str, device_id: &str) -> Result<(), String> {
         let rec = json!({
             "op": "device_otks_deleted", "user_id": user_id, "device_id": device_id,
         });
-        append_line(&path, &rec);
+        let Some(dir) = &self.persist.data_dir else {
+            return Ok(());
+        };
+        self.write_or_queue(dir.join("e2ee_device_otks.jsonl"), &rec)
     }
     // AppState::persist_device_otks_deleted:end
 
@@ -1584,15 +1677,14 @@ impl AppState {
     //   input:  user_id, device_id
     //   output: none
     //   sideEffects: appends one JSON line to revoked_devices.jsonl
-    pub fn persist_device_revoked(&self, user_id: &str, device_id: &str) {
-        let Some(dir) = &self.persist.data_dir else {
-            return;
-        };
-        let path = dir.join("revoked_devices.jsonl");
+    pub fn persist_device_revoked(&self, user_id: &str, device_id: &str) -> Result<(), String> {
         let rec = json!({
             "op": "device_revoked", "user_id": user_id, "device_id": device_id,
         });
-        append_line(&path, &rec);
+        let Some(dir) = &self.persist.data_dir else {
+            return Ok(());
+        };
+        self.write_or_queue(dir.join("revoked_devices.jsonl"), &rec)
     }
     // AppState::persist_device_revoked:end
 
@@ -1606,15 +1698,11 @@ impl AppState {
     //   input:  user_id, device_id
     //   output: none
     //   sideEffects: appends one JSON line to revoked_devices.jsonl
-    pub fn persist_device_unrevoked(&self, user_id: &str, device_id: &str) {
-        let Some(dir) = &self.persist.data_dir else {
-            return;
-        };
-        let path = dir.join("revoked_devices.jsonl");
+    pub fn persist_device_unrevoked(&self, user_id: &str, device_id: &str) -> Result<(), String> {
         let rec = json!({
             "op": "device_unrevoked", "user_id": user_id, "device_id": device_id,
         });
-        append_line(&path, &rec);
+        self.journal_line("revoked_devices.jsonl", &rec)
     }
     // AppState::persist_device_unrevoked:end
 }
@@ -1628,7 +1716,7 @@ impl AppState {
 //
 //            Algorithm:
 //              1. Scan rooms/<file>.jsonl for each file, SKIPPING <file>.pdumeta.jsonl
-//                 sidecars (internal-task — they are streamed per-room by PduMetaStream from inside
+//                 sidecars (internal-task — they are read per room by PduMetaIndex from inside
 //                 replay_room_journal, not iterated as their own room journal here; their
 //                 lines have no "room_id"/"event_id" in the client-event shape).  Each
 //                 remaining line is a client-event JSON.
@@ -1651,15 +1739,18 @@ impl AppState {
 //                updates stream_pos
 pub fn replay_from_dir(state: &std::sync::Arc<AppState>, data_dir: &Path) -> Result<(), String> {
     crate::journal_repair::mend_tails(data_dir);
+    state.open_stream(data_dir)?;
     replay_rooms_from_dir_sync(state, data_dir)?;
-    replay_non_rooms_from_dir(state, data_dir)
+    replay_non_rooms_from_dir(state, data_dir)?;
+    state.finish_stream();
+    Ok(())
 }
 
 // room_journal_paths:start
 //   purpose: Collect the room journal files under data_dir/rooms: every file
 //            with a .jsonl extension except the <sanitized>.pdumeta.jsonl
 //            sidecars (internal-task — they are loaded per-room by
-//            PduMetaStream from inside replay_room_journal, not iterated
+//            PduMetaIndex from inside replay_room_journal, not iterated
 //            as their own room journal here; their lines have no
 //            "room_id"/"event_id" in the client-event shape).
 //   input:  data_dir — data directory
@@ -1687,7 +1778,7 @@ fn room_journal_paths(data_dir: &Path) -> Result<Vec<PathBuf>, String> {
             continue;
         }
         // internal-task: <sanitized>.pdumeta.jsonl also ends in ".jsonl" (extension() only sees
-        // the LAST component) — it is a sidecar streamed by PduMetaStream from inside
+        // the LAST component) — it is a sidecar read by PduMetaIndex from inside
         // replay_room_journal for its matching <sanitized>.jsonl file, never a room
         // journal in its own right.  Skip it here or its meta lines (no "room_id"/
         // "event_id" in the client-event shape) would be mis-parsed as malformed events.
@@ -1869,6 +1960,7 @@ pub async fn replay_rooms_from_dir(
             }
         }
     }
+    state.finish_stream();
     backfill_missing_room_secrets(state, data_dir);
     // Same peak as the sync path, released as soon as the replay task ends.
     crate::alloc_bound::release_retained_extents();
@@ -1890,19 +1982,18 @@ pub fn replay_non_rooms_from_dir(
     data_dir: &Path,
 ) -> Result<(), String> {
     crate::journal_repair::mend_tails(data_dir);
+    state.open_stream(data_dir)?;
+    state.account_journal.replaying.store(true, std::sync::atomic::Ordering::SeqCst);
 
     // ── 2. Accounts journal ──────────────────────────────────────────────────
     let accounts_path = data_dir.join("accounts.jsonl");
-    if accounts_path.exists() {
-        replay_accounts(state, &accounts_path);
-    }
-    replay_account_state(state, &data_dir.join(ACCOUNT_STATE_JOURNAL));
+    replay_accounts(state, &accounts_path)?;
+    replay_account_state(state, &data_dir.join(ACCOUNT_STATE_JOURNAL))?;
+    state.load_pushers(data_dir)?;
 
     // ── 3. Aliases journal ───────────────────────────────────────────────────
     let aliases_path = data_dir.join("aliases.jsonl");
-    if aliases_path.exists() {
-        replay_aliases(state, &aliases_path);
-    }
+    replay_aliases(state, &aliases_path)?;
 
     // ── 4. Media blobs ───────────────────────────────────────────────────────
     let media_dir = data_dir.join("media");
@@ -1917,13 +2008,9 @@ pub fn replay_non_rooms_from_dir(
     // version is simply dropped, mirroring how a live delete_room_key_version
     // eagerly clears that version's room_key_data).
     let versions_path = data_dir.join("room_key_versions.jsonl");
-    if versions_path.exists() {
-        replay_room_key_versions(state, &versions_path);
-    }
+    replay_room_key_versions(state, &versions_path)?;
     let data_path = data_dir.join("room_key_data.jsonl");
-    if data_path.exists() {
-        replay_room_key_data(state, &data_path);
-    }
+    replay_room_key_data(state, &data_path)?;
 
     // ── 6. To-device queue journal ───────────────────────────────────────────────
     // replay_to_device populates to_device_queue with undelivered messages that
@@ -1931,65 +2018,50 @@ pub fn replay_non_rooms_from_dir(
     // counter in file order — stream_pos is node-local and resets to 0 on restart,
     // so the persisted "pos" field is NOT trusted for ordering, only for debugging.
     let td_path = data_dir.join("to_device.jsonl");
-    if td_path.exists() {
-        replay_to_device(state, &td_path);
-    }
+    replay_to_device(state, &td_path)?;
 
     // ── 7. E2EE device keys / OTKs ───────────────────────────────────────────
     // Before the listener opens (replay_from_dir runs in build_state), so a
     // keys/query arriving right after start already sees the restored devices.
     let dk_path = data_dir.join("e2ee_device_keys.jsonl");
-    if dk_path.exists() {
-        replay_device_keys(state, &dk_path);
-    }
+    replay_device_keys(state, &dk_path)?;
     let otk_path = data_dir.join("e2ee_device_otks.jsonl");
-    if otk_path.exists() {
-        replay_device_otks(state, &otk_path);
-    }
+    replay_device_otks(state, &otk_path)?;
 
     // ── 8. Revoked device tokens ────────────────────────────────────────────
     // A logout that did not survive a restart made every client log in again
     // after each release. Replay while the listener is still closed, so the
     // very first authenticate already rejects the old token.
     let revoked_path = data_dir.join("revoked_devices.jsonl");
-    if revoked_path.exists() {
-        replay_revoked_devices(state, &revoked_path);
-    }
+    replay_revoked_devices(state, &revoked_path)?;
+    state.load_account_journal(data_dir)?;
+    state.account_journal.replaying.store(false, std::sync::atomic::Ordering::SeqCst);
 
     Ok(())
 }
 // replay_from_dir:end
 
 // replay_to_device:start
-//   purpose: Replay data_dir/to_device.jsonl to reconstruct the in-memory
-//            to_device_queue with UNDELIVERED messages. Messages delivered on the
-//            previous run were evicted from the in-memory queue on drain (the
-//            on-disk journal is append-only); at-least-once re-delivery after
-//            restart is Matrix-spec acceptable — the to_device_recent dedup deque
-//            (reset on restart) covers within-run redelivery only.
-//            Each persisted record is replayed in file order with a fresh stream_pos
-//            drawn from the live counter — stream_pos is node-local and resets to 0
-//            on restart, so the persisted "pos" field is NOT trusted for ordering.
+//   purpose: Replay data_dir/to_device.jsonl into the queue of messages the
+//            devices have not acknowledged. The journal loses a message once a
+//            sync token covers it.
+//            Records are replayed in file order; each keeps the position it was
+//            stored with ("pos"), so that a token taken after it still covers it.
+//            A record of an earlier version has none and takes the next one.
 //   input:  state — Arc<AppState> (freshly constructed, data_dir set);
 //           path — path to to_device.jsonl
-//   output: none (errors printed to stderr, never fatal)
+//   output: Err when the journal cannot be read
 //   sideEffects: populates state.to_device.to_device_queue
 // replay_to_device:end
-fn replay_to_device(state: &std::sync::Arc<AppState>, path: &Path) {
-    let file = match File::open(path) {
-        Ok(f) => f,
-        Err(e) => {
-            eprintln!("matrix-hs replay: open {}: {e}", path.display());
-            return;
-        }
-    };
-    let reader = BufReader::new(file);
+fn replay_to_device(state: &std::sync::Arc<AppState>, path: &Path) -> Result<(), String> {
+    let bytes = read_journal_file(path)?;
+    let reader = BufReader::new(bytes.as_slice());
     {
         let mut queue = match state.to_device.to_device_queue.lock() {
             Ok(g) => g,
             Err(_) => {
                 eprintln!("matrix-hs replay: to_device_queue poisoned");
-                return;
+                return Err("to_device queue poisoned".to_string());
             }
         };
         for (line_no, line_result) in journal_lines(reader).enumerate() {
@@ -2030,7 +2102,8 @@ fn replay_to_device(state: &std::sync::Arc<AppState>, path: &Path) {
                 Some(s) => s.to_string(),
                 None => continue,
             };
-            let pos = state.stream_pos.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            // The position it had: a token taken after it acknowledged it.
+            let pos = rec.get("pos").and_then(|v| v.as_u64()).unwrap_or_else(|| state.take_pos());
             let ev = json!({
                 "sender":  rec.get("sender").and_then(|v| v.as_str()).unwrap_or(""),
                 "type":    rec.get("event_type").and_then(|v| v.as_str()).unwrap_or(""),
@@ -2042,6 +2115,7 @@ fn replay_to_device(state: &std::sync::Arc<AppState>, path: &Path) {
                 .push((pos, msg_id, ev));
         }
     }
+    Ok(())
 }
 
 // replay_room_key_versions:start
@@ -2057,21 +2131,16 @@ fn replay_to_device(state: &std::sync::Arc<AppState>, path: &Path) {
 //   output: none (errors logged to stderr per line)
 //   sideEffects: mutates state.e2ee.room_key_versions, room_key_backup_seq,
 //                room_key_current_version
-fn replay_room_key_versions(state: &std::sync::Arc<AppState>, path: &Path) {
-    let file = match File::open(path) {
-        Ok(f) => f,
-        Err(e) => {
-            eprintln!("matrix-hs replay: open {}: {e}", path.display());
-            return;
-        }
-    };
-    let reader = BufReader::new(file);
+fn replay_room_key_versions(state: &std::sync::Arc<AppState>, path: &Path) -> Result<(), String> {
+    let bytes = read_journal_file(path)?;
+    let reader = BufReader::new(bytes.as_slice());
     for (line_no, line_result) in journal_lines(reader).enumerate() {
         let line = match line_result {
             Ok(l) => l,
             Err(e) => {
                 eprintln!(
-                    "matrix-hs replay: room_key_versions line {}: {e}",
+                    "matrix-hs replay: {} line {}: {e}",
+                    path.display(),
                     line_no + 1
                 );
                 continue;
@@ -2085,7 +2154,8 @@ fn replay_room_key_versions(state: &std::sync::Arc<AppState>, path: &Path) {
             Ok(v) => v,
             Err(e) => {
                 eprintln!(
-                    "matrix-hs replay: room_key_versions parse line {}: {e}",
+                    "matrix-hs replay: {} line {}: {e}",
+                    path.display(),
                     line_no + 1
                 );
                 continue;
@@ -2161,6 +2231,7 @@ fn replay_room_key_versions(state: &std::sync::Arc<AppState>, path: &Path) {
             }
         }
     }
+    Ok(())
 }
 // replay_room_key_versions:end
 
@@ -2177,20 +2248,15 @@ fn replay_room_key_versions(state: &std::sync::Arc<AppState>, path: &Path) {
 //           path — room_key_data.jsonl path
 //   output: none (errors logged to stderr per line)
 //   sideEffects: mutates state.e2ee.room_key_data; bumps room_key_versions[..].etag
-fn replay_room_key_data(state: &std::sync::Arc<AppState>, path: &Path) {
-    let file = match File::open(path) {
-        Ok(f) => f,
-        Err(e) => {
-            eprintln!("matrix-hs replay: open {}: {e}", path.display());
-            return;
-        }
-    };
-    let reader = BufReader::new(file);
+fn replay_room_key_data(state: &std::sync::Arc<AppState>, path: &Path) -> Result<(), String> {
+    let bytes = read_journal_file(path)?;
+    let reader = BufReader::new(bytes.as_slice());
     for (line_no, line_result) in journal_lines(reader).enumerate() {
         let line = match line_result {
             Ok(l) => l,
             Err(e) => {
-                eprintln!("matrix-hs replay: room_key_data line {}: {e}", line_no + 1);
+                eprintln!("matrix-hs replay: {} line {}: {e}",
+                    path.display(), line_no + 1);
                 continue;
             }
         };
@@ -2202,7 +2268,8 @@ fn replay_room_key_data(state: &std::sync::Arc<AppState>, path: &Path) {
             Ok(v) => v,
             Err(e) => {
                 eprintln!(
-                    "matrix-hs replay: room_key_data parse line {}: {e}",
+                    "matrix-hs replay: {} line {}: {e}",
+                    path.display(),
                     line_no + 1
                 );
                 continue;
@@ -2299,6 +2366,7 @@ fn replay_room_key_data(state: &std::sync::Arc<AppState>, path: &Path) {
             }
         }
     }
+    Ok(())
 }
 // replay_room_key_data:end
 
@@ -2317,15 +2385,16 @@ fn replay_room_key_data(state: &std::sync::Arc<AppState>, path: &Path) {
 //   output: none
 //   sideEffects: populates state.e2ee.device_keys and state.devices
 // replay_device_keys:end
-fn replay_device_keys(state: &std::sync::Arc<AppState>, path: &Path) {
-    let text = match fs::read_to_string(path) {
-        Ok(t) => t,
-        Err(e) => {
-            eprintln!("matrix-hs replay: read {}: {e}", path.display());
-            return;
-        }
-    };
-    for (line_no, line) in text.lines().enumerate() {
+fn replay_device_keys(state: &std::sync::Arc<AppState>, path: &Path) -> Result<(), String> {
+    let bytes = read_journal_file(path)?;
+    for (line_no, line) in journal_lines(bytes.as_slice()).enumerate() {
+        let line = match line {
+            Ok(l) => l,
+            Err(e) => {
+                eprintln!("matrix-hs replay: {} line {}: {e}", path.display(), line_no + 1);
+                continue;
+            }
+        };
         let line = line.trim();
         if line.is_empty() {
             continue;
@@ -2334,7 +2403,8 @@ fn replay_device_keys(state: &std::sync::Arc<AppState>, path: &Path) {
             Ok(v) => v,
             Err(e) => {
                 eprintln!(
-                    "matrix-hs replay: device_keys parse line {}: {e}",
+                    "matrix-hs replay: {} line {}: {e}",
+                    path.display(),
                     line_no + 1
                 );
                 continue;
@@ -2374,6 +2444,7 @@ fn replay_device_keys(state: &std::sync::Arc<AppState>, path: &Path) {
             }
         }
     }
+    Ok(())
 }
 
 // replay_device_otks:start
@@ -2388,15 +2459,16 @@ fn replay_device_keys(state: &std::sync::Arc<AppState>, path: &Path) {
 //   output: none
 //   sideEffects: populates state.e2ee.device_otks
 // replay_device_otks:end
-fn replay_device_otks(state: &std::sync::Arc<AppState>, path: &Path) {
-    let text = match fs::read_to_string(path) {
-        Ok(t) => t,
-        Err(e) => {
-            eprintln!("matrix-hs replay: read {}: {e}", path.display());
-            return;
-        }
-    };
-    for (line_no, line) in text.lines().enumerate() {
+fn replay_device_otks(state: &std::sync::Arc<AppState>, path: &Path) -> Result<(), String> {
+    let bytes = read_journal_file(path)?;
+    for (line_no, line) in journal_lines(bytes.as_slice()).enumerate() {
+        let line = match line {
+            Ok(l) => l,
+            Err(e) => {
+                eprintln!("matrix-hs replay: {} line {}: {e}", path.display(), line_no + 1);
+                continue;
+            }
+        };
         let line = line.trim();
         if line.is_empty() {
             continue;
@@ -2405,7 +2477,8 @@ fn replay_device_otks(state: &std::sync::Arc<AppState>, path: &Path) {
             Ok(v) => v,
             Err(e) => {
                 eprintln!(
-                    "matrix-hs replay: device_otks parse line {}: {e}",
+                    "matrix-hs replay: {} line {}: {e}",
+                    path.display(),
                     line_no + 1
                 );
                 continue;
@@ -2432,6 +2505,7 @@ fn replay_device_otks(state: &std::sync::Arc<AppState>, path: &Path) {
             }
         }
     }
+    Ok(())
 }
 
 // replay_revoked_devices:start
@@ -2446,14 +2520,9 @@ fn replay_device_otks(state: &std::sync::Arc<AppState>, path: &Path) {
 //   output: none
 //   sideEffects: populates state.revoked_devices
 // replay_revoked_devices:end
-fn replay_revoked_devices(state: &std::sync::Arc<AppState>, path: &Path) {
-    let text = match fs::read_to_string(path) {
-        Ok(t) => t,
-        Err(e) => {
-            eprintln!("matrix-hs replay: read {}: {e}", path.display());
-            return;
-        }
-    };
+fn replay_revoked_devices(state: &std::sync::Arc<AppState>, path: &Path) -> Result<(), String> {
+    let bytes = read_journal_file(path)?;
+    let text = String::from_utf8_lossy(&bytes);
     for (line_no, line) in text.lines().enumerate() {
         let line = line.trim();
         if line.is_empty() {
@@ -2463,7 +2532,8 @@ fn replay_revoked_devices(state: &std::sync::Arc<AppState>, path: &Path) {
             Ok(v) => v,
             Err(e) => {
                 eprintln!(
-                    "matrix-hs replay: revoked_devices parse line {}: {e}",
+                    "matrix-hs replay: {} line {}: {e}",
+                    path.display(),
                     line_no + 1
                 );
                 continue;
@@ -2489,6 +2559,7 @@ fn replay_revoked_devices(state: &std::sync::Arc<AppState>, path: &Path) {
             }
         }
     }
+    Ok(())
 }
 
 // bump_etag_replay:start
@@ -2556,9 +2627,17 @@ fn replay_media(state: &std::sync::Arc<AppState>, media_dir: &Path) {
             continue; // sidecar — loaded alongside its blob below, not its own entry.
         }
 
+        // One file that cannot be read does not stop the server; it is named.
+        if let Err(e) = File::open(&path) {
+            eprintln!("matrix-hs replay: media {}: {e}", path.display());
+        }
         let ct_path = media_dir.join(format!("{file_name}.ct"));
-        let content_type =
-            fs::read_to_string(&ct_path).unwrap_or_else(|_| "application/octet-stream".to_string());
+        let content_type = fs::read_to_string(&ct_path).unwrap_or_else(|e| {
+            if e.kind() != std::io::ErrorKind::NotFound {
+                eprintln!("matrix-hs replay: media type {}: {e}", ct_path.display());
+            }
+            "application/octet-stream".to_string()
+        });
 
         if let Ok(mut media) = state.media.media.lock() {
             media.insert(
@@ -2582,7 +2661,7 @@ fn replay_media(state: &std::sync::Arc<AppState>, media_dir: &Path) {
 //            re-derived by re-serializing the client-event JSON, which would silently
 //            reorder keys (serde_json::Value's Map has no preserve_order here) and break
 //            the signature's byte-exact match.
-//   input:  constructed field-by-field by PduMetaStream::next_record while parsing one JSON line
+//   input:  built by PduMeta::from_record from one JSON line
 //   output: PduMeta value
 //   sideEffects: none
 struct PduMeta {
@@ -2594,129 +2673,142 @@ struct PduMeta {
 }
 // PduMeta:end
 
-// pdu_meta_stream:start
-//   purpose: Forward-only, bounded reader over a room's <sanitized>.pdumeta.jsonl
-//            sidecar (internal-task). Replay consumes the room journal in file order and the
-//            sidecar is written in that same order: a pdumeta line is appended next to
-//            its journal line (send.rs: meta then journal; sync/catchup: journal then
-//            meta) and compaction only filters lines, keeping the order. The sidecar
-//            is therefore a SUBSEQUENCE of the journal, so replay can merge it by
-//            advancing one record at a time instead of loading the whole sidecar into
-//            a HashMap first (which held every sig/prev_events/content of the room in
-//            RAM at the start of replay).
-//            A small byte-bounded read-ahead window covers the one case the order is
-//            not strict: two writers interleaving journal and meta appends. A record
-//            that had to be skipped is kept there, so an event whose meta landed a
-//            few lines late still gets reconstructed as a verifiable Pdu; beyond the
-//            window it falls back to the unsigned synthetic Pdu exactly as an event
-//            with no sidecar entry always did.
+// pdu_meta_index:start
+//   purpose: A room's <sanitized>.pdumeta.jsonl sidecar (internal-task) as replay
+//            reads it: one pass at open notes where each record stands, take()
+//            reads the record itself when its journal line comes. In memory there
+//            are 16 bytes a record, never a signature or a content, and a
+//            journal line without a record costs no other line its own.
+//            Records appended after open are not seen; whoever appends them has
+//            put the signed event into the RoomLog already.
 //   input:  journal_path — the room's <sanitized>.jsonl path (the meta path is derived
 //           as its sibling "<sanitized>.pdumeta.jsonl")
 //   output: take(event_id) -> Option<PduMeta>; None when the sidecar is absent or the
 //           event has no record (caller uses the unsigned fallback)
 //   sideEffects: reads the file; malformed lines are logged to stderr and skipped
-struct PduMetaStream {
-    lines: std::io::Lines<BufReader<File>>,
+struct PduMetaIndex {
+    file: BufReader<File>,
+    /// Where `file` stands.
+    pos: u64,
     path: PathBuf,
-    line_no: usize,
-    // Records read ahead of the journal that did not match yet, oldest first, and
-    // their total content bytes. Bounded by PDU_META_PENDING_MAX_BYTES.
-    pending: std::collections::VecDeque<(String, PduMeta)>,
-    pending_bytes: usize,
-    eof: bool,
+    /// (hash of the event id, where its line begins), sorted: records of one id
+    /// stay in file order. TAKEN replaces the offset of a record already served.
+    records: Vec<(u64, u64)>,
 }
 
-// pdu_meta_pending_max_bytes:start
-//   purpose: Byte cap of PduMetaStream's read-ahead window. Normal replay never
-//            fills it (the sidecar is a subsequence); it exists only so the window
-//            stays bounded when journal and meta appends interleave.
-//   input:  none
-//   output: usize constant
-//   sideEffects: none
-const PDU_META_PENDING_MAX_BYTES: usize = 1 << 20;
-// pdu_meta_pending_max_bytes:end
+const TAKEN: u64 = u64::MAX;
 
-impl PduMetaStream {
+fn id_hash(event_id: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    event_id.hash(&mut hasher);
+    hasher.finish()
+}
+
+impl PduMetaIndex {
     fn open(journal_path: &Path) -> Option<Self> {
+        #[derive(serde::Deserialize)]
+        struct Id {
+            event_id: Option<String>,
+        }
         let stem = journal_path.file_stem().and_then(|s| s.to_str())?;
         let dir = journal_path.parent()?;
-        let meta_path = dir.join(format!("{stem}.pdumeta.jsonl"));
+        let path = dir.join(format!("{stem}.pdumeta.jsonl"));
         // Back-compat: a pre-internal-task journal has no sidecar at all.
-        let file = File::open(&meta_path).ok()?;
-        Some(Self {
-            lines: BufReader::new(file).lines(),
-            path: meta_path,
-            line_no: 0,
-            pending: std::collections::VecDeque::new(),
-            pending_bytes: 0,
-            eof: false,
-        })
+        let mut file = BufReader::new(File::open(&path).ok()?);
+        let mut records = Vec::new();
+        let (mut pos, mut line_no, mut line) = (0u64, 0usize, Vec::new());
+        loop {
+            line.clear();
+            let n = match file.read_until(b'\n', &mut line) {
+                Ok(0) => break,
+                Ok(n) => n as u64,
+                Err(e) => {
+                    eprintln!("matrix-hs replay: read pdumeta {}: {e}", path.display());
+                    break;
+                }
+            };
+            line_no += 1;
+            if !line.trim_ascii().is_empty() {
+                match serde_json::from_slice::<Id>(&line) {
+                    Ok(Id { event_id: Some(id) }) => records.push((id_hash(&id), pos)),
+                    Ok(Id { event_id: None }) => {}
+                    Err(e) => eprintln!(
+                        "matrix-hs replay: parse pdumeta line {line_no} of {}: {e}",
+                        path.display()
+                    ),
+                }
+            }
+            pos += n;
+        }
+        records.sort_unstable();
+        Some(Self { file, pos, path, records })
     }
 
-    fn next_record(&mut self) -> Option<(String, PduMeta)> {
-        if self.eof {
-            return None;
-        }
-        loop {
-            let line_result = match self.lines.next() {
-                Some(l) => l,
-                None => {
-                    self.eof = true;
-                    return None;
-                }
-            };
-            self.line_no += 1;
-            let line = match line_result {
-                Ok(l) => l,
-                Err(e) => {
-                    eprintln!(
-                        "matrix-hs replay: read pdumeta line {} of {}: {e}",
-                        self.line_no,
-                        self.path.display()
-                    );
-                    if e.kind() != std::io::ErrorKind::InvalidData {
-                        self.eof = true;
-                        return None;
-                    }
-                    continue;
-                }
-            };
-            let line = line.trim().to_string();
-            if line.is_empty() {
-                continue;
+    fn read_at(&mut self, offset: u64) -> std::io::Result<Value> {
+        // Kept within the buffer while the journal and the sidecar go in step.
+        self.file.seek_relative(offset as i64 - self.pos as i64)?;
+        let mut line = Vec::new();
+        let n = self.file.read_until(b'\n', &mut line)?;
+        self.pos = offset + n as u64;
+        serde_json::from_slice(&line).map_err(std::io::Error::other)
+    }
+
+    // pdu_meta_index_take:start
+    //   purpose: The first record of `event_id` not served yet.
+    //   input:  event_id
+    //   output: Option<PduMeta>
+    //   sideEffects: reads that line of the sidecar; marks the record served
+    // pdu_meta_index_take:end
+    fn take(&mut self, event_id: &str) -> Option<PduMeta> {
+        let hash = id_hash(event_id);
+        let mut i = self.records.partition_point(|&(h, _)| h < hash);
+        while let Some(&(h, offset)) = self.records.get(i) {
+            if h != hash {
+                break;
             }
-            let rec: Value = match serde_json::from_str(&line) {
-                Ok(v) => v,
-                Err(e) => {
-                    eprintln!(
-                        "matrix-hs replay: parse pdumeta line {} of {}: {e}",
-                        self.line_no,
-                        self.path.display()
-                    );
-                    continue;
+            if offset != TAKEN {
+                match self.read_at(offset) {
+                    Ok(rec) if rec["event_id"] == event_id => {
+                        self.records[i].1 = TAKEN;
+                        return Some(PduMeta::from_record(&rec, &self.path));
+                    }
+                    Ok(_) => {}
+                    Err(e) => {
+                        eprintln!("matrix-hs replay: read pdumeta {}: {e}", self.path.display())
+                    }
                 }
-            };
-            let event_id = match rec.get("event_id").and_then(|v| v.as_str()) {
-                Some(id) => id.to_string(),
-                None => continue,
-            };
-            let sig_b64 = rec.get("sig").and_then(|v| v.as_str()).unwrap_or("");
-            let sig = match URL_SAFE_NO_PAD.decode(sig_b64) {
-                Ok(b) => b,
-                Err(e) => {
-                    eprintln!(
-                        "matrix-hs replay: pdumeta line {} of {} ({event_id}): bad base64 sig: {e} — treating as unsigned",
-                        self.line_no, self.path.display()
-                    );
-                    Vec::new()
-                }
-            };
-            let signer_node = rec
+            }
+            i += 1;
+        }
+        None
+    }
+}
+// pdu_meta_index:end
+
+impl PduMeta {
+    // CONTRACT: The fields of one sidecar line; what is missing or unreadable is
+    // left empty, and the signature check of the event then fails.
+    fn from_record(rec: &Value, path: &Path) -> Self {
+        let bytes = |key: &str| {
+            let text = rec.get(key).and_then(|v| v.as_str()).unwrap_or("");
+            URL_SAFE_NO_PAD.decode(text).unwrap_or_else(|e| {
+                eprintln!(
+                    "matrix-hs replay: pdumeta {} ({}): bad base64 {key}: {e}",
+                    path.display(),
+                    rec["event_id"]
+                );
+                Vec::new()
+            })
+        };
+        PduMeta {
+            sig: bytes("sig"),
+            signer_node: rec
                 .get("signer_node")
                 .and_then(|v| v.as_str())
                 .unwrap_or("")
-                .to_string();
-            let prev_events: Vec<String> = rec
+                .to_string(),
+            prev_events: rec
                 .get("prev_events")
                 .and_then(|v| v.as_array())
                 .map(|arr| {
@@ -2724,58 +2816,14 @@ impl PduMetaStream {
                         .filter_map(|e| e.as_str().map(|s| s.to_string()))
                         .collect()
                 })
-                .unwrap_or_default();
-            let depth = rec.get("depth").and_then(|v| v.as_u64()).unwrap_or(0);
-            // internal-task RETURN: raw content bytes, exactly as signed. Absent on journals written by
-            // the pre-fix internal-task code (no "content" key) or bad base64 — falls back to an empty
-            // Vec, which simply fails verify_sig same as any other content mismatch (not a panic).
-            let content_b64 = rec.get("content").and_then(|v| v.as_str()).unwrap_or("");
-            let content = URL_SAFE_NO_PAD.decode(content_b64).unwrap_or_default();
-            return Some((
-                event_id,
-                PduMeta {
-                    sig,
-                    signer_node,
-                    prev_events,
-                    depth,
-                    content,
-                },
-            ));
+                .unwrap_or_default(),
+            depth: rec.get("depth").and_then(|v| v.as_u64()).unwrap_or(0),
+            // internal-task RETURN: raw content bytes, exactly as signed. Absent on
+            // journals written by the pre-fix internal-task code.
+            content: bytes("content"),
         }
-    }
-
-    // pdu_meta_stream_take:start
-    //   purpose: Return the meta of `event_id`, advancing the sidecar reader past
-    //            every record before it and parking those in the bounded window.
-    //   input:  event_id
-    //   output: Option<PduMeta>
-    //   sideEffects: consumes sidecar lines; window evicts oldest past its byte cap
-    // pdu_meta_stream_take:end
-    fn take(&mut self, event_id: &str) -> Option<PduMeta> {
-        if let Some(pos) = self.pending.iter().position(|(id, _)| id == event_id) {
-            let (_, meta) = self.pending.remove(pos)?;
-            self.pending_bytes = self.pending_bytes.saturating_sub(meta.content.len());
-            return Some(meta);
-        }
-        while let Some((id, meta)) = self.next_record() {
-            if id == event_id {
-                return Some(meta);
-            }
-            self.pending_bytes = self.pending_bytes.saturating_add(meta.content.len());
-            self.pending.push_back((id, meta));
-            while self.pending_bytes > PDU_META_PENDING_MAX_BYTES {
-                match self.pending.pop_front() {
-                    Some((_, old)) => {
-                        self.pending_bytes = self.pending_bytes.saturating_sub(old.content.len())
-                    }
-                    None => break,
-                }
-            }
-        }
-        None
     }
 }
-// pdu_meta_stream:end
 
 // read_room_journal_messages_before:start
 //   purpose: Read a room's on-disk journal and return the client-event JSON values
@@ -2908,7 +2956,7 @@ pub(crate) fn read_room_journal_delta(
         Err(_) => return RoomLogDelta::default(),
     };
     let reader = BufReader::new(file);
-    let mut pdu_meta = PduMetaStream::open(&journal_path);
+    let mut pdu_meta = PduMetaIndex::open(&journal_path);
     let collected_depth = read_room_gc(dir, room_id);
     let mut pdus = Vec::new();
     for line_result in journal_lines(reader) {
@@ -3039,7 +3087,7 @@ impl BoundedIdSet {
     }
 
     fn seeded_from_timeline(
-        timeline: &std::sync::Mutex<HashMap<String, Vec<crate::state::TimelineEntry>>>,
+        timeline: &std::sync::Mutex<HashMap<String, crate::state::RoomTimeline>>,
         room_id: &str,
         cap: usize,
     ) -> Self {
@@ -3070,16 +3118,77 @@ impl BoundedIdSet {
 }
 // bounded_id_set:end
 
+// StateLoad:start
+//   purpose: One room's state while its journal is read: the events found by
+//            (type, state_key) without a search, in the order a live apply
+//            leaves them (a replaced event goes, its successor joins the end).
+//            The room keeps its state meanwhile, and what is applied to it
+//            during the load (catch-up, gap healing) is kept by the same rule.
+//   input:  the state the room already has
+//   output: written back by put_back
+//   sideEffects: put_back replaces the room's state
+// StateLoad:end
+#[derive(Default)]
+struct StateLoad {
+    events: Vec<Option<StateEvent>>,
+    at: HashMap<(String, String), usize>,
+    /// Ids the room held when the load began.
+    held: HashSet<String>,
+}
+
+impl StateLoad {
+    fn take_over(state: &AppState, room_id: &str) -> Self {
+        let held = state
+            .room_state
+            .lock()
+            .ok()
+            .and_then(|rs| rs.get(room_id).cloned())
+            .unwrap_or_default();
+        let mut load = Self::default();
+        for event in held {
+            load.held.insert(event.event_id.clone());
+            load.apply(event);
+        }
+        load
+    }
+
+    fn apply(&mut self, event: StateEvent) {
+        let key = (event.event_type.clone(), event.state_key.clone());
+        let found = self.at.get(&key).copied();
+        if !state_event_beats(found.and_then(|i| self.events[i].as_ref()), &event) {
+            return;
+        }
+        if let Some(i) = found {
+            self.events[i] = None;
+        }
+        self.at.insert(key, self.events.len());
+        self.events.push(Some(event));
+    }
+
+    // CONTRACT: Under one lock, apply what arrived in the room since take_over
+    // and write the result. What was held then is in already: applying it again
+    // would let an old join beat a later invite of the journal.
+    fn put_back(mut self, state: &AppState, room_id: String) {
+        if let Ok(mut rs) = state.room_state.lock() {
+            for event in rs.remove(&room_id).unwrap_or_default() {
+                if !self.held.contains(&event.event_id) {
+                    self.apply(event);
+                }
+            }
+            rs.insert(room_id, self.events.into_iter().flatten().collect());
+        }
+    }
+}
+
 // replay_room_journal:start
 //   purpose: Read one room journal file and merge its events into AppState.
 //            Events are client-event JSON objects as written by persist_room_event.
-//            Message events (no state_key) → RoomLog, as a Pdu reconstructed from the
-//            room's pdumeta.jsonl sidecar when available (internal-task: real sig/signer_node/
-//            prev_events/depth, so a fresh peer's apply_delta_verified accepts it after
-//            this node restarts), else the unsigned synthetic fallback (pre-internal-task
-//            journals, or events that were never signed) — both go to room_timeline too.
-//            State events (has state_key) → room_state + room_timeline.
-//            Dedup by event_id: room_timeline tracks seen ids to avoid double-appending.
+//            Message events (no state_key) go to RoomLog, as a Pdu rebuilt from
+//            the room's pdumeta.jsonl sidecar when it has a record (real
+//            signature, signer, prev_events and depth, so a peer accepts it after
+//            a restart), else unsigned; and to room_timeline, once per event_id.
+//            State events (has state_key) go to room_timeline and, through a
+//            StateLoad, to room_state, which is written when the file is read.
 //   input:  state — Arc<AppState>; path — path to the .jsonl file
 //   output: none (errors logged to stderr)
 //   sideEffects: mutates state.rooms, room_state, room_timeline; increments stream_pos
@@ -3098,7 +3207,7 @@ fn replay_room_journal(state: &std::sync::Arc<AppState>, path: &Path) {
     // internal-task: load this room's signed-PDU metadata sidecar (event_id → sig/signer_node/
     // prev_events/depth), if present, so message Pdus below can be reconstructed as
     // VERIFIABLE instead of the unsigned synthetic fallback.
-    let mut pdu_meta = PduMetaStream::open(path);
+    let mut pdu_meta = PduMetaIndex::open(path);
     // Which room this journal belongs to — needed after the loop to re-apply the GC
     // watermark. A journal file holds exactly one room, so the last line's room_id is
     // the file's room_id.
@@ -3111,6 +3220,7 @@ fn replay_room_journal(state: &std::sync::Arc<AppState>, path: &Path) {
     // the ids of ALL rooms' timelines into a new HashSet for EVERY room journal).
     // It is filled lazily on the first journal line, when the room id is known.
     let mut seen_ids: Option<BoundedIdSet> = None;
+    let mut state_loads: HashMap<String, StateLoad> = HashMap::new();
     let ram_window = state.roomlog_ram_window;
     let mut buffered: Option<BoundedRoomBuffer> =
         if ram_window > 0 { Some(BoundedRoomBuffer::new(ram_window)) } else { None };
@@ -3203,25 +3313,10 @@ fn replay_room_journal(state: &std::sync::Arc<AppState>, path: &Path) {
                 origin_server_ts: ts,
             };
 
-            if let Ok(mut rs) = state.room_state.lock() {
-                let room_vec = rs.entry(room_id.clone()).or_default();
-                // The same LWW rule the live merge uses, not file order: the journal
-                // also receives catch-up merges, so an older join (or an invite) can
-                // be appended after a newer one and a plain last-wins replay would
-                // regress the projection on every restart.
-                let existing = room_vec
-                    .iter()
-                    .filter(|e| e.event_type == new_ev.event_type && e.state_key == new_ev.state_key)
-                    .max_by(|a, b| {
-                        (a.origin_server_ts, &a.event_id).cmp(&(b.origin_server_ts, &b.event_id))
-                    });
-                if state_event_beats(existing, &new_ev) {
-                    room_vec.retain(|e| {
-                        !(e.event_type == new_ev.event_type && e.state_key == new_ev.state_key)
-                    });
-                    room_vec.push(new_ev);
-                }
-            }
+            state_loads
+                .entry(room_id.clone())
+                .or_insert_with(|| StateLoad::take_over(state, &room_id))
+                .apply(new_ev);
         } else {
             // Message event → RoomLog, as a Pdu.
             let sender = ev
@@ -3314,6 +3409,9 @@ fn replay_room_journal(state: &std::sync::Arc<AppState>, path: &Path) {
     // neither must outlive the loop, so the allocator can reuse their extents.
     drop(pdu_meta);
     drop(seen_ids);
+    for (room_id, load) in state_loads {
+        load.put_back(state, room_id);
+    }
 
     // RAM window: только новейшие N PDU комнаты остаются в RAM; старые
     // события остаются в on-disk журнале (без вотермарки, без удаления —
@@ -3385,31 +3483,18 @@ fn replay_room_journal(state: &std::sync::Arc<AppState>, path: &Path) {
 //   input:  state — Arc<AppState>; path — accounts.jsonl path
 //   output: none (errors logged to stderr)
 //   sideEffects: mutates state.users
-fn replay_accounts(state: &std::sync::Arc<AppState>, path: &Path) {
-    let file = match File::open(path) {
-        Ok(f) => f,
-        Err(e) => {
-            eprintln!("matrix-hs replay: open accounts {}: {e}", path.display());
-            return;
-        }
-    };
-    let reader = BufReader::new(file);
-    for (line_no, line_result) in journal_lines(reader).enumerate() {
-        let line = match line_result {
-            Ok(l) => l,
-            Err(e) => {
-                eprintln!("matrix-hs replay: accounts line {}: {e}", line_no + 1);
-                continue;
-            }
-        };
-        let line = line.trim();
+fn replay_accounts(state: &std::sync::Arc<AppState>, path: &Path) -> Result<(), String> {
+    let bytes = read_journal_file(path)?;
+    for (line_no, line) in bytes.split(|&b| b == b'\n').enumerate() {
+        let line = line.trim_ascii();
         if line.is_empty() {
             continue;
         }
-        let rec: Value = match serde_json::from_str(line) {
+        let rec: Value = match serde_json::from_slice(line) {
             Ok(v) => v,
             Err(e) => {
-                eprintln!("matrix-hs replay: accounts parse line {}: {e}", line_no + 1);
+                eprintln!("matrix-hs replay: {} line {}: {e}",
+                    path.display(), line_no + 1);
                 continue;
             }
         };
@@ -3446,6 +3531,7 @@ fn replay_accounts(state: &std::sync::Arc<AppState>, path: &Path) {
                     provisional: false,
                     rename_required: false,
                     epoch: 0,
+                    kept_token: None,
                     observer,
                     displayname: None,
                     avatar_url: None,
@@ -3453,6 +3539,7 @@ fn replay_accounts(state: &std::sync::Arc<AppState>, path: &Path) {
             );
         }
     }
+    Ok(())
 }
 // replay_accounts:end
 
@@ -3465,13 +3552,14 @@ fn replay_accounts(state: &std::sync::Arc<AppState>, path: &Path) {
 //   output: none (unreadable lines logged to stderr)
 //   sideEffects: mutates state.users and state.deactivated
 // replay_account_state:end
-fn replay_account_state(state: &std::sync::Arc<AppState>, path: &Path) {
-    let Ok(file) = File::open(path) else {
-        return;
-    };
-    for line in journal_lines(BufReader::new(file)).map_while(Result::ok) {
-        let Ok(rec) = serde_json::from_str::<Value>(line.trim()) else {
-            eprintln!("matrix-hs replay: {}: unreadable line", path.display());
+fn replay_account_state(state: &std::sync::Arc<AppState>, path: &Path) -> Result<(), String> {
+    let bytes = read_journal_file(path)?;
+    for (line_no, line) in bytes.split(|&b| b == b'\n').enumerate() {
+        if line.trim_ascii().is_empty() {
+            continue;
+        }
+        let Ok(rec) = serde_json::from_slice::<Value>(line.trim_ascii()) else {
+            eprintln!("matrix-hs replay: {}: unreadable line {}", path.display(), line_no + 1);
             continue;
         };
         let Some(localpart) = rec.get("localpart").and_then(Value::as_str) else {
@@ -3480,9 +3568,11 @@ fn replay_account_state(state: &std::sync::Arc<AppState>, path: &Path) {
         if rec.get("deactivated").and_then(Value::as_bool) == Some(true) {
             state.deactivate_account(localpart);
         } else if let Some(epoch) = rec.get("epoch").and_then(Value::as_u64) {
-            state.restore_epoch(localpart, u32::try_from(epoch).unwrap_or(u32::MAX));
+            let keep = rec.get("keep").and_then(Value::as_str).map(str::to_string);
+            state.restore_epoch(localpart, u32::try_from(epoch).unwrap_or(u32::MAX), keep);
         }
     }
+    Ok(())
 }
 
 // replay_aliases:start
@@ -3492,20 +3582,15 @@ fn replay_account_state(state: &std::sync::Arc<AppState>, path: &Path) {
 //   input:  state — Arc<AppState>; path — aliases.jsonl path
 //   output: none (errors logged to stderr)
 //   sideEffects: mutates state.aliases
-fn replay_aliases(state: &std::sync::Arc<AppState>, path: &Path) {
-    let file = match File::open(path) {
-        Ok(f) => f,
-        Err(e) => {
-            eprintln!("matrix-hs replay: open aliases {}: {e}", path.display());
-            return;
-        }
-    };
-    let reader = BufReader::new(file);
+fn replay_aliases(state: &std::sync::Arc<AppState>, path: &Path) -> Result<(), String> {
+    let bytes = read_journal_file(path)?;
+    let reader = BufReader::new(bytes.as_slice());
     for (line_no, line_result) in journal_lines(reader).enumerate() {
         let line = match line_result {
             Ok(l) => l,
             Err(e) => {
-                eprintln!("matrix-hs replay: aliases line {}: {e}", line_no + 1);
+                eprintln!("matrix-hs replay: {} line {}: {e}",
+                    path.display(), line_no + 1);
                 continue;
             }
         };
@@ -3516,7 +3601,8 @@ fn replay_aliases(state: &std::sync::Arc<AppState>, path: &Path) {
         let rec: Value = match serde_json::from_str(line) {
             Ok(v) => v,
             Err(e) => {
-                eprintln!("matrix-hs replay: aliases parse line {}: {e}", line_no + 1);
+                eprintln!("matrix-hs replay: {} line {}: {e}",
+                    path.display(), line_no + 1);
                 continue;
             }
         };
@@ -3532,6 +3618,7 @@ fn replay_aliases(state: &std::sync::Arc<AppState>, path: &Path) {
             aliases.insert(alias, room_id);
         }
     }
+    Ok(())
 }
 // replay_aliases:end
 
@@ -3542,8 +3629,8 @@ mod window_pagination_tests {
     use std::sync::Arc;
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    fn tmpdir(name: &str) -> std::path::PathBuf {
-        let p = std::env::temp_dir().join(format!("mrgd-{}-{}-{}", name, std::process::id(),
+    fn tmpdir(name: &str) -> test_dir::TestDir {
+        let p = test_dir::TestDir::new(format!("mrgd-{}-{}-{}", name, std::process::id(),
             SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
         std::fs::create_dir_all(&p).unwrap();
         p
@@ -3761,5 +3848,132 @@ mod window_pagination_tests {
         let want: Vec<String> = full[full.len() - 64..].to_vec();
         assert_eq!(got64, want, "bounded replay must match the old last-N path");
         let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+#[cfg(test)]
+mod append_whole_test {
+    use super::{append_whole, Tail};
+
+    /// A disk that takes `room` more bytes.
+    struct Full {
+        held: Vec<u8>,
+        room: usize,
+    }
+
+    impl Tail for Full {
+        fn end(&mut self) -> std::io::Result<u64> {
+            Ok(self.held.len() as u64)
+        }
+        fn put(&mut self, bytes: &[u8], _sync: bool) -> std::io::Result<()> {
+            let taken = bytes.len().min(self.room);
+            self.held.extend_from_slice(&bytes[..taken]);
+            self.room -= taken;
+            if taken < bytes.len() {
+                return Err(std::io::ErrorKind::StorageFull.into());
+            }
+            Ok(())
+        }
+        fn cut(&mut self, end: u64) -> std::io::Result<()> {
+            self.held.truncate(end as usize);
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_line_the_disk_took_half_of_is_not_there_and_the_next_one_is_whole() {
+        let mut disk = Full { held: b"one\n".to_vec(), room: 2 };
+        assert!(append_whole(&mut disk, b"second\n", true).is_err());
+        assert_eq!(disk.held, b"one\n");
+        disk.room = 100;
+        append_whole(&mut disk, b"third\n", true).expect("room again");
+        assert_eq!(disk.held, b"one\nthird\n");
+    }
+}
+
+#[cfg(test)]
+mod replay_load_tests {
+    use super::*;
+
+    const ROOM: &str = "!load:s";
+
+    fn state_event(id: &str, kind: &str, key: &str, ts: u64, content: Value) -> StateEvent {
+        StateEvent {
+            event_type: kind.to_string(),
+            state_key: key.to_string(),
+            sender: "@u:s".to_string(),
+            content,
+            event_id: id.to_string(),
+            room_id: ROOM.to_string(),
+            origin_server_ts: ts,
+        }
+    }
+
+    fn name(id: &str, ts: u64) -> StateEvent {
+        state_event(id, "m.room.name", "", ts, json!({"name": id}))
+    }
+
+    fn member(id: &str, ts: u64, membership: &str) -> StateEvent {
+        state_event(id, "m.room.member", "@v:s", ts, json!({"membership": membership}))
+    }
+
+    fn ids(state: &AppState) -> Vec<String> {
+        let rs = state.room_state.lock().unwrap();
+        rs[ROOM].iter().map(|e| e.event_id.clone()).collect()
+    }
+
+    // What is applied to a room while its journal is read survives the load,
+    // and the newer of the two wins.
+    #[test]
+    fn state_applied_during_the_load_is_kept_by_the_live_rule() {
+        for (arrives, journal, kept) in [(20, 10, "$live"), (10, 20, "$journal")] {
+            let state = AppState::new();
+            state.ensure_room_state(ROOM);
+            let mut load = StateLoad::take_over(&state, ROOM);
+            load.apply(name("$journal", journal));
+            state.apply_remote_state_event(name("$live", arrives)).unwrap();
+            load.put_back(&state, ROOM.to_string());
+            assert_eq!(ids(&state), [kept]);
+        }
+    }
+
+    // The room keeps its state during the load, and what it held then does not
+    // come back over what the journal says happened later.
+    #[test]
+    fn state_held_before_the_load_does_not_undo_the_journal() {
+        let state = AppState::new();
+        state.apply_remote_state_event(member("$join", 1, "join")).unwrap();
+        let mut load = StateLoad::take_over(&state, ROOM);
+        assert_eq!(ids(&state), ["$join"]);
+        load.apply(member("$leave", 2, "leave"));
+        load.apply(member("$invite", 3, "invite"));
+        load.put_back(&state, ROOM.to_string());
+        assert_eq!(ids(&state), ["$invite"]);
+    }
+
+    // Records are found wherever they stand, a repeated id gives each of its
+    // records once, and a line without a record costs no other line its own,
+    // however much the records hold.
+    #[test]
+    fn every_record_is_found_however_far_it_stands() {
+        let dir = test_dir::TestDir::new("pdumeta");
+        fs::create_dir_all(&dir).unwrap();
+        let big = URL_SAFE_NO_PAD.encode(vec![7u8; 700 * 1024]);
+        let record = |id: &str, depth: u64, content: &str| {
+            format!("{}\n", json!({"event_id": id, "depth": depth, "content": content}))
+        };
+        let lines = record("$a", 1, &big)
+            + &record("$x", 2, "")
+            + "not a record\n"
+            + &record("$b", 3, &big)
+            + &record("$x", 4, &big)
+            + &record("$c", 5, "");
+        fs::write(dir.join("r.pdumeta.jsonl"), lines).unwrap();
+        let mut meta = PduMetaIndex::open(&dir.join("r.jsonl")).unwrap();
+        assert!(meta.take("$none").is_none());
+        for (id, depth) in [("$c", 5), ("$a", 1), ("$x", 2), ("$b", 3), ("$x", 4)] {
+            assert_eq!(meta.take(id).map(|m| m.depth), Some(depth), "{id}");
+        }
+        assert!(meta.take("$x").is_none() && meta.take("$a").is_none());
     }
 }

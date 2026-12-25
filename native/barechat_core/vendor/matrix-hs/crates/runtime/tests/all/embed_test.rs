@@ -1,5 +1,5 @@
 // START_AI_HEADER
-// MODULE: crates/runtime/tests/embed_test.rs
+// MODULE: crates/runtime/tests/all/embed_test.rs
 // PURPOSE: The hub inside an application, from an empty directory: one room,
 //          a task added and closed through the plugin's actions shows in the
 //          view's columns, and a second open sees the same. Needs no external
@@ -8,8 +8,7 @@
 // END_AI_HEADER
 #![cfg(feature = "scripting")]
 
-#[path = "fixtures/hub_plugin/package.rs"]
-mod fixture;
+use crate::fixture;
 
 use runtime::embed::HubNode;
 use serde_json::{json, Value};
@@ -51,7 +50,7 @@ fn titles(column: &Value) -> Vec<&str> {
 
 #[test]
 fn an_empty_directory_becomes_a_working_hub() {
-    let dir = std::env::temp_dir().join(format!("mhs_embed_{}", std::process::id()));
+    let dir = test_dir::TestDir::new(format!("mhs_embed_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let hub = HubNode::open(&dir, "phone", fixture::package()).expect("open");
     let rooms = parsed(hub.rooms());
