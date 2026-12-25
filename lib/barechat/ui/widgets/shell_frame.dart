@@ -102,7 +102,7 @@ class _ShellFrameState extends State<ShellFrame> {
 
   Widget? _body(ShellTab t) => switch (t) {
     ShellTab.chats => widget.chats,
-    ShellTab.hub => widget.hub ?? const HubOverviewPage(),
+    ShellTab.hub => widget.hub ?? const HubOverviewPage(asTab: true),
     ShellTab.directory => widget.directory,
     ShellTab.settings => widget.settings,
   };

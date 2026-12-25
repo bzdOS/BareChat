@@ -124,6 +124,25 @@ Future<void> _invite(WidgetTester t, String text) async {
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  testWidgets('the hub as a tab of the shell has no way back', (t) async {
+    for (final asTab in [false, true]) {
+      await t.pumpWidget(_app(const SizedBox.shrink()));
+      await t.pumpAndSettle();
+      // a page above another one, where the bar would offer to go back
+      t
+          .state<NavigatorState>(find.byType(Navigator))
+          .push(
+            MaterialPageRoute<void>(
+              builder: (_) =>
+                  HubOverviewPage(core: FakeHub().core(), asTab: asTab),
+            ),
+          );
+      await t.pumpAndSettle();
+      expect(find.byType(BackButton), asTab ? findsNothing : findsOneWidget);
+      await t.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
   testWidgets('the task button adds the message to the hub inside the core', (t) async {
     final hub = FakeHub();
     await _openChat(t, hub);
@@ -270,6 +289,9 @@ void main() {
       await t.tap(_in(HubOverviewIds.taskStatus, 'Closed'));
       await t.pumpAndSettle();
       expect(_id(HubOverviewIds.columnOpen), findsNothing);
+      // a narrow row of filters scrolls: the last one may stand off screen
+      await t.ensureVisible(_id(HubOverviewIds.closedToggle));
+      await t.pumpAndSettle();
       await t.tap(_id(HubOverviewIds.closedToggle));
       await t.pumpAndSettle();
       expect(_in(HubOverviewIds.columnClosed, 'write the report'), findsOneWidget);

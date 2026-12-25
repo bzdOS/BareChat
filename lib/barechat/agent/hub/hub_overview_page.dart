@@ -19,8 +19,10 @@ import 'package:barechat/barechat/agent/hub/hub_failure.dart';
 import 'package:barechat/barechat/agent/hub/hub_nav.dart';
 import 'package:barechat/barechat/agent/hub/hub_project_list.dart';
 import 'package:barechat/barechat/agent/hub/hub_resources_page.dart';
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/ui/utils.dart' show formatTimestamp;
+import 'package:barechat/config/themes.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/render/hub_view.dart';
 import 'package:barechat/widgets/hub/hub_widgets.dart'
@@ -54,9 +56,13 @@ class HubOverviewPage extends StatefulWidget {
 
   /// How often a joined hub is synchronised while the page is open.
   final Duration syncEvery;
+
+  /// Stands as a tab of the shell: there is nowhere to go back to.
+  final bool asTab;
   const HubOverviewPage({
     super.key,
     this.core,
+    this.asTab = false,
     this.syncEvery = const Duration(seconds: 30),
   });
 
@@ -361,13 +367,25 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
   // END_HUB_PAGE_CHOOSE
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, page) => _page(
+      context,
+      // The phone page stands on the ground of the design, the cards on it;
+      // beside the project list the work area is the surface.
+      page.maxWidth >= _sideListFrom
+          ? Theme.of(context).colorScheme.surface
+          : BCPalette.of(context).bg,
+    ),
+  );
+
+  Widget _page(BuildContext context, Color ground) {
     final l10n = L10n.of(context);
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: scheme.surface,
+      backgroundColor: ground,
       appBar: AppBar(
-        backgroundColor: scheme.surface,
+        backgroundColor: ground,
+        automaticallyImplyLeading: !widget.asTab,
         title: Text(l10n.agentHubOverviewTitle),
         actions: _connectionActions(context),
       ),
@@ -994,6 +1012,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
               decoration: InputDecoration(
                 hintText: l10n.hubNewTask,
                 isDense: true,
+                enabledBorder: FluffyThemes.quietFieldBorder(context),
               ),
               onSubmitted: (_) => _addTask(),
             ),
