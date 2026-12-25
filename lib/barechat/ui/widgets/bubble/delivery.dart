@@ -133,11 +133,11 @@ extension BubbleDelivery on BCMessageBubbleInputs {
             container: true,
             tooltip:
                 l10n?.chatViewWaitingToSendTooltip ??
-                'Waiting for a connection — will send automatically',
+                'Will send automatically',
             child: Tooltip(
               message:
                   l10n?.chatViewWaitingToSendTooltip ??
-                  'Waiting for a connection — will send automatically',
+                  'Will send automatically',
               excludeFromSemantics: true,
               child: Text(
                 l10n?.chatViewWaitingToSend ??

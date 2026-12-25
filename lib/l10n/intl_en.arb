@@ -1696,7 +1696,7 @@
     },
     "chatViewCancelUpload": "Cancel upload",
     "chatViewWaitingToSend": "Waiting to send…",
-    "chatViewWaitingToSendTooltip": "Waiting for a connection — will send automatically",
+    "chatViewWaitingToSendTooltip": "Will send automatically",
     "chatWallpaperTitle": "Chat wallpaper",
     "chats": "Chats",
     "@chats": {

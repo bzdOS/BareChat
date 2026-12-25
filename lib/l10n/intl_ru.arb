@@ -1088,7 +1088,7 @@
     "chatViewVoicesCount": "{count, plural, one{{count} голосовое сообщение} few{{count} голосовых сообщения} many{{count} голосовых сообщений} other{{count} голосовых сообщений}}",
     "chatViewCancelUpload": "Отменить отправку",
     "chatViewWaitingToSend": "Ожидает отправки…",
-    "chatViewWaitingToSendTooltip": "Ожидание соединения — отправится автоматически",
+    "chatViewWaitingToSendTooltip": "Отправится само",
     "chatWallpaperTitle": "Обои чата",
     "chats": "Чаты",
     "@chats": {
