@@ -22,6 +22,10 @@ accounts.
 
 ### Added
 
+- **Send later.** Hold the send button (the right button with a mouse) and pick
+  a date and a time.
+- **Voice messages by holding.** Hold the microphone to record, release to send;
+  a short tap starts and stops as before.
 - **The hub page is a board.** Work columns with review marks, the people and
   what they are doing, pace, machines, the morning report and what is new, the
   task graph, laws and the project journal. A tapped task tells its history.
@@ -56,6 +60,10 @@ accounts.
 
 ### Fixed
 
+- A message waiting to be sent now leaves within seconds once the server is
+  reachable again, instead of waiting out the old connection.
+- On a system without root certificates the app says so instead of crashing;
+  plain http and the local agent keep working.
 - The accent color chosen in the settings now takes effect (in 0.7.0 the choice
   changed nothing). A color that would be hard to read is adjusted until it is
   readable.
@@ -95,8 +103,6 @@ accounts.
 
 ### Known
 
-- On Linux without OpenGL ES the deb and rpm packages stop at start: install
-  `libgles2` (Debian, Ubuntu) or `libglvnd-gles` (Fedora).
 - Once in many test runs a 20 MB file did not go out by itself during an account
   switch; the cause is not found. The file stays in the chat as not sent, with
   retry.
