@@ -5,6 +5,7 @@
 // START_THEME_SETTINGS
 /// purpose: Theme selection — OLED dark, light, system, custom accent.
 // END_THEME_SETTINGS
+import 'package:barechat/barechat/ui/widgets/bubble_shape.dart';
 import 'package:barechat/barechat/app/app_dirs.dart';
 import 'package:barechat/barechat/ui/store_choice.dart';
 import 'dart:convert';
@@ -818,60 +819,61 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
     );
   }
 
+  /// One sample bubble, drawn from the same source as the chat's own.
+  Widget _sampleBubble({required bool outgoing}) {
+    final p = BCPalette.of(context);
+    return Container(
+      padding: EdgeInsets.all(bubbleInset()),
+      decoration: BoxDecoration(
+        color: bubbleFill(p, outgoing: outgoing),
+        border: bubbleOutline(p, outgoing: outgoing),
+        borderRadius: bubbleCorners(),
+        boxShadow: bubbleShadow,
+      ),
+      child: Text(
+        L10n.of(context).sampleMessage,
+        style: TextStyle(color: p.ink, fontSize: _fontSize),
+      ),
+    );
+  }
+
   Widget _buildPreviewCard() {
     final accent = _accent ?? _defaultAccent;
     final background = _chatBackground == 0
         ? Theme.of(context).colorScheme.surface
         : Color(_chatBackground);
-    final l10n = L10n.of(context);
     return BCSettingsCard(
-      title: l10n.previewLabel,
+      title: L10n.of(context).previewLabel,
       children: [
         Container(
-          height: 72,
+          padding: const EdgeInsets.all(BCTokens.space12),
           decoration: BoxDecoration(
             color: background,
             borderRadius: BorderRadius.circular(BCTokens.radiusCard),
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    color: accent,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: accent,
-                        borderRadius: BorderRadius.circular(BCTokens.radiusCard),
-                      ),
-                      child: Text(
-                        l10n.sampleMessage,
-                        style: TextStyle(
-                          // Fixed on purpose: white text on the arbitrary swatch being previewed.
-                          color: BCTokens.light.accInk,
-                          fontSize: _fontSize,
-                        ),
-                      ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: accent,
+                      shape: BoxShape.circle,
                     ),
                   ),
-                ),
-              ],
-            ),
+                  const SizedBox(width: BCTokens.space8),
+                  Flexible(child: _sampleBubble(outgoing: false)),
+                ],
+              ),
+              const SizedBox(height: BCTokens.space8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: _sampleBubble(outgoing: true),
+              ),
+            ],
           ),
         ),
       ],
@@ -883,6 +885,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
     final l10n = L10n.of(context);
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: settingsToolbarHeight(context),
         title: Semantics(
           header: true,
           child: Column(
@@ -890,14 +893,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(l10n.themeTitle),
-              Text(
-                l10n.personalizeYourLook,
-                style: TextStyle(
-                  fontSize: BCTokens.sizeBodySmall,
-                  fontWeight: FontWeight.w400,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
+              BCSettingsSubtitle(l10n.personalizeYourLook),
             ],
           ),
         ),

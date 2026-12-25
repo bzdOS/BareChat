@@ -6,6 +6,7 @@
 /// purpose: Chat backup (SSSS) management — status, enable, recovery key.
 // END_BACKUP_PAGE
 import 'dart:async';
+import 'package:barechat/barechat/ui/widgets/settings_shell.dart';
 import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
@@ -408,6 +409,7 @@ class _BCBackupPageState extends State<BCBackupPage>
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: settingsToolbarHeight(context),
         title: Semantics(
           header: true,
           child: Column(
@@ -421,7 +423,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                   children: [
                     const Icon(Icons.cloud),
                     const SizedBox(width: 8),
-                    Text(l10n.chatBackup),
+                    Flexible(child: Text(l10n.chatBackup)),
                   ],
                 ),
               ),
@@ -430,13 +432,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                 child: BCHoverTip(
                   semanticsTooltip: true,
                   message: l10n.backupUnlocksHistoryTooltip,
-                  child: Text(
-                    l10n.backupProtectsHistorySubtitle,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
+                  child: BCSettingsSubtitle(l10n.backupProtectsHistorySubtitle),
                 ),
               ),
             ],
@@ -457,8 +453,7 @@ class _BCBackupPageState extends State<BCBackupPage>
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(16),
+          : BCSettingsList(
               children: [
                 // REQ-E2EE-*: a failed status fetch must read as "unknown",
                 // never as the confirmed-off state the icon/label below would
@@ -597,10 +592,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                 BCHoverTip(
                   semanticsTooltip: true,
                   message: l10n.backupStatusRecoveryTooltip,
-                  child: Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
+                  child: BCSettingsCard(children: [Column(
                         children: [
                           Row(
                             mainAxisSize: MainAxisSize.min,
@@ -646,9 +638,14 @@ class _BCBackupPageState extends State<BCBackupPage>
                             ],
                           ),
                           const SizedBox(height: 8),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: BCTokens.space8,
                             children: [
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
                               Container(
                                 width: 10,
                                 height: 10,
@@ -697,7 +694,8 @@ class _BCBackupPageState extends State<BCBackupPage>
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 8),
+                                ],
+                              ),
                               if (!_undetermined && !_serverBackupNotHere)
                                 Tooltip(
                                   message: l10n.backupCurrentStatusTooltip,
@@ -897,11 +895,14 @@ class _BCBackupPageState extends State<BCBackupPage>
                                     color: theme.colorScheme.primary,
                                   ),
                                   const SizedBox(width: 4),
-                                  Text(
-                                    l10n.backupCrossSigningReadyLabel,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: theme.colorScheme.onSurfaceVariant,
+                                  Flexible(
+                                    child: Text(
+                                      l10n.backupCrossSigningReadyLabel,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -934,31 +935,28 @@ class _BCBackupPageState extends State<BCBackupPage>
                             ),
                           ],
                         ],
-                      ),
-                    ),
-                  ),
+                      )]),
                 ),
                 const SizedBox(height: 16),
                 // REQ-MISC-013: real restore-on-a-new-device flow. Always
                 // shown (not gated on this device's own backup state) — the
                 // whole point is restoring on a device that has nothing
                 // backed up yet.
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
+                BCSettingsCard(children: [Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            Icon(
+                            BCSettingsPlate(Icon(
                               Icons.cloud_download_outlined,
                               color: theme.colorScheme.primary,
-                            ),
+                            )),
                             const SizedBox(width: 8),
-                            Text(
-                              l10n.backupRestoreOnDeviceTitle,
-                              style: theme.textTheme.titleSmall,
+                            Expanded(
+                              child: BCSettingsTitle(
+                                l10n.backupRestoreOnDeviceTitle,
+                                gap: 0,
+                              ),
                             ),
                           ],
                         ),
@@ -1022,9 +1020,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                           ),
                         ],
                       ],
-                    ),
-                  ),
-                ),
+                    )]),
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: withTooltipBoundary(Tooltip(
@@ -1153,16 +1149,10 @@ class _BCBackupPageState extends State<BCBackupPage>
                 ),
                 const SizedBox(height: 16),
                 if (_status?['enabled'] == true)
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
+                  BCSettingsCard(children: [Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            l10n.backupReadinessChecklistTitle,
-                            style: theme.textTheme.titleSmall,
-                          ),
+                          BCSettingsTitle(l10n.backupReadinessChecklistTitle),
                           const SizedBox(height: 4),
                           Text(
                             l10n.backupEverythingGreenNote,
@@ -1202,21 +1192,13 @@ class _BCBackupPageState extends State<BCBackupPage>
                             ),
                           ],
                         ],
-                      ),
-                    ),
-                  ),
+                      )]),
                 if (_status?['enabled'] == true) ...[
                   const SizedBox(height: 8),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
+                  BCSettingsCard(children: [Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            l10n.backupIncludesTitle,
-                            style: theme.textTheme.titleSmall,
-                          ),
+                          BCSettingsTitle(l10n.backupIncludesTitle),
                           const SizedBox(height: 8),
                           for (final item in [
                             l10n.backupItemEncryptedKeys,
@@ -1244,9 +1226,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                             ),
                           ),
                         ],
-                      ),
-                    ),
-                  ),
+                      )]),
                 ],
                 const SizedBox(height: 16),
                 if (_status?['enabled'] != true && !_serverBackupNotHere && !_statusChecking) ...[
@@ -1359,10 +1339,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                 ],
                 if (_status?['enabled'] != true && !_statusChecking) ...[
                   const SizedBox(height: 8),
-                  Text(
-                    l10n.backupHowItWorksHeading,
-                    style: theme.textTheme.titleSmall,
-                  ),
+                  BCSettingsTitle(l10n.backupHowItWorksHeading),
                   const SizedBox(height: 8),
                   for (final step in [
                     l10n.backupStep1,

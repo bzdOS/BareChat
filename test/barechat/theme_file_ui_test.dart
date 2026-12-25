@@ -113,6 +113,9 @@ void main() {
       300,
       scrollable: find.byType(Scrollable),
     );
+    // a card is built as one row of the list: built is not yet on screen
+    await tester.ensureVisible(find.widgetWithText(OutlinedButton, label));
+    await tester.pumpAndSettle();
   }
 
   /// `_exportTheme`/`_importTheme` do real, unawaited (from the test

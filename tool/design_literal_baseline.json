@@ -13,7 +13,7 @@
    "materialIcon": 10
   },
   "lib/barechat/ui/backup_page.dart": {
-   "fontSize": 56,
+   "fontSize": 55,
    "materialIcon": 26,
    "radius": 1
   },
@@ -42,7 +42,7 @@
    "fontSize": 2
   },
   "lib/barechat/ui/devices_page.dart": {
-   "fontSize": 56,
+   "fontSize": 54,
    "materialIcon": 26
   },
   "lib/barechat/ui/download_history_page.dart": {

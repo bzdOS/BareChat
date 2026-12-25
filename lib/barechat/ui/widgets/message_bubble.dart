@@ -379,12 +379,12 @@ class BCMessageBubble extends BCMessageBubbleInputs {
                           color: outgoing
                               ? (isUnsupported
                                     ? theme.colorScheme.surfaceContainerHighest
-                                    : BCPalette.of(context).accSoft)
+                                    : bubbleFill(BCPalette.of(context), outgoing: true))
                               : highlighted
                               ? theme.colorScheme.primary.withValues(
                                   alpha: 0.18,
                                 )
-                              : BCPalette.of(context).sur,
+                              : bubbleFill(BCPalette.of(context), outgoing: false),
                           borderRadius: bubbleCorners(radius: radius),
                           border: isNew
                               ? Border(
@@ -401,13 +401,9 @@ class BCMessageBubble extends BCMessageBubbleInputs {
                                   ),
                                   width: 1,
                                 )
-                              : outgoing
-                              ? null
-                              // Design system 0.9: incoming bubbles sit on
-                              // the surface with a 1px hairline border.
-                              : Border.all(
-                                  color: BCPalette.of(context).bd,
-                                  width: 1,
+                              : bubbleOutline(
+                                  BCPalette.of(context),
+                                  outgoing: outgoing,
                                 ),
                           boxShadow: bubbleShadow,
                         ),

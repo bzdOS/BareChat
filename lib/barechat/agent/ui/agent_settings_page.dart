@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:barechat/barechat/ui/widgets/settings_shell.dart';
 import 'package:barechat/barechat/agent/domain/agent_client.dart';
 import 'package:barechat/barechat/agent/domain/agent_provider.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
@@ -316,11 +317,11 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
             ),
           ),
         ),
-        leading: Icon(
+        leading: BCSettingsPlate(Icon(
           masked == null ? Icons.key_off : Icons.key,
           size: 18,
           color: masked == null ? t.ink3 : t.amber,
-        ),
+        )),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -390,29 +391,22 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    final theme = Theme.of(context);
     final t = BCPalette.of(context);
-    final head = theme.textTheme.titleMedium?.copyWith(
-      fontWeight: FontWeight.w700,
-      color: t.ink,
-    );
     return Scaffold(
       backgroundColor: t.bg,
       appBar: AppBar(title: Text(l10n.agentSettingsTitle)),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      body: BCSettingsTheme(
+        child: BCSettingsList(
         children: [
-          Text(l10n.agentProvidersTitle, style: head),
-          const SizedBox(height: 12),
+          BCSettingsTitle(l10n.agentProvidersTitle),
           for (final p in AgentProvider.values) _providerRow(l10n, p),
           const SizedBox(height: 16),
           Text(
             l10n.agentKeyNote,
             style: TextStyle(fontSize: BCTokens.sizeBodySmall, color: t.ink3),
           ),
-          Divider(height: 32, color: t.bd),
-          Text(l10n.agentWorkTitle, style: head),
-          const SizedBox(height: 4),
+          const SizedBox(height: BCTokens.space12),
+          BCSettingsCard(title: l10n.agentWorkTitle, children: [
           Text(
             l10n.agentDefaultsNote,
             style: TextStyle(fontSize: BCTokens.sizeBodySmall, color: t.ink3),
@@ -527,9 +521,8 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
               ),
             ),
           ),
-          Divider(height: 32, color: t.bd),
-          Text(l10n.agentAccessTitle, style: head),
-          const SizedBox(height: 8),
+          ]),
+          BCSettingsCard(title: l10n.agentAccessTitle, children: [
           if (_allowedRooms.isEmpty)
             withSemanticsId(
               AgentSettingsIds.agentAccessEmpty,
@@ -567,7 +560,9 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
                 ),
               );
             }(),
+          ]),
         ],
+        ),
       ),
     );
   }

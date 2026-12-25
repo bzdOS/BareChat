@@ -4,6 +4,7 @@
 
 import 'dart:convert';
 
+import 'package:barechat/barechat/ui/widgets/settings_shell.dart';
 import 'package:barechat/barechat/agent/mcp/mcp_client.dart';
 import 'package:barechat/barechat/agent/mcp/mcp_config_store.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -164,9 +165,10 @@ class _McpPageState extends State<McpPage> {
     final l10n = L10n.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(l10n.agentMcpTitle)),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      body: BCSettingsTheme(
+        child: BCSettingsList(
         children: [
+          BCSettingsCard(children: [
           withSemanticsId(
             AgentMcpIds.mcpCommand,
             TextField(
@@ -211,12 +213,13 @@ class _McpPageState extends State<McpPage> {
                 SelectableText(_result!, key: AgentMcpKeys.mcpResult),
               ),
             ),
+          ]),
           for (final t in _tools)
-            withSemanticsId(
+            BCSettingsCard(children: [withSemanticsId(
               AgentMcpIds.mcpTool,
               ListTile(
                 key: AgentMcpKeys.mcpTool(t.name),
-                leading: const Icon(Icons.build_outlined),
+                leading: const BCSettingsPlate(Icon(Icons.build_outlined)),
                 title: Text(t.name),
                 subtitle: Text(
                   t.description,
@@ -225,8 +228,9 @@ class _McpPageState extends State<McpPage> {
                 ),
                 onTap: () => _call(t),
               ),
-            ),
+            )]),
         ],
+        ),
       ),
     );
   }

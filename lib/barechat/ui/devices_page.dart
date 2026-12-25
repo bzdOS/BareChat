@@ -7,6 +7,7 @@
 // END_DEVICES_PAGE
 import 'dart:async';
 
+import 'package:barechat/barechat/ui/widgets/settings_shell.dart';
 import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/app/app_state.dart';
@@ -86,6 +87,9 @@ class BCDevicesPage extends StatefulWidget {
 
 class _BCDevicesPageState extends State<BCDevicesPage>
     with ErrorHandler<BCDevicesPage> {
+  /// The narrowest device row with its buttons beside the name.
+  static const double _actionsBesideFrom = 480;
+
   final _backend = BareChatBackend.screen();
   List<BCDevice> _devices = [];
   Map<String, String> _nameOverrides = {};
@@ -739,6 +743,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
     ];
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: settingsToolbarHeight(context),
         title: Semantics(
           header: true,
           child: Column(
@@ -828,19 +833,18 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                 ],
               ),
             )
-          : ListView(
-              padding: const EdgeInsets.all(8),
+          : BCSettingsList(
               children: [
                 for (final req in _incoming)
-                  Card(
+                  BCSettingsCard(
                     color: theme.colorScheme.primaryContainer.withValues(
                       alpha: 0.4,
                     ),
-                    child: ListTile(
-                      leading: Icon(
+                    children: [ListTile(
+                      leading: BCSettingsPlate(Icon(
                         Icons.verified_user_outlined,
                         color: theme.colorScheme.primary,
-                      ),
+                        )),
                       title: Text(
                         l10n.devicesIncomingRequestTitle(
                           req['device_id']?.toString() ??
@@ -861,13 +865,11 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                           ),
                         ],
                       ),
-                    ),
+                    )],
                   ),
+                BCSettingsCard(children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
                   child: Text(
                     l10n.devicesManageDescription,
                     style: TextStyle(
@@ -877,10 +879,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
                   child: Text(
                     l10n.devicesManageDescription2,
                     style: TextStyle(
@@ -890,10 +889,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
                   child: Text(
                     l10n.devicesSyncKeysNote,
                     style: TextStyle(
@@ -903,10 +899,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
                   child: Text(
                     l10n.devicesSyncMessagesNote,
                     style: TextStyle(
@@ -916,10 +909,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
                   child: Text(
                     l10n.devicesSessionLivesNote,
                     style: TextStyle(
@@ -929,10 +919,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
                   child: Text(
                     l10n.devicesTapInfoIconNote,
                     style: TextStyle(
@@ -955,10 +942,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                 if (hasUnverified &&
                     AppState().boolOf(SettingKeys.showUnverifiedDevicesWarning))
                   Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 4,
-                    ),
+                    padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
                     child: AppState().boolOf(SettingKeys.compactUnverifiedDevicesWarning)
                         ? Align(
                             alignment: Alignment.centerLeft,
@@ -1000,10 +984,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                           ),
                   ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
                   child: Tooltip(
                     message: l10n.devicesCurrentSessionTooltip,
                     child: Text(
@@ -1017,10 +998,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
                   child: Text(
                     l10n.devicesRenameExampleNote,
                     style: TextStyle(
@@ -1030,10 +1008,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
                   child: Text(
                     l10n.devicesNameEditableNote,
                     style: TextStyle(
@@ -1043,10 +1018,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
                   child: Text(
                     l10n.devicesCanRenameNote,
                     style: TextStyle(
@@ -1056,10 +1028,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
                   child: Text(
                     l10n.devicesAlsoCalledSessionNote,
                     style: TextStyle(
@@ -1069,10 +1038,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
                   child: Text(
                     l10n.devicesSessionsAlsoCalledNote,
                     style: TextStyle(
@@ -1081,6 +1047,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                     ),
                   ),
                 ),
+                ]),
                 // REQ-E2EE-008: bootstrapping cross-signing is an
                 // operation on the VIEWER's own account — it makes no
                 // sense (and isn't offered) on the read-only "verify
@@ -1088,12 +1055,12 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                 if (_isOwnAccount)
                   Tooltip(
                     message: l10n.devicesSignInElsewhereTooltip,
-                    child: Card(
-                      child: ListTile(
-                        leading: Icon(
+                    child: BCSettingsCard(
+                      children: [ListTile(
+                        leading: BCSettingsPlate(Icon(
                           Icons.verified_user_outlined,
                           color: theme.colorScheme.primary,
-                        ),
+                          )),
                         title: Text(l10n.devicesSetupCrossSigningTitle),
                         subtitle: hasUnverified
                             ? Text(
@@ -1104,14 +1071,12 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                               ),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: _setupCrossSigning,
-                      ),
+                      )],
                     ),
                   ),
+                BCSettingsCard(children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
                   child: Text(
                     l10n.devicesSignInElsewhereNote,
                     style: TextStyle(
@@ -1121,10 +1086,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
                   child: Text(
                     l10n.devicesCrossSigningSingleCheckNote,
                     style: TextStyle(
@@ -1134,10 +1096,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
                   child: Text(
                     l10n.devicesVerificationMethodNote,
                     style: TextStyle(
@@ -1147,10 +1106,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
                   child: Text(
                     l10n.devicesVerifyingProvesNote,
                     style: TextStyle(
@@ -1160,10 +1116,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
                   child: Text(
                     l10n.devicesEmojiPairsNote,
                     style: TextStyle(
@@ -1173,10 +1126,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
                   child: Text(
                     l10n.devicesCrossSigningProtectsNote,
                     style: TextStyle(
@@ -1186,10 +1136,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
                   child: Text(
                     l10n.devicesCrossSigningTiesNote,
                     style: TextStyle(
@@ -1200,10 +1147,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                 ),
                 const SizedBox(height: 4),
                 Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1343,10 +1287,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                 ),
                 if (hasUnverified && !_crossSigningReady)
                   Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 4,
-                    ),
+                    padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
                     child: Row(
                       children: [
                         Icon(
@@ -1369,7 +1310,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                   ),
                 if (_devices.isNotEmpty && _devices.every((d) => d.isVerified))
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    padding: EdgeInsets.zero,
                     child: Row(
                       children: [
                         Icon(
@@ -1401,11 +1342,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                 ),
                 if (hasUnverified)
                   Padding(
-                    padding: const EdgeInsets.only(
-                      left: 12,
-                      right: 12,
-                      bottom: 4,
-                    ),
+                    padding: const EdgeInsets.only(bottom: BCTokens.space4),
                     child: Text(
                       l10n.devicesVerifyFromAnotherSessionNote,
                       style: TextStyle(
@@ -1416,11 +1353,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                   ),
                 if (hasUnverified)
                   Padding(
-                    padding: const EdgeInsets.only(
-                      left: 12,
-                      right: 12,
-                      bottom: 4,
-                    ),
+                    padding: const EdgeInsets.only(bottom: BCTokens.space4),
                     child: Text(
                       l10n.devicesVerifyFromTrustedDeviceNote,
                       style: TextStyle(
@@ -1431,11 +1364,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                   ),
                 if (hasUnverified)
                   Padding(
-                    padding: const EdgeInsets.only(
-                      left: 12,
-                      right: 12,
-                      bottom: 4,
-                    ),
+                    padding: const EdgeInsets.only(bottom: BCTokens.space4),
                     child: Text(
                       l10n.devicesCompareEmojiNote,
                       style: TextStyle(
@@ -1444,21 +1373,12 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                       ),
                     ),
                   ),
+                ]),
+                if (currentDevices.isNotEmpty)
+                  BCSettingsTitle(l10n.devicesCurrentSessionHeading),
                 if (currentDevices.isNotEmpty)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 2),
-                    child: Text(
-                      l10n.devicesCurrentSessionHeading,
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                if (currentDevices.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                    padding: const EdgeInsets.only(bottom: BCTokens.space4),
                     child: Text(
                       l10n.devicesGreenDotNote,
                       style: TextStyle(
@@ -1475,11 +1395,61 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                     message: isCurrent
                         ? l10n.devicesThisDeviceNowTooltip
                         : l10n.devicesDetailsTooltip,
-                    child: Card(
+                    child: BCSettingsCard(
                       color: isCurrent
                           ? theme.colorScheme.surfaceContainerLow
                           : null,
-                      child: ListTile(
+                      children: [LayoutBuilder(
+                        builder: (context, box) {
+                          final beside =
+                              box.maxWidth >=
+                              _actionsBesideFrom *
+                                  MediaQuery.textScalerOf(context).scale(1);
+                          final actions = Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (!d.isVerified)
+                              BCHoverTip(
+                                semanticsTooltip: true,
+                                message: l10n.devicesTrustThisDeviceTooltip,
+                                child: TextButton(
+                                  onPressed: () => _verifyDevice(d.deviceId),
+                                  child: Text(
+                                    l10n.devicesVerifyButton,
+                                    style: TextStyle(
+                                      color: theme.colorScheme.error,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            IconButton(
+                              icon: const Icon(Icons.info_outline, size: 18),
+                              tooltip: l10n.devicesInfoTitle,
+                              onPressed: () => _showDeviceInfo(d),
+                            ),
+                            // REQ-E2EE-008: rename/delete only ever make
+                            // sense (and are only ever authorized by the
+                            // homeserver) against the VIEWER's own devices
+                            // — hidden entirely on the read-only "verify
+                            // someone else's devices" view.
+                            if (_isOwnAccount)
+                              IconButton(
+                                icon: const Icon(Icons.edit_outlined, size: 18),
+                                tooltip: l10n.devicesRenameTooltip,
+                                onPressed: () => _renameDevice(d),
+                              ),
+                            if (_isOwnAccount && !isCurrent)
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.delete_outline,
+                                  size: 18,
+                                ),
+                                tooltip: l10n.devicesSignOutThisTooltip,
+                                onPressed: () => _deleteDevice(d),
+                              ),
+                          ],
+                        );
+                          return ListTile(
                         leading: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -1493,14 +1463,14 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                                 l10n,
                                 d.isVerified,
                               ),
-                              child: Icon(
+                              child: BCSettingsPlate(Icon(
                                 d.isVerified
                                     ? Icons.verified_user
                                     : Icons.devices,
                                 color: d.isVerified
                                     ? BCPalette.of(context).acc
                                     : theme.colorScheme.onSurfaceVariant,
-                              ),
+                              )),
                             ),
                             if (isCurrent) ...[
                               const SizedBox(width: 4),
@@ -1518,9 +1488,13 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                             ],
                           ],
                         ),
-                        title: Row(
-                          mainAxisSize: MainAxisSize.min,
+                        title: Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: BCTokens.space6,
                           children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
                             Flexible(
                               child: BCHoverTip(
                                 semanticsTooltip: true,
@@ -1566,12 +1540,13 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                                 ),
                               ),
                             ],
+                              ],
+                            ),
                             if (isCurrent) ...[
-                              const SizedBox(width: 6),
                               Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Tooltip(
+                                  Flexible(child: Tooltip(
                                     message:
                                         l10n.devicesThisIsYourDeviceTooltip,
                                     child: Text(
@@ -1582,7 +1557,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
-                                  ),
+                                  )),
                                   const SizedBox(width: 2),
                                   IconButton(
                                     icon: const Icon(Icons.copy, size: 16),
@@ -1611,9 +1586,12 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                         subtitle: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
+                            Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
                                 Flexible(
                                   child: SelectableText(
                                     renamed
@@ -1638,6 +1616,8 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                                     );
                                   },
                                 ),
+                                  ],
+                                ),
                                 Text(
                                   d.isVerified
                                       ? l10n.devicesVerifiedSuffix
@@ -1661,53 +1641,15 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                                   ),
                                 ),
                               ),
+                            // a narrow row has no room beside the name: the
+                            // same buttons stand under it
+                            if (!beside) actions,
                           ],
                         ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (!d.isVerified)
-                              BCHoverTip(
-                                semanticsTooltip: true,
-                                message: l10n.devicesTrustThisDeviceTooltip,
-                                child: TextButton(
-                                  onPressed: () => _verifyDevice(d.deviceId),
-                                  child: Text(
-                                    l10n.devicesVerifyButton,
-                                    style: TextStyle(
-                                      color: theme.colorScheme.error,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            IconButton(
-                              icon: const Icon(Icons.info_outline, size: 18),
-                              tooltip: l10n.devicesInfoTitle,
-                              onPressed: () => _showDeviceInfo(d),
-                            ),
-                            // REQ-E2EE-008: rename/delete only ever make
-                            // sense (and are only ever authorized by the
-                            // homeserver) against the VIEWER's own devices
-                            // — hidden entirely on the read-only "verify
-                            // someone else's devices" view.
-                            if (_isOwnAccount)
-                              IconButton(
-                                icon: const Icon(Icons.edit_outlined, size: 18),
-                                tooltip: l10n.devicesRenameTooltip,
-                                onPressed: () => _renameDevice(d),
-                              ),
-                            if (_isOwnAccount && !isCurrent)
-                              IconButton(
-                                icon: const Icon(
-                                  Icons.delete_outline,
-                                  size: 18,
-                                ),
-                                tooltip: l10n.devicesSignOutThisTooltip,
-                                onPressed: () => _deleteDevice(d),
-                              ),
-                          ],
-                        ),
-                      ),
+                        trailing: beside ? actions : null,
+                      );
+                        },
+                      )],
                     ),
                   );
                 }),
@@ -1718,12 +1660,10 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                 // self-service sign-out is available here) on the
                 // read-only "verify someone else's devices" view.
                 if (_isOwnAccount) ...[
+                  BCSettingsCard(children: [
                   const SizedBox(height: 8),
                   Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
+                    padding: const EdgeInsets.symmetric(vertical: BCTokens.space8),
                     child: Tooltip(
                       message: l10n.devicesKeepOnlySessionTooltip,
                       child: OutlinedButton.icon(
@@ -1738,10 +1678,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                   ),
                   const SizedBox(height: 4),
                   Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
+                    padding: const EdgeInsets.symmetric(vertical: BCTokens.space8),
                     child: Text(
                       l10n.devicesSignOutRemovesAccessNote,
                       style: TextStyle(
@@ -1751,10 +1688,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
+                    padding: const EdgeInsets.symmetric(vertical: BCTokens.space8),
                     child: Text(
                       l10n.devicesSignOutNeedsPasswordNote,
                       style: TextStyle(
@@ -1764,10 +1698,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
+                    padding: const EdgeInsets.symmetric(vertical: BCTokens.space8),
                     child: Text(
                       l10n.devicesRemovingSignsOutNote,
                       style: TextStyle(
@@ -1777,10 +1708,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
+                    padding: const EdgeInsets.symmetric(vertical: BCTokens.space8),
                     child: Text(
                       l10n.devicesWhereSignedInNote,
                       style: TextStyle(
@@ -1790,7 +1718,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    padding: EdgeInsets.zero,
                     child: Text(
                       l10n.devicesSessionsExpireNote,
                       style: TextStyle(
@@ -1800,10 +1728,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
+                    padding: const EdgeInsets.symmetric(vertical: BCTokens.space8),
                     child: Text(
                       l10n.devicesRemoveOldNote,
                       style: TextStyle(
@@ -1813,10 +1738,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
+                    padding: const EdgeInsets.symmetric(vertical: BCTokens.space8),
                     child: Text(
                       l10n.devicesSignOutLostNote,
                       style: TextStyle(
@@ -1826,10 +1748,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
+                    padding: const EdgeInsets.symmetric(vertical: BCTokens.space8),
                     child: Text(
                       l10n.devicesUnrecognizedSessionsNote,
                       style: TextStyle(
@@ -1838,26 +1757,18 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                    child: Text(
-                      l10n.devicesAdvancedHeading,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                  ),
-                  Card(
-                    child: ListTile(
-                      leading: const Icon(Icons.vpn_key_outlined),
+                  ]),
+                  BCSettingsCard(
+                    title: l10n.devicesAdvancedHeading,
+                    children: [
+                      ListTile(
+                      leading: const BCSettingsPlate(Icon(Icons.vpn_key_outlined)),
                       title: Text(l10n.loginAccessTokenLabel),
                       subtitle: Text(l10n.devicesRevealAccessTokenSubtitle),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: _showAccessToken,
                     ),
+                    ],
                   ),
                 ],
               ],

@@ -97,9 +97,7 @@ class BCSettingsShell extends StatelessWidget {
           )
         else
           const SizedBox.shrink(),
-        Expanded(
-          child: Theme(data: _pageTheme(context, p, wide), child: child),
-        ),
+        Expanded(child: BCSettingsTheme(child: child)),
       ],
     );
   }
@@ -152,13 +150,24 @@ class BCSettingsShell extends StatelessWidget {
       ],
     );
   }
+}
 
-  /// Headings, rows and switches of every page inside the shell. A phone keeps
-  /// the platform's text sizes: the reference density is for the desktop.
-  ThemeData _pageTheme(BuildContext context, BCPalette p, bool wide) {
+/// purpose: headings, rows and switches of a settings page, inside the shell
+/// or opened over it. A phone keeps the platform's text sizes: the reference
+/// density is for the desktop.
+class BCSettingsTheme extends StatelessWidget {
+  const BCSettingsTheme({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = BCPalette.of(context);
+    final wide = MediaQuery.sizeOf(context).width >= settingsNavFrom;
     final base = Theme.of(context);
     final text = base.textTheme;
-    return base.copyWith(
+    return Theme(
+      data: base.copyWith(
       appBarTheme: base.appBarTheme.copyWith(
         titleTextStyle: text.titleLarge?.copyWith(
           // long titles at a large system font must still fit a phone
@@ -189,7 +198,8 @@ class BCSettingsShell extends StatelessWidget {
         trackOutlineColor: WidgetStateProperty.resolveWith(
           (s) => s.contains(WidgetState.selected) ? p.acc : p.bd2,
         ),
-      ),
+      ),),
+      child: child,
     );
   }
 }
@@ -238,6 +248,7 @@ class BCSettingsCard extends StatelessWidget {
     this.title,
     this.tooltip,
     this.separated = false,
+    this.color,
   });
 
   final List<Widget> children;
@@ -247,13 +258,18 @@ class BCSettingsCard extends StatelessWidget {
   /// A line between the rows, for a group that is rows and nothing else.
   final bool separated;
 
+  /// The fill of a card that asks for attention or marks one row out.
+  final Color? color;
+
   @override
   Widget build(BuildContext context) {
     final p = BCPalette.of(context);
-    return Container(
+    // a node of its own, as a Card has, and one per row, as a list gives:
+    // two tooltips merged into one node orphan an overlay
+    return withTooltipBoundary(Container(
       margin: const EdgeInsets.only(bottom: BCTokens.space12),
       decoration: BoxDecoration(
-        color: p.sur,
+        color: color ?? p.sur,
         border: Border.all(color: p.bd),
         borderRadius: BorderRadius.circular(BCTokens.radiusCard),
       ),
@@ -269,24 +285,33 @@ class BCSettingsCard extends StatelessWidget {
                 if (title != null) BCSettingsTitle(title!, tooltip: tooltip),
                 for (final (i, child) in children.indexed) ...[
                   if (separated && i > 0) Divider(height: 1, color: p.bd),
-                  child,
+                  withTooltipBoundary(child),
                 ],
               ],
             ),
           ),
         ),
       ),
-    );
+    ));
   }
 }
 
 /// purpose: the heading of a card.
 class BCSettingsTitle extends StatelessWidget {
-  const BCSettingsTitle(this.text, {super.key, this.textKey, this.tooltip});
+  const BCSettingsTitle(
+    this.text, {
+    super.key,
+    this.textKey,
+    this.tooltip,
+    this.gap = BCTokens.space8,
+  });
 
   final String text;
   final Key? textKey;
   final String? tooltip;
+
+  /// Space under the heading; none when it shares a row with an icon.
+  final double gap;
 
   @override
   Widget build(BuildContext context) {
@@ -300,7 +325,7 @@ class BCSettingsTitle extends StatelessWidget {
       ),
     );
     return Padding(
-      padding: const EdgeInsets.only(bottom: BCTokens.space8),
+      padding: EdgeInsets.only(bottom: gap),
       child: Semantics(
         header: true,
         child: tooltip == null
@@ -379,4 +404,32 @@ class BCSettingsSliderRow extends StatelessWidget {
       },
     );
   }
+}
+
+/// purpose: the second line of a settings app bar: it wraps, never cuts.
+class BCSettingsSubtitle extends StatelessWidget {
+  const BCSettingsSubtitle(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    softWrap: true,
+    overflow: TextOverflow.visible,
+    style: TextStyle(
+      fontSize: BCTokens.sizeBodySmall,
+      fontWeight: FontWeight.w400,
+      color: BCPalette.of(context).ink2,
+    ),
+  );
+}
+
+/// purpose: an app bar with a subtitle grows with a large system font.
+double? settingsToolbarHeight(BuildContext context) {
+  // the app bar clamps its title to this factor
+  final scale = MediaQuery.textScalerOf(
+    context,
+  ).clamp(maxScaleFactor: 1.34).scale(1);
+  return scale > 1 ? 80 * scale : null;
 }
