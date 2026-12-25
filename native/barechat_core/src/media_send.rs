@@ -488,7 +488,7 @@ async fn run_media_send_inner(state: &AccountState, room: Room, args: MediaSendA
         // transaction id up front and is listed as pending for that id from here
         // until the queue holds the request under the same id.
         // The id is chosen here, never learned from the room's update channel
-        // (see START_TEXT_SEND_OWN_TXN in timeline.rs).
+        // (see the TEXT_SEND_OWN_TXN anchor in timeline.rs).
         let first = retry_txn.is_none();
         let txn_id = retry_txn
             .or_else(|| ticket.map(|t| t.txn.clone()))

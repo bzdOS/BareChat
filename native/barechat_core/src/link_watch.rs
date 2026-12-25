@@ -37,6 +37,9 @@ const PROBE_TIMEOUT: Duration = Duration::from_secs(2);
 /// How long the queue may stand still on a server that answers before the
 /// requests in flight are made again.
 const STALL: Duration = Duration::from_secs(3);
+/// The age from which a write in flight counts as part of that standstill (the
+/// queue starts it a moment after the watch starts counting).
+const STALLED_WRITE: Duration = Duration::from_secs(1);
 
 /// (test builds) The local address the watch sees for a server port.
 #[cfg(test)]
@@ -174,7 +177,7 @@ async fn watch(account: Arc<AccountState>, client: Client, gate: QueueResumeGate
                     } else if !stall_done && since.elapsed() >= STALL {
                         stall_done = true;
                         tracing::info!("link watch: queue_stalled, old requests are made again");
-                        if let Some(old) = Instant::now().checked_sub(STALL) {
+                        if let Some(old) = Instant::now().checked_sub(STALLED_WRITE) {
                             renew(&client, old, Reconnect::Writes);
                         }
                         resume_send_queue_off_loop(&account, &client, &mut false, &gate).await;
@@ -182,7 +185,13 @@ async fn watch(account: Arc<AccountState>, client: Client, gate: QueueResumeGate
                 }
                 _ => unanswered = Some(asked),
             }
-            tokio::time::sleep(PROBE_EVERY).await;
+            // The probe that judges a standstill is due when it is reached,
+            // not one whole pause later.
+            let pause = match STALL.checked_sub(since.elapsed()) {
+                Some(left) if !left.is_zero() => PROBE_EVERY.min(left),
+                _ => PROBE_EVERY,
+            };
+            tokio::time::sleep(pause).await;
         }
     }
 }

@@ -1128,8 +1128,9 @@ mod send_queue_resume_tests {
         hs.dead_below.store(hs.conns.load(Ordering::SeqCst), Ordering::SeqCst);
         // the upload goes out on a dead pooled connection
         assert_eq!(start_media(h, "m_off", "offline.pdf", &vec![7u8; 200_000]), 0);
-        assert!(wait_until(HANG_GUARD_S, || probes(&hs) >= 1).await, "a waiting file starts the watch");
-        tokio::time::sleep(Duration::from_millis(500)).await;
+        // the second probe: the first one's answer has been taken in, so the
+        // watch knows the address it is changing from
+        assert!(wait_until(HANG_GUARD_S, || probes(&hs) >= 2).await, "a waiting file starts the watch");
         at(2);
         let back = std::time::Instant::now();
         let ok = wait_until(HANG_GUARD_S, || message_puts(&hs) >= 1).await;
