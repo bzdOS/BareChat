@@ -76,11 +76,19 @@ class App extends StatelessWidget {
                 // route instantly instead of sliding/fading it in.
                 final reduceMotion = reduceMotionOf(context);
                 // Design system 0.9: colours, fonts and radii come from the
-                // generated tokens only; neither Material You nor a user
-                // primary colour is applied over them any more.
-                var theme = FluffyThemes.buildTheme(context, Brightness.light);
+                // generated tokens; the accent the user chose replaces the
+                // design's one. Material You is not applied.
+                var theme = FluffyThemes.buildTheme(
+                  context,
+                  Brightness.light,
+                  primaryColor,
+                );
                 var darkTheme = maybeApplyOled(
-                  FluffyThemes.buildTheme(context, Brightness.dark),
+                  FluffyThemes.buildTheme(
+                    context,
+                    Brightness.dark,
+                    primaryColor,
+                  ),
                   Brightness.dark,
                 );
                 if (reduceMotion) {
@@ -194,15 +202,15 @@ class App extends StatelessWidget {
                     // they render, including themselves.
                     builder: (context, child) => CoreLogOverlayHost(
                       child: QuitShortcuts(
-                      child: AppLockGate(
-                        child: _UnreadTitle(
-                          child: overlayAllowed
-                              ? AccessibilityTools(
-                                  child: child ?? const SizedBox.shrink(),
-                                )
-                              : (child ?? const SizedBox.shrink()),
+                        child: AppLockGate(
+                          child: _UnreadTitle(
+                            child: overlayAllowed
+                                ? AccessibilityTools(
+                                    child: child ?? const SizedBox.shrink(),
+                                  )
+                                : (child ?? const SizedBox.shrink()),
+                          ),
                         ),
-                      ),
                       ),
                     ),
                   ),

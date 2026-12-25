@@ -138,17 +138,13 @@ void main() {
     expect(BCTokens.dark, fromFile('dark'));
   });
 
-  testWidgets('the seed argument no longer decides colours', (tester) async {
+  testWidgets('without a choice the accent is the design one', (tester) async {
     late ThemeData seeded;
     await tester.pumpWidget(
       MaterialApp(
         home: Builder(
           builder: (context) {
-            seeded = FluffyThemes.buildTheme(
-              context,
-              Brightness.light,
-              BCTokens.light.accentPink,
-            );
+            seeded = FluffyThemes.buildTheme(context, Brightness.light);
             return const SizedBox();
           },
         ),

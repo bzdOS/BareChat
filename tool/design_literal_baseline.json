@@ -92,11 +92,6 @@
    "fontSize": 2,
    "radius": 2
   },
-  "lib/barechat/ui/theme_settings.dart": {
-   "color": 7,
-   "fontSize": 9,
-   "radius": 3
-  },
   "lib/barechat/ui/thread_view.dart": {
    "fontSize": 2,
    "inputBorder": 1

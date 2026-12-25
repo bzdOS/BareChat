@@ -6,7 +6,6 @@
 import 'package:barechat/barechat/features/dev_diagnostics.dart';
 import 'package:barechat/utils/color_value.dart';
 import 'package:collection/collection.dart';
-import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -125,9 +124,9 @@ class ThemeController extends State<ThemeBuilder> {
   Widget build(BuildContext context) {
     return Provider(
       create: (_) => this,
-      child: DynamicColorBuilder(
-        builder: (light, _) =>
-            widget.builder(context, themeMode, primaryColor ?? light?.primary),
+      // only the user's own choice: a system colour must not pass for one
+      child: Builder(
+        builder: (_) => widget.builder(context, themeMode, primaryColor),
       ),
     );
   }

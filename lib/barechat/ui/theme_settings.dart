@@ -37,7 +37,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
       .unchosen
       .toDouble();
 
-  static final Color _defaultAccent = BCTokens.light.accentPurple;
+  static final Color _defaultAccent = BCTokens.light.acc;
   static final List<(Color, String)> _accentPresets = [
     (BCTokens.light.accentPurple, 'purple'),
     (BCTokens.light.accentBlue, 'blue'),
@@ -463,13 +463,13 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
                 border: Border.all(
                   color: selected
                       ? Theme.of(context).colorScheme.onSurface
-                      : Color(0x00000000),
+                      : Colors.transparent,
                   width: 3,
                 ),
               ),
               child: selected
                   // Fixed on purpose: white check on the arbitrary swatch.
-                  ? const Icon(Icons.check, size: 20, color: Color(0xFFFFFFFF))
+                  ? Icon(Icons.check, size: 20, color: BCTokens.light.accInk)
                   : null,
             ),
           ),
@@ -489,7 +489,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
         message: l10n.resetToDefaultAccentColorTooltip,
         child: Material(
           type: MaterialType.circle,
-          color: Color(0x00000000),
+          color: Colors.transparent,
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: () => _setAccent(null),
@@ -534,7 +534,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
             child: Text(
               l10n.accentLabel,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: BCTokens.sizeBodySmall,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
@@ -567,7 +567,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
               const SizedBox(width: 6),
               Text(
                 l10n.previewLabel,
-                style: TextStyle(color: current, fontSize: 12),
+                style: TextStyle(color: current, fontSize: BCTokens.sizeBodySmall),
               ),
             ],
           ),
@@ -589,7 +589,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
             child: Text(
               l10n.bubbleStyleLabel,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: BCTokens.sizeBody,
                 fontWeight: FontWeight.w600,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
@@ -659,13 +659,13 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
                 border: Border.all(
                   color: selected
                       ? Theme.of(context).colorScheme.onSurface
-                      : Color(0x00000000),
+                      : Colors.transparent,
                   width: 3,
                 ),
               ),
               child: selected
                   // Fixed on purpose: white check on the arbitrary swatch.
-                  ? const Icon(Icons.check, size: 20, color: Color(0xFFFFFFFF))
+                  ? Icon(Icons.check, size: 20, color: BCTokens.light.accInk)
                   : null,
             ),
           ),
@@ -687,7 +687,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
         message: resetChatBackgroundText,
         child: Material(
           type: MaterialType.circle,
-          color: Color(0x00000000),
+          color: Colors.transparent,
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: () => _setChatBackground(0),
@@ -762,7 +762,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
         ListTile(
           leading: path != null
               ? ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(BCTokens.radiusChip),
                   child: Image.file(
                     File(path),
                     width: 40,
@@ -843,7 +843,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
               height: 72,
               decoration: BoxDecoration(
                 color: background,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(BCTokens.radiusCard),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(12),
@@ -869,13 +869,13 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
                           ),
                           decoration: BoxDecoration(
                             color: accent,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(BCTokens.radiusCard),
                           ),
                           child: Text(
                             l10n.sampleMessage,
                             style: TextStyle(
                               // Fixed on purpose: white text on the arbitrary swatch being previewed.
-                              color: Color(0xFFFFFFFF),
+                              color: BCTokens.light.accInk,
                               fontSize: _fontSize,
                             ),
                           ),
@@ -907,7 +907,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
               Text(
                 l10n.personalizeYourLook,
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: BCTokens.sizeBodySmall,
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
@@ -944,7 +944,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
               child: Text(
                 l10n.appearanceLabel,
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: BCTokens.sizeBody,
                   fontWeight: FontWeight.w600,
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
@@ -1037,7 +1037,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
             child: Text(
               l10n.accessibilityLabel,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: BCTokens.sizeBody,
                 fontWeight: FontWeight.w600,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
@@ -1078,7 +1078,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
               child: Text(
                 l10n.fontSize,
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: BCTokens.sizeBody,
                   fontWeight: FontWeight.w600,
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
@@ -1133,7 +1133,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
                     child: Text(
                       l10n.smallerLargerLabel,
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: BCTokens.sizeMeta,
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
@@ -1192,7 +1192,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
               child: Text(
                 l10n.themeFileLabel,
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: BCTokens.sizeBody,
                   fontWeight: FontWeight.w600,
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),

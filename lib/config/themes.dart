@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/features/accent_palette.dart';
 import 'package:barechat/barechat/features/rtl_page_transitions.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
@@ -48,13 +49,17 @@ abstract class FluffyThemes {
   static ThemeData buildTheme(
     BuildContext context,
     Brightness brightness, [
-    Color? seed,
+    Color? accent,
   ]) {
     // Design system 0.9: every colour comes from the generated tokens
-    // (schema/design_tokens.xml). [seed] is kept only so existing callers
-    // compile; it no longer decides any colour.
+    // (schema/design_tokens.xml); [accent], the user's own choice, replaces
+    // the design's accent shades.
     final isDark = brightness == Brightness.dark;
-    final palette = isDark ? BCTokens.dark : BCTokens.light;
+    final palette = accentedPalette(
+      isDark ? BCTokens.dark : BCTokens.light,
+      accent,
+      brightness,
+    );
     final onSecondaryTone = isDark ? palette.bg : palette.sur;
     final colorScheme = ColorScheme(
       brightness: brightness,
@@ -221,6 +226,16 @@ abstract class FluffyThemes {
       ),
       chipTheme: ChipThemeData(
         showCheckmark: false,
+        // a chosen chip is marked by the accent, as in the design
+        selectedColor: colorScheme.primaryContainer,
+        iconTheme: IconThemeData(color: colorScheme.primary),
+        labelStyle: BCTokens.label.copyWith(
+          color: WidgetStateColor.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? colorScheme.onPrimaryContainer
+                : colorScheme.onSurfaceVariant,
+          ),
+        ),
         backgroundColor: colorScheme.surfaceContainer,
         side: BorderSide.none,
         shape: rounded(BCTokens.radiusPill),
