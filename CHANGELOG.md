@@ -77,8 +77,6 @@ accounts.
   to read a message. It now can, including one typed without a network.
 - A photo or a video being sent is shown at once instead of "Image
   unavailable".
-- A large file being uploaded no longer starts from the beginning after a short
-  break in the connection.
 - Linux packages name every library the app needs to start.
 - On a system without root certificates the app says so instead of crashing;
   plain http and the local agent keep working.

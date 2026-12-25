@@ -119,10 +119,6 @@ const Map<String, List<BcReleaseNote>> kReleaseNotes = {
       ru: 'Устройство, которое собеседник только что добавил, прочтёт сообщение, в том числе набранное без сети.',
     ),
     BcReleaseNote(
-      en: 'A large file being uploaded no longer starts from the beginning after a short break in the connection.',
-      ru: 'Большой файл не начинает загружаться сначала после короткого обрыва связи.',
-    ),
-    BcReleaseNote(
       en: 'Known: rarely a large file does not send by itself on an account switch and waits in the chat for a retry; a retry can post a copy on a server that does not recognise repeats.',
       ru: 'Известное: редко большой файл не уходит сам при смене записи и ждёт повтора в чате; повтор может дать копию на сервере, который их не отсеивает.',
     ),
