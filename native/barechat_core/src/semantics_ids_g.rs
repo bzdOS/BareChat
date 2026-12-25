@@ -145,6 +145,12 @@ pub mod chat {
     pub const RECENT_FILES_BROWSE: &str = "chat.recent-files-browse";
     pub const RECENT_FILES_ITEM: &str = "chat.recent-files-item";
     pub const CHAT_COMPOSER_EMOJI_ENTRY: &str = "chat.chat-composer-emoji-entry";
+    pub const CHAT_COMPOSER_FORMATTING: &str = "chat.chat-composer-formatting";
+    pub const COMPOSER_SELF_DESTRUCT: &str = "chat.composer-self-destruct";
+    pub const SELF_DESTRUCT_OFF: &str = "chat.self-destruct-off";
+    pub const ATTACHMENT_EDIT: &str = "chat.attachment-edit";
+    pub const ATTACHMENT_REMOVE: &str = "chat.attachment-remove";
+    pub const REPLY_CANCEL: &str = "chat.reply-cancel";
     pub const CHAT_COMPOSER_FIELD: &str = "chat.chat-composer-field";
     pub const CHAT_COMPOSER_EMOJI_STICKERS: &str = "chat.chat-composer-emoji-stickers";
     pub const CHAT_COMPOSER_STICKER_ENTRY: &str = "chat.chat-composer-sticker-entry";

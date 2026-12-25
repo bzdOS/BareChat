@@ -143,6 +143,12 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="recent-files-browse" kind="button" semantics-id="chat.recent-files-browse" key="recent_files_browse" />
     <widget id="recent-files-item" kind="list" semantics-id="chat.recent-files-item" key="recent_files_item_" param="index" param-type="int" />
     <widget id="chat-composer-emoji-entry" kind="button" semantics-id="chat.chat-composer-emoji-entry" key="chat_composer_emoji_entry" />
+    <widget id="chat-composer-formatting" kind="button" semantics-id="chat.chat-composer-formatting" l10n-key="chatInputFormatMenuTooltip" />
+    <widget id="composer-self-destruct" kind="button" semantics-id="chat.composer-self-destruct" />
+    <widget id="self-destruct-off" kind="button" semantics-id="chat.self-destruct-off" l10n-key="stateOff" />
+    <widget id="attachment-edit" kind="button" semantics-id="chat.attachment-edit" l10n-key="composerEditImageTooltip" />
+    <widget id="attachment-remove" kind="button" semantics-id="chat.attachment-remove" l10n-key="composerRemoveAttachmentTooltip" />
+    <widget id="reply-cancel" kind="button" semantics-id="chat.reply-cancel" />
     <widget id="chat-composer-field" kind="text-field" semantics-id="chat.chat-composer-field" key="chat_composer_field" />
     <widget id="chat-composer-emoji-stickers" kind="button" semantics-id="chat.chat-composer-emoji-stickers" l10n-key="chatInputEmojiStickersTooltip" />
     <widget id="chat-composer-sticker-entry" kind="button" semantics-id="chat.chat-composer-sticker-entry" key="chat_composer_sticker_entry" />
@@ -517,6 +523,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-not-edited-yet" action="expect-absent" semantics-id="chat.message-bubble" l10n-key="chatViewEditedTag" platforms="headless" />
     <step id="long-press-own-bubble" action="long-press" semantics-id="chat.message-bubble" value="teh original" platforms="headless" />
     <step id="choose-edit" action="tap" semantics-id="chat.chat-menu-edit" by="key" platforms="headless" />
+    <step id="expect-cancel-editing" action="expect-present" semantics-id="chat.reply-cancel" platforms="headless" />
     <step id="expect-composer-has-old-text" action="expect-text" semantics-id="chat.chat-composer-field" value="teh original" platforms="headless" />
     <step id="enter-new-text" action="enter-text" semantics-id="chat.chat-composer-field" value="the original" platforms="headless" />
     <step id="tap-send-edit" action="tap" semantics-id="chat.chat-send-button" platforms="headless" />
@@ -975,6 +982,22 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-no-upload" action="expect-backend-call" value="count:sendMedia:=0" platforms="headless" />
   </scenario>
 
+  <scenario id="composer-controls">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="open-formatting" action="tap" semantics-id="chat.chat-composer-formatting" platforms="headless" />
+    <step id="expect-self-destruct" action="expect-present" semantics-id="chat.composer-self-destruct" platforms="headless" />
+    <step id="open-self-destruct" action="tap" semantics-id="chat.composer-self-destruct" platforms="headless" />
+    <step id="expect-off" action="expect-present" semantics-id="chat.self-destruct-off" platforms="headless" />
+    <step id="choose-off" action="tap" semantics-id="chat.self-destruct-off" platforms="headless" />
+    <step id="arm-one-photo" action="arm-picker" value="media:photo1.jpg" platforms="headless" />
+    <step id="tap-attach" action="tap" semantics-id="chat.chat-composer-attach-file" by="key" platforms="headless" />
+    <step id="tap-photos-tile" action="tap-text" l10n-key="photos" platforms="headless" />
+    <step id="expect-edit" action="expect-present" semantics-id="chat.attachment-edit" platforms="headless" />
+    <step id="expect-remove" action="expect-present" semantics-id="chat.attachment-remove" platforms="headless" />
+    <step id="remove-photo" action="tap" semantics-id="chat.attachment-remove" platforms="headless" />
+    <step id="expect-removed" action="expect-absent" semantics-id="chat.attachment-remove" platforms="headless" />
+    <step id="expect-nothing-sent" action="expect-backend-call" value="count:sendMedia:=0" platforms="headless" />
+  </scenario>
   <scenario id="send-file">
     <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless console" />
     <step id="arm-document" action="arm-picker" value="files:отчёт 2026.pdf" platforms="headless console" />

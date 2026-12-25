@@ -111,7 +111,7 @@ class BCPendingAttachmentBar extends StatelessWidget {
           if (onEdit != null)
             Tooltip(
               message: Localizations.of<L10n>(context, L10n)?.composerEditImageTooltip ?? 'Edit image (crop, rotate, filter)',
-              child: IconButton(
+              child: withSemanticsId(ChatIds.attachmentEdit, IconButton(
                 icon: const BCIcon(BCIcons.sliders, size: 20),
                 onPressed: onEdit,
                 padding: EdgeInsets.zero,
@@ -120,18 +120,18 @@ class BCPendingAttachmentBar extends StatelessWidget {
                 // invisible hit area grows, since this bar's height isn't
                 // otherwise constrained.
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              ),
+              )),
             ),
           const SizedBox(width: 4),
           Tooltip(
             message: Localizations.of<L10n>(context, L10n)?.composerRemoveAttachmentTooltip ?? 'Remove attachment',
-            child: IconButton(
+            child: withSemanticsId(ChatIds.attachmentRemove, IconButton(
               icon: const BCIcon(BCIcons.x, size: 18),
               onPressed: onCancel,
               padding: EdgeInsets.zero,
               // REQ-PLAT-039: see the Edit button above.
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            ),
+            )),
           ),
         ],
       ),
@@ -442,14 +442,14 @@ class BCReplyBar extends StatelessWidget {
               message: isEditing
                   ? (maybeL10n(context)?.composerCancelEditingTooltip ?? 'Cancel editing')
                   : (maybeL10n(context)?.composerCancelReplyTooltip ?? 'Cancel reply'),
-              child: IconButton(
+              child: withSemanticsId(ChatIds.replyCancel, IconButton(
                 icon: const BCIcon(BCIcons.x, size: 18),
                 onPressed: onCancel,
                 padding: EdgeInsets.zero,
                 // REQ-PLAT-039: 48dp minimum tap target (icon stays visually
                 // the same size — see BCPendingAttachmentBar above).
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              ),
+              )),
             ),
           ),
         ],
@@ -862,12 +862,12 @@ class _BCInputBarState extends State<BCInputBar> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(
+            withSemanticsId(ChatIds.selfDestructOff, ListTile(
               leading: const Icon(Icons.timer_off_outlined),
               title: Text(Localizations.of<L10n>(ctx, L10n)?.stateOff ?? 'Off'),
               selected: widget.selfDestructTimer == null,
               onTap: () => Navigator.pop(ctx, _selfDestructOff),
-            ),
+            )),
             for (final d in kSelfDestructPresets)
               ListTile(
                 leading: const Icon(Icons.timer_outlined),
@@ -1389,6 +1389,7 @@ class _BCInputBarState extends State<BCInputBar> {
     // node answer the label — both left the screen-reader path named and inert.
     // One node, one action, the one the button itself uses.
     return withHoverTooltip(l10n?.chatInputFormatMenuTooltip ?? 'Formatting', Semantics(
+      identifier: ChatIds.chatComposerFormatting,
       button: true,
       label: l10n?.chatInputFormatMenuTooltip ?? 'Formatting',
       tooltip: l10n?.chatInputFormatMenuTooltip ?? 'Formatting',
@@ -1418,7 +1419,7 @@ class _BCInputBarState extends State<BCInputBar> {
               PopupMenuItem(
                 value: null,
                 onTap: _pickSelfDestructTimer,
-                child: Row(
+                child: Semantics(identifier: ChatIds.composerSelfDestruct, child: Row(
                   children: [
                     BCStateIcon(
                       on: widget.selfDestructTimer != null,
@@ -1439,7 +1440,7 @@ class _BCInputBarState extends State<BCInputBar> {
                       ),
                     ),
                   ],
-                ),
+                )),
               ),
           ],
         ),

@@ -12,6 +12,7 @@ expect-tick-sent	expect-present	chat.x-tick-sent	-	-	-	-	key	yes
 expect-not-edited-yet	expect-absent	chat.message-bubble	-	chatViewEditedTag	-	-	-	yes
 long-press-own-bubble	long-press	chat.message-bubble	-	-	-	teh original	-	yes
 choose-edit	tap	chat.chat-menu-edit	-	-	-	-	key	yes
+expect-cancel-editing	expect-present	chat.reply-cancel	-	-	-	-	-	yes
 expect-composer-has-old-text	expect-text	chat.chat-composer-field	-	-	-	teh original	-	yes
 enter-new-text	enter-text	chat.chat-composer-field	-	-	-	the original	-	yes
 tap-send-edit	tap	chat.chat-send-button	-	-	-	-	-	yes

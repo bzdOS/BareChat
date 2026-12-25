@@ -69,14 +69,9 @@ String? _hint(WidgetTester tester) => tester
     .hintText;
 
 Future<void> _openFormatting(WidgetTester tester) async {
-  await tester.tap(find.byIcon(Icons.text_fields));
+  await tester.tap(ChatFinders.chatComposerFormatting);
   await tester.pumpAndSettle();
 }
-
-/// The tap target of the IconButton that shows [icon].
-Size _button(WidgetTester tester, IconData icon) => tester.getSize(
-  find.ancestor(of: find.byIcon(icon), matching: find.byType(IconButton)).first,
-);
 
 void main() {
   final en = L10nEn();
@@ -129,13 +124,17 @@ void main() {
     },
   );
 
-  testWidgets('no self-destruct entry where nothing takes the timer', (
-    tester,
-  ) async {
+  testWidgets('the self-destruct entry is there where something takes the '
+      'timer, and only there', (tester) async {
+    await _pump(tester, _bar(onTimer: (_) {}));
+    await _openFormatting(tester);
+    expect(ChatFinders.composerSelfDestruct, findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+
     await _pump(tester, _bar());
     await _openFormatting(tester);
-    expect(find.byIcon(Icons.timer_outlined), findsNothing);
-    expect(find.byIcon(Icons.timer), findsNothing);
+    expect(ChatFinders.composerSelfDestruct, findsNothing);
   });
 
   testWidgets('"Off" disarms the timer, closing the sheet leaves it', (
@@ -146,18 +145,21 @@ void main() {
       tester,
       _bar(timer: const Duration(minutes: 5), onTimer: chosen.add),
     );
-    await _openFormatting(tester);
-    await tester.tap(find.byIcon(Icons.timer));
-    await tester.pumpAndSettle();
+    Future<void> openSheet() async {
+      await _openFormatting(tester);
+      await tester.tap(ChatFinders.composerSelfDestruct);
+      await tester.pumpAndSettle();
+    }
+
+    await openSheet();
+    expect(ChatFinders.selfDestructOff, findsOneWidget);
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.timer_off_outlined), findsNothing);
+    expect(ChatFinders.selfDestructOff, findsNothing);
     expect(chosen, isEmpty);
 
-    await _openFormatting(tester);
-    await tester.tap(find.byIcon(Icons.timer));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.timer_off_outlined));
+    await openSheet();
+    await tester.tap(ChatFinders.selfDestructOff);
     await tester.pumpAndSettle();
     expect(chosen, [null]);
   });
@@ -178,8 +180,8 @@ void main() {
         onEdit: () {},
       ),
     );
-    sizes['attachment edit'] = _button(tester, Icons.tune);
-    sizes['attachment remove'] = _button(tester, Icons.close);
+    sizes['attachment edit'] = tester.getSize(ChatFinders.attachmentEdit);
+    sizes['attachment remove'] = tester.getSize(ChatFinders.attachmentRemove);
 
     await _pump(
       tester,
@@ -196,12 +198,12 @@ void main() {
         label: 'Replying to',
       ),
     );
-    sizes['reply cancel'] = _button(tester, Icons.close);
+    sizes['reply cancel'] = tester.getSize(ChatFinders.replyCancel);
 
     await _pump(tester, _bar(onVoice: () {}));
-    sizes['microphone'] = _button(tester, Icons.mic);
+    sizes['microphone'] = tester.getSize(ChatFinders.chatSendButton);
     await _pump(tester, _bar(controller: TextEditingController(text: 'x')));
-    sizes['send'] = _button(tester, Icons.send);
+    sizes['send'] = tester.getSize(ChatFinders.chatSendButton);
 
     await _pump(tester, _bar(onTimer: (_) {}));
     await _openFormatting(tester);

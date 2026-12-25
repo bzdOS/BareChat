@@ -1,0 +1,16 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+tap-room-row	tap	chatlist.room-row	-	-	-	-	-	yes
+open-formatting	tap	chat.chat-composer-formatting	-	-	-	-	-	yes
+expect-self-destruct	expect-present	chat.composer-self-destruct	-	-	-	-	-	yes
+open-self-destruct	tap	chat.composer-self-destruct	-	-	-	-	-	yes
+expect-off	expect-present	chat.self-destruct-off	-	-	-	-	-	yes
+choose-off	tap	chat.self-destruct-off	-	-	-	-	-	yes
+arm-one-photo	arm-picker	-	-	-	-	media:photo1.jpg	-	yes
+tap-attach	tap	chat.chat-composer-attach-file	-	-	-	-	key	yes
+tap-photos-tile	tap-text	-	-	photos	-	-	-	yes
+expect-edit	expect-present	chat.attachment-edit	-	-	-	-	-	yes
+expect-remove	expect-present	chat.attachment-remove	-	-	-	-	-	yes
+remove-photo	tap	chat.attachment-remove	-	-	-	-	-	yes
+expect-removed	expect-absent	chat.attachment-remove	-	-	-	-	-	yes
+expect-nothing-sent	expect-backend-call	-	-	-	-	count:sendMedia:=0	-	yes

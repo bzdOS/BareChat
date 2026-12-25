@@ -218,6 +218,12 @@ abstract final class ChatIds {
   static const recentFilesBrowse = 'chat.recent-files-browse';
   static const recentFilesItem = 'chat.recent-files-item';
   static const chatComposerEmojiEntry = 'chat.chat-composer-emoji-entry';
+  static const chatComposerFormatting = 'chat.chat-composer-formatting';
+  static const composerSelfDestruct = 'chat.composer-self-destruct';
+  static const selfDestructOff = 'chat.self-destruct-off';
+  static const attachmentEdit = 'chat.attachment-edit';
+  static const attachmentRemove = 'chat.attachment-remove';
+  static const replyCancel = 'chat.reply-cancel';
   static const chatComposerField = 'chat.chat-composer-field';
   static const chatComposerEmojiStickers = 'chat.chat-composer-emoji-stickers';
   static const chatComposerStickerEntry = 'chat.chat-composer-sticker-entry';

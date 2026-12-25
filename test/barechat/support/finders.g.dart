@@ -351,6 +351,18 @@ abstract final class ChatFinders {
       find.bySemanticsIdentifier(ChatIds.chatComposerEmojiEntry);
   static Finder get chatComposerEmojiEntryByKey =>
       find.byKey(ChatKeys.chatComposerEmojiEntry);
+  static Finder get chatComposerFormatting =>
+      find.bySemanticsIdentifier(ChatIds.chatComposerFormatting);
+  static Finder get composerSelfDestruct =>
+      find.bySemanticsIdentifier(ChatIds.composerSelfDestruct);
+  static Finder get selfDestructOff =>
+      find.bySemanticsIdentifier(ChatIds.selfDestructOff);
+  static Finder get attachmentEdit =>
+      find.bySemanticsIdentifier(ChatIds.attachmentEdit);
+  static Finder get attachmentRemove =>
+      find.bySemanticsIdentifier(ChatIds.attachmentRemove);
+  static Finder get replyCancel =>
+      find.bySemanticsIdentifier(ChatIds.replyCancel);
   static Finder get chatComposerField =>
       find.bySemanticsIdentifier(ChatIds.chatComposerField);
   static Finder get chatComposerFieldByKey =>
