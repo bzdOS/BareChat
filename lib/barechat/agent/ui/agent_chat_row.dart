@@ -4,7 +4,7 @@
 
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart'
-    show BCPalette;
+    show BCPalette, BCTokens;
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/utils.dart' show formatTimestamp;
 import 'package:barechat/barechat/ui/widgets/chat_row_styles.dart';
@@ -60,64 +60,69 @@ class AgentChatRow extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      child: Material(
-        color: selected ? p.accSoft : p.transparent,
-        child: InkWell(
-          onTap: onTap,
-          onLongPress: onLongPress,
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: compact ? 4 : 10,
-            ),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 24,
-                  // the agent and the hub carry the accent, as in the design
-                  backgroundColor: accent ? p.acc : p.accSoft,
-                  foregroundColor: accent ? p.accInk : p.acc2,
-                  child: Icon(icon, size: 20),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: chatRowTitleStyle(),
-                            ),
-                          ),
-                          ?trailing,
-                          if (updatedAt > 0)
-                            Text(
-                              formatTimestamp(
-                                updatedAt,
-                                Localizations.localeOf(context),
-                              ),
-                              style: chatRowTimeStyle(theme),
-                            ),
-                        ],
-                      ),
-                      if (preview.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          preview,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: chatRowPreviewStyle(theme),
-                        ),
-                      ],
-                    ],
+      child: Padding(
+        padding: chatRowMargin,
+        child: Material(
+          color: selected ? p.accSoft : p.transparent,
+          borderRadius: BorderRadius.circular(BCTokens.radiusRow),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(BCTokens.radiusRow),
+            onTap: onTap,
+            onLongPress: onLongPress,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: 8,
+                vertical: chatRowVerticalPadding(compact),
+              ),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: chatRowAvatarRadius,
+                    // the agent and the hub carry the accent, as in the design
+                    backgroundColor: accent ? p.acc : p.accSoft,
+                    foregroundColor: accent ? p.accInk : p.acc2,
+                    child: Icon(icon, size: 20),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: chatRowTitleStyle(),
+                              ),
+                            ),
+                            ?trailing,
+                            if (updatedAt > 0)
+                              Text(
+                                formatTimestamp(
+                                  updatedAt,
+                                  Localizations.localeOf(context),
+                                ),
+                                style: chatRowTimeStyle(theme),
+                              ),
+                          ],
+                        ),
+                        if (preview.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            preview,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: chatRowPreviewStyle(theme),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

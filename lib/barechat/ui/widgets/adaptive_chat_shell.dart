@@ -70,7 +70,7 @@ class AdaptiveChatShell extends StatefulWidget {
   /// persistent list would leave too little room for the chat itself, so we
   /// fall back to full-screen navigation regardless of the setting.
   static const double wideBreakpoint = 840;
-  static const double defaultSidebarWidth = 340;
+  static const double defaultSidebarWidth = 300;
   static const double minSidebarWidth = 260;
   static const double maxSidebarWidth = 560;
 
@@ -175,7 +175,7 @@ class _AdaptiveChatShellState extends State<AdaptiveChatShell> {
   }
 
   // AppState.doubleOf already falls back to kSettings' declared default
-  // (340, requirements/settings.xml's `sidebarWidth` entry) whenever nothing
+  // (300, requirements/settings.xml's `sidebarWidth` entry) whenever nothing
   // has been persisted yet, so this never needs its own sentinel/fallback.
   double get _persistedWidth => AppState().doubleOf(SettingKeys.sidebarWidth);
 

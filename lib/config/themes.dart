@@ -46,6 +46,14 @@ abstract class FluffyThemes {
   static const Duration animationDuration = Duration(milliseconds: 250);
   static const Curve animationCurve = Curves.easeInOut;
 
+  /// purpose: the outline of a search field at rest; focus keeps the accent
+  /// outline every field has.
+  static InputBorder quietFieldBorder(BuildContext context) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(BCTokens.radiusInput),
+        borderSide: BorderSide(color: BCPalette.of(context).bd),
+      );
+
   static ThemeData buildTheme(
     BuildContext context,
     Brightness brightness, [

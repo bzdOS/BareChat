@@ -144,7 +144,7 @@ const List<BcSettingRow> kSettings = [
   BcSettingRow(
     key: 'sidebarWidth',
     type: 'double',
-    defaultValue: 340,
+    defaultValue: 300,
     min: 260,
     max: 560,
     divisions: 30,

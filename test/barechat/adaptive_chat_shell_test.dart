@@ -131,12 +131,12 @@ void main() {
   // covers: REQ-THEME-006
   group('AdaptiveChatShell sidebar resizing (REQ-THEME-006)', () {
     testWidgets(
-      'defaults to the persisted/default sidebarWidth setting (340px)',
+      'defaults to the persisted/default sidebarWidth setting (300px)',
       (tester) async {
         await pump(tester, enabled: true, size: const Size(1400, 900));
         expect(
           tester.getSize(find.byKey(const Key('sidebar-content'))).width,
-          340,
+          300,
         );
       },
     );
@@ -148,7 +148,7 @@ void main() {
       await pump(tester, enabled: true, size: const Size(1400, 900));
       expect(
         tester.getSize(find.byKey(const Key('sidebar-content'))).width,
-        340,
+        300,
       );
 
       await tester.drag(
@@ -159,12 +159,12 @@ void main() {
 
       expect(
         tester.getSize(find.byKey(const Key('sidebar-content'))).width,
-        420,
+        380,
       );
       // Persisted (not just a live drag value that would snap back if the
       // widget got rebuilt from scratch) — verified via the real
       // AppState().doubleOf, the same getter AdaptiveChatShell itself reads.
-      expect(AppState().doubleOf(SettingKeys.sidebarWidth), 420);
+      expect(AppState().doubleOf(SettingKeys.sidebarWidth), 380);
     });
 
     testWidgets('dragging left narrows the sidebar', (tester) async {
@@ -172,7 +172,7 @@ void main() {
 
       await tester.drag(
         find.byKey(const Key('sidebar-resize-handle')),
-        const Offset(-60, 0),
+        const Offset(-20, 0),
       );
       await tester.pump();
 

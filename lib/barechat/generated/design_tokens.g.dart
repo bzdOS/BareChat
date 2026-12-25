@@ -120,6 +120,8 @@ abstract final class BCTokens {
   static const double sizeRowPreviewTouch = 14.0;
   static const TextStyle rowTimeTouch = TextStyle(fontFamily: 'Inter', fontSize: 12.0, fontWeight: FontWeight.w400);
   static const double sizeRowTimeTouch = 12.0;
+  static const TextStyle badgeWide = TextStyle(fontFamily: 'Inter', fontSize: 14.0, fontWeight: FontWeight.w600);
+  static const double sizeBadgeWide = 14.0;
   static const TextStyle body = TextStyle(fontFamily: 'Inter', fontSize: 13.0, fontWeight: FontWeight.w400);
   static const double sizeBody = 13.0;
   static const TextStyle bodySmall = TextStyle(fontFamily: 'Inter', fontSize: 12.0, fontWeight: FontWeight.w400);

@@ -36,3 +36,17 @@ TextStyle chatRowTimeStyle(ThemeData theme) =>
     (_touch ? BCTokens.rowTimeTouch : BCTokens.meta).copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
+
+/// purpose: the corner of the avatar circle of a row: 38 px across on a
+/// desktop (a row of 62), 48 px on a phone.
+double get chatRowAvatarRadius => _touch ? 24 : 19;
+
+/// purpose: the space above and below a row's content.
+double chatRowVerticalPadding(bool compact) => compact ? 4 : (_touch ? 10 : 12);
+
+/// purpose: the height of one row, for a jump to a row by its number.
+double chatRowExtent(bool compact) =>
+    2 * (chatRowAvatarRadius + chatRowVerticalPadding(compact));
+
+/// purpose: a chosen or highlighted row: inset from the edges, rounded.
+const EdgeInsets chatRowMargin = EdgeInsets.symmetric(horizontal: 8);

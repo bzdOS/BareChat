@@ -395,8 +395,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('9 unread'), findsOneWidget);
-    expect(find.text('2 unread'), findsNothing);
+    // the badge at the right edge says it: the number, named for a reader
+    expect(find.text('9'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^9 unread')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^2 unread')), findsNothing);
   });
 
   // covers: REQ-ROOM-028

@@ -2,6 +2,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:barechat/barechat/ui/widgets/chat_row_styles.dart';
+import 'package:barechat/config/themes.dart';
 import 'package:barechat/barechat/features/whats_new.dart';
 import 'package:barechat/barechat/ui/account_switch.dart';
 import 'package:barechat/barechat/ui/store_choice.dart';
@@ -902,19 +904,19 @@ mixin RoomJoining on BCChatListState {
             if (room.topic != null && room.topic!.isNotEmpty)
               Text(
                 L10n.of(context).chatListInviteTopic(room.topic!),
-                style: const TextStyle(fontSize: 13),
+                style: const TextStyle(fontSize: BCTokens.sizeBody),
               ),
             const SizedBox(height: 8),
-            Text(L10n.of(context).roomSettingsRoomIdLabel(room.id), style: const TextStyle(fontSize: 12)),
+            Text(L10n.of(context).roomSettingsRoomIdLabel(room.id), style: const TextStyle(fontSize: BCTokens.sizeBodySmall)),
             if (room.memberCount > 0)
               Text(
                 L10n.of(context).chatListInviteMembers(room.memberCount),
-                style: const TextStyle(fontSize: 12),
+                style: const TextStyle(fontSize: BCTokens.sizeBodySmall),
               ),
             if (room.latestEvent?.senderId != null)
               Text(
                 L10n.of(context).chatListInvitedBy(inviterLabel(room, _app.nicknames)),
-                style: const TextStyle(fontSize: 12),
+                style: const TextStyle(fontSize: BCTokens.sizeBodySmall),
               ),
             const SizedBox(height: 16),
             Row(
@@ -1622,7 +1624,9 @@ class BCChatListController extends BCChatListState
     setState(() => _highlightedSearchRoomId = roomId);
     final index = _filteredRooms.indexWhere((r) => r.id == roomId);
     if (index >= 0 && scrollController.hasClients) {
-      final rowHeight = _app.boolOf(SettingKeys.compactMode) ? 56.0 : 76.0;
+      final rowHeight = chatRowExtent(
+        _app.boolOf(SettingKeys.compactMode),
+      );
       scrollController.animateTo(
         (rowHeight * index).clamp(
           0.0,
@@ -1744,6 +1748,7 @@ class BCChatListController extends BCChatListState
                 child: const Icon(Icons.search, size: 20),
               ),
               isDense: true,
+              enabledBorder: FluffyThemes.quietFieldBorder(context),
               contentPadding: const EdgeInsets.symmetric(vertical: 8),
               suffixIcon: _searchQuery.isNotEmpty
                   ? Tooltip(
@@ -1779,7 +1784,7 @@ class BCChatListController extends BCChatListState
           Text(
             text,
             style: TextStyle(
-              fontSize: 12,
+              fontSize: BCTokens.sizeBodySmall,
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
@@ -1805,7 +1810,7 @@ class BCChatListController extends BCChatListState
         child: Text(
           l10n.chatListShowingRoomsOfTotal(count, total),
           style: TextStyle(
-            fontSize: 12,
+            fontSize: BCTokens.sizeBodySmall,
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),
@@ -1864,10 +1869,10 @@ class BCChatListController extends BCChatListState
               message: l10n.chatListSyncFailedTapRetryTooltip,
               child: InkWell(
                 onTap: _refresh,
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(BCTokens.radiusChip),
                 child: Text(
                   l10n.chatListSyncFailedTapRetryLabel,
-                  style: TextStyle(fontSize: 12, color: errorColor),
+                  style: TextStyle(fontSize: BCTokens.sizeBodySmall, color: errorColor),
                 ),
               ),
             )
@@ -1883,7 +1888,7 @@ class BCChatListController extends BCChatListState
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: BCTokens.sizeBodySmall,
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
@@ -2479,7 +2484,7 @@ class BCChatListController extends BCChatListState
             Text(
               L10n.of(context).chatListTryDifferentSearchHint,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: BCTokens.sizeBodySmall,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
@@ -2527,7 +2532,7 @@ class BCChatListController extends BCChatListState
             Text(
               L10n.of(context).chatListSpacesEmptyHint,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: BCTokens.sizeBodySmall,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
@@ -2854,7 +2859,9 @@ class BCChatListController extends BCChatListState
         }
         return KeyEventResult.ignored;
       },
-      child: Scaffold(
+      // the header lines up with the rows by the width of the list itself,
+      // which beside a chat is a column, not the window
+      child: LayoutBuilder(builder: (_, box) => Scaffold(
         // the list column of the design; the pane beside it is white
         backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
         appBar: AppBar(
@@ -2874,7 +2881,7 @@ class BCChatListController extends BCChatListState
           titleSpacing: MediaQuery.sizeOf(context).width > 800 ? 12.0 : null,
           title: Padding(
             padding: EdgeInsets.only(
-              left: _listColumnLeftInset(MediaQuery.sizeOf(context).width),
+              left: _listColumnLeftInset(box.maxWidth),
             ),
             child: Semantics(
               header: true,
@@ -3228,7 +3235,7 @@ class BCChatListController extends BCChatListState
                       Text(
                         _syncError!,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: BCTokens.sizeBodySmall,
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                         textAlign: TextAlign.center,
@@ -3309,7 +3316,7 @@ class BCChatListController extends BCChatListState
                                       child: Text(
                                         l10n.chatListSpacesGroupHint,
                                         style: TextStyle(
-                                          fontSize: 12,
+                                          fontSize: BCTokens.sizeBodySmall,
                                           color: Theme.of(
                                             context,
                                           ).colorScheme.onSurfaceVariant,
@@ -3358,7 +3365,7 @@ class BCChatListController extends BCChatListState
                                   child: Text(
                                     l10n.chatListMentionsHighlightedHint,
                                     style: TextStyle(
-                                      fontSize: 12,
+                                      fontSize: BCTokens.sizeBodySmall,
                                       color: Theme.of(
                                         context,
                                       ).colorScheme.onSurfaceVariant,
@@ -3381,7 +3388,7 @@ class BCChatListController extends BCChatListState
                                   child: Text(
                                     l10n.chatListMutedNoNotifyHint,
                                     style: TextStyle(
-                                      fontSize: 12,
+                                      fontSize: BCTokens.sizeBodySmall,
                                       color: Theme.of(
                                         context,
                                       ).colorScheme.onSurfaceVariant,
@@ -3405,7 +3412,7 @@ class BCChatListController extends BCChatListState
                                   child: Text(
                                     l10n.chatListInvitesAttentionHint,
                                     style: TextStyle(
-                                      fontSize: 12,
+                                      fontSize: BCTokens.sizeBodySmall,
                                       color: theme.colorScheme.onSurfaceVariant,
                                     ),
                                   ),
@@ -3428,7 +3435,7 @@ class BCChatListController extends BCChatListState
                                   child: Text(
                                     l10n.chatListSpacesCollapsedHint,
                                     style: TextStyle(
-                                      fontSize: 12,
+                                      fontSize: BCTokens.sizeBodySmall,
                                       color: theme.colorScheme.onSurfaceVariant,
                                     ),
                                   ),
@@ -3506,7 +3513,7 @@ class BCChatListController extends BCChatListState
               ),
               )
             : null,
-      ),
+      )),
     );
   }
 }
@@ -3530,7 +3537,7 @@ class _NewActivityDivider extends StatelessWidget {
               child: Text(
                 l10n.chatListNewActivityLabel,
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: BCTokens.sizeBodySmall,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
@@ -3577,7 +3584,7 @@ class _InactiveSectionHeader extends StatelessWidget {
                 child: Text(
                   l10n.chatListInactiveSection(count),
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: BCTokens.sizeBodySmall,
                     fontWeight: FontWeight.w600,
                     color: color,
                   ),
@@ -3634,7 +3641,7 @@ class _FavouritesSectionHeader extends StatelessWidget {
                 child: Text(
                   L10n.of(context).chatListFavouritesHeader(count),
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: BCTokens.sizeBodySmall,
                     fontWeight: FontWeight.w600,
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -3758,7 +3765,7 @@ class BCUserSearchDialogState extends State<BCUserSearchDialog> {
                 l10n.chatListNewDirectMessageTitle,
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
-                  fontSize: 16,
+                  fontSize: BCTokens.sizeTitle,
                 ),
               ),
               const SizedBox(height: 12),
@@ -3786,7 +3793,7 @@ class BCUserSearchDialogState extends State<BCUserSearchDialog> {
                         child: Text(
                           l10n.chatListTypeNameHint,
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: BCTokens.sizeBodySmall,
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
@@ -3826,7 +3833,7 @@ class BCUserSearchDialogState extends State<BCUserSearchDialog> {
                                 _error!,
                                 style: TextStyle(
                                   color: theme.colorScheme.error,
-                                  fontSize: 12,
+                                  fontSize: BCTokens.sizeBodySmall,
                                 ),
                               ),
                             ),
@@ -3839,7 +3846,7 @@ class BCUserSearchDialogState extends State<BCUserSearchDialog> {
                               child: Text(
                                 l10n.chatListNoMatchingUsers,
                                 style: TextStyle(
-                                  fontSize: 12,
+                                  fontSize: BCTokens.sizeBodySmall,
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
                               ),

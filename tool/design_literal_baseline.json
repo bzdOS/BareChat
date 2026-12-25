@@ -18,10 +18,6 @@
    "fontSize": 4,
    "radius": 1
   },
-  "lib/barechat/ui/chat_list.dart": {
-   "fontSize": 23,
-   "radius": 1
-  },
   "lib/barechat/ui/chat_view.dart": {
    "color": 7,
    "fontSize": 66,
@@ -163,10 +159,6 @@
    "fontSize": 9,
    "inputBorder": 1,
    "radius": 3
-  },
-  "lib/barechat/ui/widgets/chat_list_item.dart": {
-   "fontSize": 15,
-   "radius": 8
   },
   "lib/barechat/ui/widgets/emoji_picker.dart": {
    "fontSize": 4,

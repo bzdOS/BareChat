@@ -82,6 +82,8 @@ lib/barechat/generated/design_tokens.g.dart.
     <style id="rowTitleTouch" font="text" size="16" weight="600"/>
     <style id="rowPreviewTouch" font="text" size="14" weight="400"/>
     <style id="rowTimeTouch" font="text" size="12" weight="400"/>
+    <!-- the unread count of a chat row in a wide window (REQ-THEME-022) -->
+    <style id="badgeWide" font="text" size="14" weight="600"/>
     <style id="body" font="text" size="13" weight="400"/>
     <style id="bodySmall" font="text" size="12" weight="400"/>
     <style id="label" font="text" size="12" weight="600"/>

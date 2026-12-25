@@ -64,7 +64,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
       label="Chat avatar size" icon="aspect_ratio" issue="FC #3299" />
     <setting key="roomListSidebar" type="bool" default="false"
       label="Room list sidebar on wide screens" icon="view_sidebar" issue="FC #607" />
-    <setting key="sidebarWidth" type="double" default="340" min="260" max="560" divisions="30"
+    <setting key="sidebarWidth" type="double" default="300" min="260" max="560" divisions="30"
       label="Room list sidebar width" icon="border_vertical" issue="REQ-THEME-006" />
     <setting key="spacesSidebar" type="bool" default="false"
       label="Spaces sidebar (sub-spaces) on wide screens" icon="account_tree" issue="REQ-ROOM-020" />

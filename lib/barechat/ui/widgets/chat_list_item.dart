@@ -20,7 +20,6 @@ import 'package:barechat/config/themes.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatlistIds, ChatlistKeys;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/barechat/ui/maybe_l10n.dart';
-import 'package:barechat/barechat/generated/design_tokens.g.dart' show BCPalette;
 import 'package:flutter/material.dart';
 
 class BCChatListItem extends StatelessWidget {
@@ -204,11 +203,15 @@ class BCChatListItem extends StatelessWidget {
     return AnimatedContainer(
       key: ChatlistKeys.bcChatListItemHighlightContainer,
       duration: const Duration(milliseconds: 200),
-      color: keyboardHighlighted
-          ? theme.colorScheme.primaryContainer.withValues(alpha: 0.45)
-          : selected
-          ? BCPalette.of(context).accSoft
-          : null,
+      margin: chatRowMargin,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(BCTokens.radiusRow),
+        color: keyboardHighlighted
+            ? theme.colorScheme.primaryContainer.withValues(alpha: 0.45)
+            : selected
+            ? BCPalette.of(context).accSoft
+            : null,
+      ),
       // REQ-THEME-019: this outer GestureDetector is deliberately NOT
       // converted — it exists solely to catch `onSecondaryTapDown` (a
       // desktop mouse right-click, opening the same context menu as a
@@ -269,12 +272,13 @@ class BCChatListItem extends StatelessWidget {
               : (d) => onLongPress!(),
           child: InkWell(
             excludeFromSemantics: true,
+            borderRadius: BorderRadius.circular(BCTokens.radiusRow),
             onTap: isInvite ? onInviteInfo : onTap,
             onLongPress: onLongPress == null ? null : onLongPressWithHaptics,
             child: Padding(
               padding: EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: compact ? 4 : 10,
+                horizontal: 8,
+                vertical: chatRowVerticalPadding(compact),
               ),
               child: Row(
                 children: [
@@ -289,7 +293,7 @@ class BCChatListItem extends StatelessWidget {
                       children: [
                         room.avatarUrl != null
                             ? BCAvatar(
-                                radius: 24,
+                                radius: chatRowAvatarRadius,
                                 avatarUrl: room.avatarUrl,
                                 name: displayName,
                                 resolveMxc: _backend.resolveMxc,
@@ -297,7 +301,7 @@ class BCChatListItem extends StatelessWidget {
                             // a person has a tint of their own, a group is
                             // neutral, as in the design
                             : CircleAvatar(
-                                radius: 24,
+                                radius: chatRowAvatarRadius,
                                 backgroundColor: room.isDirectChat
                                     ? personTint(context, room.id).$1
                                     : BCPalette.of(context).slateSoft,
@@ -423,14 +427,14 @@ class BCChatListItem extends StatelessWidget {
                                         color: theme
                                             .colorScheme
                                             .surfaceContainerHigh,
-                                        borderRadius: BorderRadius.circular(8),
+                                        borderRadius: BorderRadius.circular(BCTokens.radiusChip),
                                       ),
                                       child: Text(
                                         disambiguator!,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
-                                          fontSize: 10,
+                                          fontSize: BCTokens.sizeChip,
                                           color: theme
                                               .colorScheme
                                               .onSurfaceVariant,
@@ -454,12 +458,12 @@ class BCChatListItem extends StatelessWidget {
                                       color: theme
                                           .colorScheme
                                           .surfaceContainerHigh,
-                                      borderRadius: BorderRadius.circular(8),
+                                      borderRadius: BorderRadius.circular(BCTokens.radiusChip),
                                     ),
                                     child: Text(
                                       l10n.space,
                                       style: TextStyle(
-                                        fontSize: 10,
+                                        fontSize: BCTokens.sizeChip,
                                         color:
                                             theme.colorScheme.onSurfaceVariant,
                                       ),
@@ -480,7 +484,7 @@ class BCChatListItem extends StatelessWidget {
                                     decoration: BoxDecoration(
                                       color:
                                           theme.colorScheme.tertiaryContainer,
-                                      borderRadius: BorderRadius.circular(8),
+                                      borderRadius: BorderRadius.circular(BCTokens.radiusChip),
                                     ),
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
@@ -496,7 +500,7 @@ class BCChatListItem extends StatelessWidget {
                                         Text(
                                           folder!,
                                           style: TextStyle(
-                                            fontSize: 10,
+                                            fontSize: BCTokens.sizeChip,
                                             color: theme
                                                 .colorScheme
                                                 .onTertiaryContainer,
@@ -521,7 +525,7 @@ class BCChatListItem extends StatelessWidget {
                                     decoration: BoxDecoration(
                                       color:
                                           theme.colorScheme.secondaryContainer,
-                                      borderRadius: BorderRadius.circular(8),
+                                      borderRadius: BorderRadius.circular(BCTokens.radiusChip),
                                     ),
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
@@ -537,7 +541,7 @@ class BCChatListItem extends StatelessWidget {
                                         Text(
                                           l10n.chatListRestrictedBadge,
                                           style: TextStyle(
-                                            fontSize: 10,
+                                            fontSize: BCTokens.sizeChip,
                                             color: theme
                                                 .colorScheme
                                                 .onSecondaryContainer,
@@ -554,7 +558,7 @@ class BCChatListItem extends StatelessWidget {
                                 child: Text(
                                   '1:1',
                                   style: TextStyle(
-                                    fontSize: 10,
+                                    fontSize: BCTokens.sizeChip,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -590,15 +594,6 @@ class BCChatListItem extends StatelessWidget {
                                         color: BCPalette.of(context).amberHi,
                                       ),
                                     ),
-                                    const SizedBox(width: 2),
-                                    Text(
-                                      l10n.chatListFavouriteTooltip,
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        color:
-                                            theme.colorScheme.onSurfaceVariant,
-                                      ),
-                                    ),
                                   ],
                                 ),
                               ),
@@ -614,12 +609,12 @@ class BCChatListItem extends StatelessWidget {
                                     ),
                                     decoration: BoxDecoration(
                                       color: theme.colorScheme.tertiary,
-                                      borderRadius: BorderRadius.circular(8),
+                                      borderRadius: BorderRadius.circular(BCTokens.radiusChip),
                                     ),
                                     child: Text(
                                       l10n.chatListInviteBadge.toUpperCase(),
                                       style: TextStyle(
-                                        fontSize: 10,
+                                        fontSize: BCTokens.sizeChip,
                                         color: theme.colorScheme.onTertiary,
                                         fontWeight: FontWeight.w600,
                                       ),
@@ -637,12 +632,12 @@ class BCChatListItem extends StatelessWidget {
                                   ),
                                   decoration: BoxDecoration(
                                     color: theme.colorScheme.secondaryContainer,
-                                    borderRadius: BorderRadius.circular(8),
+                                    borderRadius: BorderRadius.circular(BCTokens.radiusChip),
                                   ),
                                   child: Text(
                                     l10n.chatListPendingBadge,
                                     style: TextStyle(
-                                      fontSize: 10,
+                                      fontSize: BCTokens.sizeChip,
                                       color: theme
                                           .colorScheme
                                           .onSecondaryContainer,
@@ -675,7 +670,7 @@ class BCChatListItem extends StatelessWidget {
                               Text(
                                 l10n.chatListMutedBadge,
                                 style: TextStyle(
-                                  fontSize: 10,
+                                  fontSize: BCTokens.sizeChip,
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
                               ),
@@ -698,7 +693,7 @@ class BCChatListItem extends StatelessWidget {
                               Text(
                                 l10n.chatListArchivedBadge,
                                 style: TextStyle(
-                                  fontSize: 10,
+                                  fontSize: BCTokens.sizeChip,
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
                               ),
@@ -714,7 +709,7 @@ class BCChatListItem extends StatelessWidget {
                                   ),
                                   decoration: BoxDecoration(
                                     color: BCPalette.of(context).acc.withValues(alpha: 0.15),
-                                    borderRadius: BorderRadius.circular(8),
+                                    borderRadius: BorderRadius.circular(BCTokens.radiusChip),
                                   ),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
@@ -728,7 +723,7 @@ class BCChatListItem extends StatelessWidget {
                                       Text(
                                         l10n.mention,
                                         style: TextStyle(
-                                          fontSize: 10,
+                                          fontSize: BCTokens.sizeChip,
                                           fontWeight: FontWeight.w600,
                                           color: BCPalette.of(context).acc,
                                         ),
@@ -786,7 +781,7 @@ class BCChatListItem extends StatelessWidget {
                                       ),
                                       child: Text(
                                         l10n.accept,
-                                        style: const TextStyle(fontSize: 12),
+                                        style: const TextStyle(fontSize: BCTokens.sizeBodySmall),
                                       ),
                                     ),
                                   ),
@@ -804,7 +799,7 @@ class BCChatListItem extends StatelessWidget {
                                     ),
                                     child: Text(
                                       l10n.decline,
-                                      style: const TextStyle(fontSize: 12),
+                                      style: const TextStyle(fontSize: BCTokens.sizeBodySmall),
                                     ),
                                   ),
                                 ),
@@ -842,14 +837,14 @@ class BCChatListItem extends StatelessWidget {
                                     child: Text(
                                       '⋯',
                                       style: TextStyle(
-                                        fontSize: 14,
+                                        fontSize: BCTokens.sizeItemTitle,
                                         fontWeight: FontWeight.w700,
                                         color: theme.colorScheme.primary,
                                       ),
                                     ),
                                   ),
                                 ),
-                              Flexible(
+                              Expanded(
                                 child: Semantics(
                                   container: true,
                                   explicitChildNodes: true,
@@ -863,33 +858,26 @@ class BCChatListItem extends StatelessWidget {
                                 ),
                                 ),
                               ),
-                              if (effectiveNotificationCount > 0) ...[
+                              if (effectiveNotificationCount > 0)
                                 Padding(
                                   padding: const EdgeInsets.only(left: 8),
-                                  child: Tooltip(
-                                    message: notificationCountOverride != null
-                                        ? (maybeL10n(context)?.chatListUnreadInSpaceTooltip ?? 'Includes unread messages from rooms in this space')
-                                        : (maybeL10n(context)?.chatListUnreadMessagesTooltip ?? 'Unread messages'),
-                                    child: Text(
-                                      effectiveNotificationCount == 1
-                                          ? (maybeL10n(context)?.chatListUnreadCount(1) ?? '1 unread')
-                                          : (maybeL10n(context)?.chatListUnreadCount(effectiveNotificationCount) ?? '$effectiveNotificationCount unread'),
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color:
-                                            theme.colorScheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.only(left: 4),
                                   child: _UnreadBadge(
                                     count: effectiveNotificationCount,
                                     highlight: room.highlightCount > 0,
+                                    name:
+                                        maybeL10n(context)?.chatListUnreadCount(
+                                          effectiveNotificationCount,
+                                        ) ??
+                                        '$effectiveNotificationCount unread',
+                                    hint: notificationCountOverride != null
+                                        ? (maybeL10n(
+                                                context,
+                                              )?.chatListUnreadInSpaceTooltip ??
+                                              'Includes unread messages from '
+                                                  'rooms in this space')
+                                        : null,
                                   ),
                                 ),
-                              ],
                               if (manuallyUnread &&
                                   effectiveNotificationCount == 0)
                                 Padding(
@@ -960,7 +948,18 @@ class BCChatListItem extends StatelessWidget {
 class _UnreadBadge extends StatelessWidget {
   final int count;
   final bool highlight;
-  const _UnreadBadge({required this.count, this.highlight = false});
+
+  /// What a screen reader is told in place of the bare number.
+  final String name;
+
+  /// The pointer's explanation when the count is not the room's own.
+  final String? hint;
+  const _UnreadBadge({
+    required this.count,
+    required this.name,
+    this.highlight = false,
+    this.hint,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -973,8 +972,11 @@ class _UnreadBadge extends StatelessWidget {
     // layouts (isColumnMode false) are completely unaffected: same 12px/6,2
     // as before.
     final wide = FluffyThemes.isColumnMode(context);
-    return Tooltip(
-      message: label,
+    return Semantics(
+      container: true,
+      label: name,
+      child: Tooltip(
+      message: hint ?? label,
       child: Container(
         padding: EdgeInsets.symmetric(
           horizontal: wide ? 8 : 6,
@@ -984,16 +986,18 @@ class _UnreadBadge extends StatelessWidget {
           color: highlight
               ? theme.colorScheme.error
               : theme.colorScheme.primary,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(BCTokens.radiusPill),
         ),
-        child: Text(
-          count > 99 ? '99+' : count.toString(),
-          style: TextStyle(
-            color: theme.colorScheme.onPrimary,
-            fontSize: wide ? 14 : 12,
-            fontWeight: FontWeight.w600,
+        child: ExcludeSemantics(
+          child: Text(
+            count > 99 ? '99+' : count.toString(),
+            style: (wide ? BCTokens.badgeWide : BCTokens.bodySmall).copyWith(
+              color: theme.colorScheme.onPrimary,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
+      ),
       ),
     );
   }

@@ -4,6 +4,7 @@
 
 import 'dart:async';
 
+import 'package:barechat/config/themes.dart';
 import 'package:barechat/barechat/agent/hub/hub_list_row.dart';
 import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
@@ -89,6 +90,7 @@ class _BCLocalChatListState extends State<BCLocalChatList> {
           labelText: l10n.chatListSearchChatsSemantics,
           prefixIcon: const Icon(Icons.search, size: 20),
           isDense: true,
+          enabledBorder: FluffyThemes.quietFieldBorder(context),
           contentPadding: const EdgeInsets.symmetric(vertical: 8),
           suffixIcon: _query.isEmpty
               ? null
