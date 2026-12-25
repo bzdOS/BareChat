@@ -976,6 +976,16 @@ class _MemberBackend implements MatrixBackend, LocalMembersSource {
   }
 
   @override
+  Future<void> kickUser(String roomId, String userId, {String? reason}) async {
+    calls.add('kick:$userId');
+  }
+
+  @override
+  Future<void> unbanUser(String roomId, String userId) async {
+    calls.add('unban:$userId');
+  }
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
 }
 
@@ -1265,10 +1275,15 @@ Fixture _switchAccountFixture() {
 
 // The member list with one other member; its long-press menu carries the
 // Ignore/Unignore tiles the ignore-user scenario taps by their generated keys.
-Fixture _memberListFixture() {
+Fixture _memberListFixture({
+  Size size = const Size(800, 1600),
+  double textScale = 1,
+}) {
   final backend = _MemberBackend();
   return Fixture((tester) async {
-    _bigView(tester, const Size(800, 1600));
+    _bigView(tester, size);
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     BareChatBackend.injectTestBackend(backend);
     await tester.pumpWidget(
       MaterialApp(
@@ -2676,6 +2691,10 @@ final Map<String, Fixture> fixtures = {
   'report-message': _chatListToRoomFixture(),
   // a member's long-press menu records the ignore/unignore backend calls
   'ignore-user': _memberListFixture(),
+  // both member sheets where they do not fit: a desktop window and a small phone
+  // with large text
+  'member-sheets-desktop': _memberListFixture(size: const Size(1280, 720)),
+  'member-sheets-phone': _memberListFixture(size: const Size(360, 640), textScale: 1.6),
   // the agent's rows in the chat list; the model request goes to a scripted core
   'agent-model-switch': _agentFixture(),
   'agent-conversation-kept': _agentFixture(),

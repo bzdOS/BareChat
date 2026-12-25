@@ -213,6 +213,9 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="member-row" kind="list" semantics-id="member-list.member-row" />
     <widget id="ignore-user" kind="button" semantics-id="member-list.ignore-user" key="member_list_ignore_user" l10n-key="devicesIgnoreButton" />
     <widget id="unignore-user" kind="button" semantics-id="member-list.unignore-user" key="member_list_unignore_user" l10n-key="memberListUnignore" />
+    <widget id="set-nickname" kind="button" semantics-id="member-list.set-nickname" l10n-key="memberListSetNickname" />
+    <widget id="remove-member" kind="button" semantics-id="member-list.remove-member" l10n-key="memberListKick" />
+    <widget id="unban-member" kind="button" semantics-id="member-list.unban-member" l10n-key="memberListUnban" />
   </screen>
 
   <screen id="whats-new">
@@ -467,6 +470,36 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-backend-got-unignore" action="expect-backend-call" value="unignore:@yuki:localhost" platforms="headless" />
   </scenario>
 
+
+  <!-- Both member sheets on a short window: the last entry of each and "Set nickname" are
+       reached by scrolling and do what they say. -->
+  <scenario id="member-sheets-desktop">
+    <step id="open-profile" action="tap" semantics-id="member-list.member-row" platforms="headless" />
+    <step id="choose-remove" action="tap" semantics-id="member-list.remove-member" platforms="headless" />
+    <step id="confirm-remove" action="tap" semantics-id="dialog.confirm" platforms="headless" />
+    <step id="expect-backend-got-kick" action="expect-backend-call" value="kick:@yuki:localhost" platforms="headless" />
+    <step id="open-menu" action="long-press" semantics-id="member-list.member-row" platforms="headless" />
+    <step id="choose-unban" action="tap" semantics-id="member-list.unban-member" platforms="headless" />
+    <step id="expect-backend-got-unban" action="expect-backend-call" value="unban:@yuki:localhost" platforms="headless" />
+    <step id="open-profile-again" action="tap" semantics-id="member-list.member-row" platforms="headless" />
+    <step id="choose-nickname" action="tap" semantics-id="member-list.set-nickname" platforms="headless" />
+    <step id="expect-nickname-field" action="expect-text" l10n-key="memberListNickname" platforms="headless" />
+  </scenario>
+
+  <!-- Both member sheets on a short window: the last entry of each and "Set nickname" are
+       reached by scrolling and do what they say. -->
+  <scenario id="member-sheets-phone">
+    <step id="open-profile" action="tap" semantics-id="member-list.member-row" platforms="headless" />
+    <step id="choose-remove" action="tap" semantics-id="member-list.remove-member" platforms="headless" />
+    <step id="confirm-remove" action="tap" semantics-id="dialog.confirm" platforms="headless" />
+    <step id="expect-backend-got-kick" action="expect-backend-call" value="kick:@yuki:localhost" platforms="headless" />
+    <step id="open-menu" action="long-press" semantics-id="member-list.member-row" platforms="headless" />
+    <step id="choose-unban" action="tap" semantics-id="member-list.unban-member" platforms="headless" />
+    <step id="expect-backend-got-unban" action="expect-backend-call" value="unban:@yuki:localhost" platforms="headless" />
+    <step id="open-profile-again" action="tap" semantics-id="member-list.member-row" platforms="headless" />
+    <step id="choose-nickname" action="tap" semantics-id="member-list.set-nickname" platforms="headless" />
+    <step id="expect-nickname-field" action="expect-text" l10n-key="memberListNickname" platforms="headless" />
+  </scenario>
   
   <scenario id="ignore-user-visibility">
     <step id="open-room" action="tap" semantics-id="chatlist.room-row" platforms="console" />

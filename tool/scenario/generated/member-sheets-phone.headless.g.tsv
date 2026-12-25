@@ -1,0 +1,12 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+open-profile	tap	member-list.member-row	-	-	-	-	-	yes
+choose-remove	tap	member-list.remove-member	-	-	-	-	-	yes
+confirm-remove	tap	dialog.confirm	-	-	-	-	-	yes
+expect-backend-got-kick	expect-backend-call	-	-	-	-	kick:@yuki:localhost	-	yes
+open-menu	long-press	member-list.member-row	-	-	-	-	-	yes
+choose-unban	tap	member-list.unban-member	-	-	-	-	-	yes
+expect-backend-got-unban	expect-backend-call	-	-	-	-	unban:@yuki:localhost	-	yes
+open-profile-again	tap	member-list.member-row	-	-	-	-	-	yes
+choose-nickname	tap	member-list.set-nickname	-	-	-	-	-	yes
+expect-nickname-field	expect-text	-	-	memberListNickname	-	-	-	yes

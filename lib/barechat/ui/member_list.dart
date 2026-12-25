@@ -667,113 +667,121 @@ class BCMemberListState extends State<BCMemberList>
     showModalBottomSheet(
       context: context,
       builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              BCAvatar(
-                radius: 32,
-                avatarUrl: hideThisAvatar ? null : member.avatarUrl,
-                name: avatarInitialName(displayName, member.userId),
-              ),
-              const SizedBox(height: 8),
-              Text(displayName, style: Theme.of(context).textTheme.titleLarge),
-              Text(
-                member.userId,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontSize: 12,
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                BCAvatar(
+                  radius: 32,
+                  avatarUrl: hideThisAvatar ? null : member.avatarUrl,
+                  name: avatarInitialName(displayName, member.userId),
                 ),
-              ),
-              const SizedBox(height: 16),
-              ListTile(
-                leading: const BCIcon(BCIcons.thread),
-                title: Text(l10n.chatViewDirectMessage),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  final dmId = await _backend.createRoom(
-                    isDm: true,
-                    inviteUserIds: [member.userId],
-                  );
-                  if (!context.mounted) return;
-                  Navigator.pop(context);
-                  if (dmId != null) {
-                    // ignore: use_build_context_synchronously
-                    context.push(roomLocation(dmId));
-                  }
-                },
-              ),
-              ListTile(
-                leading: const BCIcon(BCIcons.copy),
-                title: Text(l10n.memberListCopyUserId),
-                onTap: () {
-                  Clipboard.setData(ClipboardData(text: member.userId));
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(l10n.memberListUserIdCopied)),
-                  );
-                },
-              ),
-              ListTile(
-                leading: const BCIcon(BCIcons.badge),
-                title: Text(l10n.memberListCopyDisplayName),
-                onTap: () {
-                  Clipboard.setData(ClipboardData(text: displayName));
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(l10n.memberListDisplayNameCopied)),
-                  );
-                },
-              ),
-              ListTile(
-                leading: const BCIcon(BCIcons.at),
-                title: Text(l10n.memberListCopyMention),
-                onTap: () {
-                  Clipboard.setData(ClipboardData(text: '@${member.userId}'));
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(l10n.chatViewMentionCopied)),
-                  );
-                },
-              ),
-              // REQ-MISC-010 (FC #2827/#991): "Personalize how they appear in
-              // the app" — a purely local alias, never sent to the homeserver
-              // or seen by anyone else, shown wherever this user's name is
-              // rendered in this client (message-bubble sender header, this
-              // member list). Available for any member, including yourself
-              // (the requirement's own "for themselves or for another
-              // contact" wording).
-              ListTile(
-                leading: const BCIcon(BCIcons.pencil),
-                title: Text(l10n.memberListSetNickname),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _editNickname(context, member);
-                },
-              ),
-              if (hasNickname)
+                const SizedBox(height: 8),
+                Text(displayName, style: Theme.of(context).textTheme.titleLarge),
+                Text(
+                  member.userId,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 16),
                 ListTile(
-                  leading: const Icon(Icons.edit_off_outlined),
-                  title: Text(l10n.memberListRemoveNickname),
+                  leading: const BCIcon(BCIcons.thread),
+                  title: Text(l10n.chatViewDirectMessage),
                   onTap: () async {
                     Navigator.pop(ctx);
-                    await AppState().setNickname(member.userId, null);
-                    if (mounted) setState(() {});
+                    final dmId = await _backend.createRoom(
+                      isDm: true,
+                      inviteUserIds: [member.userId],
+                    );
+                    if (!context.mounted) return;
+                    Navigator.pop(context);
+                    if (dmId != null) {
+                      // ignore: use_build_context_synchronously
+                      context.push(roomLocation(dmId));
+                    }
                   },
                 ),
-              Tooltip(
-                message: l10n.memberListRemoveFromTheRoom,
-                child: ListTile(
-                  leading: const BCIcon(BCIcons.block),
-                  title: Text(l10n.memberListKick),
+                ListTile(
+                  leading: const BCIcon(BCIcons.copy),
+                  title: Text(l10n.memberListCopyUserId),
                   onTap: () {
+                    Clipboard.setData(ClipboardData(text: member.userId));
                     Navigator.pop(ctx);
-                    _kickUser(member.userId);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(l10n.memberListUserIdCopied)),
+                    );
                   },
                 ),
-              ),
-            ],
+                ListTile(
+                  leading: const BCIcon(BCIcons.badge),
+                  title: Text(l10n.memberListCopyDisplayName),
+                  onTap: () {
+                    Clipboard.setData(ClipboardData(text: displayName));
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(l10n.memberListDisplayNameCopied)),
+                    );
+                  },
+                ),
+                ListTile(
+                  leading: const BCIcon(BCIcons.at),
+                  title: Text(l10n.memberListCopyMention),
+                  onTap: () {
+                    Clipboard.setData(ClipboardData(text: '@${member.userId}'));
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(l10n.chatViewMentionCopied)),
+                    );
+                  },
+                ),
+                // REQ-MISC-010 (FC #2827/#991): "Personalize how they appear in
+                // the app" — a purely local alias, never sent to the homeserver
+                // or seen by anyone else, shown wherever this user's name is
+                // rendered in this client (message-bubble sender header, this
+                // member list). Available for any member, including yourself
+                // (the requirement's own "for themselves or for another
+                // contact" wording).
+                withSemanticsId(
+                  MemberListIds.setNickname,
+                  ListTile(
+                    leading: const BCIcon(BCIcons.pencil),
+                    title: Text(l10n.memberListSetNickname),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _editNickname(context, member);
+                    },
+                  ),
+                ),
+                if (hasNickname)
+                  ListTile(
+                    leading: const Icon(Icons.edit_off_outlined),
+                    title: Text(l10n.memberListRemoveNickname),
+                    onTap: () async {
+                      Navigator.pop(ctx);
+                      await AppState().setNickname(member.userId, null);
+                      if (mounted) setState(() {});
+                    },
+                  ),
+                Tooltip(
+                  message: l10n.memberListRemoveFromTheRoom,
+                  child: withSemanticsId(
+                    MemberListIds.removeMember,
+                    ListTile(
+                      leading: const BCIcon(BCIcons.block),
+                      title: Text(l10n.memberListKick),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _kickUser(member.userId);
+                      },
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -805,140 +813,145 @@ class BCMemberListState extends State<BCMemberList>
     showModalBottomSheet(
       context: context,
       builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                member.displayName ?? member.userId,
-                style: Theme.of(context).textTheme.titleMedium,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  member.displayName ?? member.userId,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
               ),
-            ),
-            // REQ-E2EE-008: "look up and verify another Matrix user's
-            // devices" — previously there was no UI for this at all (only
-            // same-account, same-session device verification existed via
-            // Settings > Devices). Opens the same BCDevicesPage/SAS-
-            // verification flow already used for own devices, generalized
-            // to take an arbitrary target user (see devices_page.dart's
-            // otherUserId param and _targetUserId getter).
-            ListTile(
-              leading: const BCIcon(BCIcons.shieldCheck),
-              title: Text(l10n.memberListVerifyDevices),
-              subtitle: Text(l10n.memberListCompareEmojiToEstablishTrust),
-              onTap: () {
-                Navigator.pop(ctx);
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => BCDevicesPage(
-                      otherUserId: member.userId,
-                      otherDisplayName: member.displayName,
+              // REQ-E2EE-008: "look up and verify another Matrix user's
+              // devices" — previously there was no UI for this at all (only
+              // same-account, same-session device verification existed via
+              // Settings > Devices). Opens the same BCDevicesPage/SAS-
+              // verification flow already used for own devices, generalized
+              // to take an arbitrary target user (see devices_page.dart's
+              // otherUserId param and _targetUserId getter).
+              ListTile(
+                leading: const BCIcon(BCIcons.shieldCheck),
+                title: Text(l10n.memberListVerifyDevices),
+                subtitle: Text(l10n.memberListCompareEmojiToEstablishTrust),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => BCDevicesPage(
+                        otherUserId: member.userId,
+                        otherDisplayName: member.displayName,
+                      ),
                     ),
-                  ),
-                );
-              },
-            ),
-            // REQ-SMALL-002: also reachable from here (same discoverable
-            // long-press menu every other moderation action lives in), not
-            // just the dedicated "Join requests" section above.
-            if (member.membership == 'knock') ...[
+                  );
+                },
+              ),
+              // REQ-SMALL-002: also reachable from here (same discoverable
+              // long-press menu every other moderation action lives in), not
+              // just the dedicated "Join requests" section above.
+              if (member.membership == 'knock') ...[
+                ListTile(
+                  leading: const BCIcon(BCIcons.checkCircle),
+                  title: Text(l10n.memberListApproveRequestToJoin),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _approveKnock(member.userId);
+                  },
+                ),
+                ListTile(
+                  leading: const BCIcon(BCIcons.xCircle),
+                  title: Text(l10n.memberListRejectRequest),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _rejectKnock(member.userId);
+                  },
+                ),
+              ],
               ListTile(
-                leading: const BCIcon(BCIcons.checkCircle),
-                title: Text(l10n.memberListApproveRequestToJoin),
+                leading: const BCIcon(BCIcons.shieldUser),
+                title: Text(l10n.makeAdmin),
                 onTap: () {
                   Navigator.pop(ctx);
-                  _approveKnock(member.userId);
+                  _setPower(member.userId, 100);
                 },
               ),
               ListTile(
-                leading: const BCIcon(BCIcons.xCircle),
-                title: Text(l10n.memberListRejectRequest),
+                leading: const Icon(Icons.manage_accounts_outlined),
+                title: Text(l10n.makeModerator),
                 onTap: () {
                   Navigator.pop(ctx);
-                  _rejectKnock(member.userId);
+                  _setPower(member.userId, 50);
                 },
               ),
+              Tooltip(
+                message: l10n.memberListRemoveFromTheRoom,
+                child: ListTile(
+                  leading: const BCIcon(BCIcons.block),
+                  title: Text(l10n.memberListKick),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _kickUser(member.userId);
+                  },
+                ),
+              ),
+              withSemanticsId(
+                MemberListIds.ignoreUser,
+                ListTile(
+                  key: MemberListKeys.ignoreUser,
+                  leading: const BCIcon(BCIcons.block),
+                  title: Text(l10n.devicesIgnoreButton),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    try {
+                      await _backend.ignoreUser(member.userId);
+                    } catch (e) {
+                      if (context.mounted) showError(e);
+                    }
+                  },
+                ),
+              ),
+              withSemanticsId(
+                MemberListIds.unignoreUser,
+                ListTile(
+                  key: MemberListKeys.unignoreUser,
+                  leading: const BCIcon(BCIcons.bell),
+                  title: Text(l10n.memberListUnignore),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    try {
+                      await _backend.unignoreUser(member.userId);
+                    } catch (e) {
+                      if (context.mounted) showError(e);
+                    }
+                  },
+                ),
+              ),
+              Tooltip(
+                message: l10n.memberListBanFromTheRoom,
+                child: ListTile(
+                  leading: const BCIcon(BCIcons.scale),
+                  title: Text(l10n.memberListBan),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _banUser(member.userId);
+                  },
+                ),
+              ),
+              withSemanticsId(
+                MemberListIds.unbanMember,
+                ListTile(
+                  leading: const BCIcon(BCIcons.lockOpen),
+                  title: Text(l10n.memberListUnban),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _unbanUser(member.userId);
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
             ],
-            ListTile(
-              leading: const BCIcon(BCIcons.shieldUser),
-              title: Text(l10n.makeAdmin),
-              onTap: () {
-                Navigator.pop(ctx);
-                _setPower(member.userId, 100);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.manage_accounts_outlined),
-              title: Text(l10n.makeModerator),
-              onTap: () {
-                Navigator.pop(ctx);
-                _setPower(member.userId, 50);
-              },
-            ),
-            Tooltip(
-              message: l10n.memberListRemoveFromTheRoom,
-              child: ListTile(
-                leading: const BCIcon(BCIcons.block),
-                title: Text(l10n.memberListKick),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _kickUser(member.userId);
-                },
-              ),
-            ),
-            withSemanticsId(
-              MemberListIds.ignoreUser,
-              ListTile(
-                key: MemberListKeys.ignoreUser,
-                leading: const BCIcon(BCIcons.block),
-                title: Text(l10n.devicesIgnoreButton),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  try {
-                    await _backend.ignoreUser(member.userId);
-                  } catch (e) {
-                    if (context.mounted) showError(e);
-                  }
-                },
-              ),
-            ),
-            withSemanticsId(
-              MemberListIds.unignoreUser,
-              ListTile(
-                key: MemberListKeys.unignoreUser,
-                leading: const BCIcon(BCIcons.bell),
-                title: Text(l10n.memberListUnignore),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  try {
-                    await _backend.unignoreUser(member.userId);
-                  } catch (e) {
-                    if (context.mounted) showError(e);
-                  }
-                },
-              ),
-            ),
-            Tooltip(
-              message: l10n.memberListBanFromTheRoom,
-              child: ListTile(
-                leading: const BCIcon(BCIcons.scale),
-                title: Text(l10n.memberListBan),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _banUser(member.userId);
-                },
-              ),
-            ),
-            ListTile(
-              leading: const BCIcon(BCIcons.lockOpen),
-              title: Text(l10n.memberListUnban),
-              onTap: () {
-                Navigator.pop(ctx);
-                _unbanUser(member.userId);
-              },
-            ),
-            const SizedBox(height: 8),
-          ],
+          ),
         ),
       ),
     );

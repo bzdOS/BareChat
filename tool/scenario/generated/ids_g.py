@@ -199,6 +199,9 @@ SEMANTICS_IDS = {
         'member-row': 'member-list.member-row',
         'ignore-user': 'member-list.ignore-user',
         'unignore-user': 'member-list.unignore-user',
+        'set-nickname': 'member-list.set-nickname',
+        'remove-member': 'member-list.remove-member',
+        'unban-member': 'member-list.unban-member',
     },
     'whats-new': {
         'notes': 'whats-new.notes',

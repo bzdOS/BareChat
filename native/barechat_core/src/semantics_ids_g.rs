@@ -215,6 +215,9 @@ pub mod member_list {
     pub const MEMBER_ROW: &str = "member-list.member-row";
     pub const IGNORE_USER: &str = "member-list.ignore-user";
     pub const UNIGNORE_USER: &str = "member-list.unignore-user";
+    pub const SET_NICKNAME: &str = "member-list.set-nickname";
+    pub const REMOVE_MEMBER: &str = "member-list.remove-member";
+    pub const UNBAN_MEMBER: &str = "member-list.unban-member";
 }
 
 pub mod whats_new {

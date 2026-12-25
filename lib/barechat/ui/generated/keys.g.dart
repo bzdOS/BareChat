@@ -368,6 +368,9 @@ abstract final class MemberListIds {
   static const memberRow = 'member-list.member-row';
   static const ignoreUser = 'member-list.ignore-user';
   static const unignoreUser = 'member-list.unignore-user';
+  static const setNickname = 'member-list.set-nickname';
+  static const removeMember = 'member-list.remove-member';
+  static const unbanMember = 'member-list.unban-member';
 }
 
 abstract final class MemberListKeys {

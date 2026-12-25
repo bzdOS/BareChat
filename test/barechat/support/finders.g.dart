@@ -527,6 +527,12 @@ abstract final class MemberListFinders {
       find.bySemanticsIdentifier(MemberListIds.unignoreUser);
   static Finder get unignoreUserByKey =>
       find.byKey(MemberListKeys.unignoreUser);
+  static Finder get setNickname =>
+      find.bySemanticsIdentifier(MemberListIds.setNickname);
+  static Finder get removeMember =>
+      find.bySemanticsIdentifier(MemberListIds.removeMember);
+  static Finder get unbanMember =>
+      find.bySemanticsIdentifier(MemberListIds.unbanMember);
 }
 
 abstract final class WhatsNewFinders {
