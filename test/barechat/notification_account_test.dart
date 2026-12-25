@@ -10,7 +10,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:barechat/barechat/app/account_drafts.dart';
-import 'package:barechat/barechat/app/device_records.dart';
 import 'package:barechat/barechat/app/unsent_reply.dart';
 import 'package:barechat/barechat/app/account_store_path.dart';
 import 'package:barechat/barechat/app/notification_target.dart';
@@ -79,23 +78,6 @@ void main() {
     expect(AccountDrafts.of('@b:localhost', '!r'), 'private words');
     AccountDrafts.clear();
     expect(await takeUnsentReplies(), isFalse);
-  });
-
-  test('replies kept by 0.7.1 in preferences move and stay drafts', () async {
-    SharedPreferences.setMockInitialValues({
-      'unsent_replies': [
-        '["@b:localhost","!r","first"]',
-        '["@c:localhost","!r","gone with its account"]',
-      ],
-    });
-    AccountDrafts.clear();
-    await forgetUnsentReplies('@c:localhost');
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getKeys(), isEmpty);
-    expect((await DeviceRecords.instance.list('unsent_reply')).length, 1);
-    await takeUnsentReplies();
-    expect(AccountDrafts.of('@b:localhost', '!r'), 'first');
-    expect(AccountDrafts.of('@c:localhost', '!r'), isEmpty);
   });
 
   test('a reply to another account\'s notification is not sent', () async {

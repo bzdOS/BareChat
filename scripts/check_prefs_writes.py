@@ -63,11 +63,6 @@ ALLOWED = {
     'lib/barechat/domain/hidden_messages.dart': [
         'keyFor(roomId)',
     ],
-    # Holds message texts: moves to the records of its account next, and
-    # this line goes with it.
-    'lib/barechat/domain/scheduled_send_usecase.dart': [
-        '_prefsKey',
-    ],
     'lib/barechat/domain/sync_usecase.dart': [
         '_kKnownLatestEventsPrefsKey',
     ],

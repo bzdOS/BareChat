@@ -9,6 +9,8 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:barechat/barechat/app/account_records.dart';
+import 'package:barechat/barechat/app/device_records.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -57,11 +59,29 @@ class _Facade implements BareChatBackend {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-Future<List<String>> _stored() async =>
-    (await SharedPreferences.getInstance()).getStringList(
-      'scheduled_messages',
-    ) ??
-    const [];
+/// What waits to be sent, of the one store and of the device.
+Future<List<String>> _stored() async => [
+  ...(await AccountRecords.at('/docs/barechat.db').list('scheduled')).values,
+  ...(await DeviceRecords.instance.list('scheduled_unclaimed')).values,
+];
+
+Future<void> _seed(List<String> entries) async {
+  SharedPreferences.setMockInitialValues({});
+  for (final entry in entries) {
+    final m = jsonDecode(entry) as Map;
+    final claimed = m['account'] != null;
+    await (claimed
+            ? AccountRecords.at('/docs/barechat.db')
+            : DeviceRecords.instance)
+        .apply([
+          RecordOp.put(
+            claimed ? 'scheduled' : 'scheduled_unclaimed',
+            m['id'] as String,
+            entry,
+          ),
+        ]);
+  }
+}
 
 String _entry(String text, {String? account}) => jsonEncode({
   'id': text,
@@ -76,9 +96,7 @@ Future<void> _settle() =>
 
 void main() {
   test('due under another account it waits for its own', () async {
-    SharedPreferences.setMockInitialValues({
-      'scheduled_messages': [_entry('from b', account: '@b:localhost')],
-    });
+    await _seed([_entry('from b', account: '@b:localhost')]);
     final facade = _Facade();
     final queue = ScheduledSendUseCase(facade);
     await queue.init();
@@ -98,9 +116,7 @@ void main() {
   });
 
   test('one without an account is sent only when the person says', () async {
-    SharedPreferences.setMockInitialValues({
-      'scheduled_messages': [_entry('old')],
-    });
+    await _seed([_entry('old')]);
     final facade = _Facade();
     final queue = ScheduledSendUseCase(facade);
     await queue.init();
@@ -115,9 +131,7 @@ void main() {
   });
 
   test('a send that fails stays queued', () async {
-    SharedPreferences.setMockInitialValues({
-      'scheduled_messages': [_entry('kept', account: '@a:localhost')],
-    });
+    await _seed([_entry('kept', account: '@a:localhost')]);
     final facade = _Facade()..refuse = true;
     final queue = ScheduledSendUseCase(facade);
     await queue.init();
@@ -128,9 +142,7 @@ void main() {
   });
 
   test('one the core holds leaves the queue, under one id', () async {
-    SharedPreferences.setMockInitialValues({
-      'scheduled_messages': [_entry('held', account: '@a:localhost')],
-    });
+    await _seed([_entry('held', account: '@a:localhost')]);
     final facade = _Facade()..failed = const MessageQueuedException('bc-held');
     final queue = ScheduledSendUseCase(facade);
     await queue.init();
@@ -141,9 +153,7 @@ void main() {
   });
 
   test('a refusal for good is shown and not asked again', () async {
-    SharedPreferences.setMockInitialValues({
-      'scheduled_messages': [_entry('no', account: '@a:localhost')],
-    });
+    await _seed([_entry('no', account: '@a:localhost')]);
     final facade = _Facade()
       ..failed = const MessageFailedException('bc-no', 'no permission');
     final queue = ScheduledSendUseCase(facade);
@@ -166,9 +176,7 @@ void main() {
   });
 
   test('only the core says a send is refused for good', () async {
-    SharedPreferences.setMockInitialValues({
-      'scheduled_messages': [_entry('later', account: '@a:localhost')],
-    });
+    await _seed([_entry('later', account: '@a:localhost')]);
     final facade = _Facade()..refuse = true;
     final queue = ScheduledSendUseCase(facade);
     await queue.init();
@@ -187,19 +195,15 @@ void main() {
   });
 
   test('an account that leaves takes its own queue and no other', () async {
-    SharedPreferences.setMockInitialValues({
-      'scheduled_messages': [
+    await _seed([
         _entry('a', account: '@a:localhost'),
         _entry('b', account: '@b:localhost'),
         _entry('old'),
-      ],
-    });
+      ]);
     final queue = ScheduledSendUseCase(_Facade()..me = null);
-    await queue.forgetAccount('@a:localhost');
-    expect((await _stored()).map((s) => (jsonDecode(s) as Map)['text']), [
-      'b',
-      'old',
-    ]);
+    await queue.init();
+    queue.forgetAccount('@a:localhost');
+    expect(queue.pending.map((m) => m.text), ['b', 'old']);
     queue.dispose();
   });
 }

@@ -5208,5 +5208,15 @@
   "accountSwitchKeptFiles": "{count, plural, =1{1 file was not sent: it waits in its chat} other{{count} files were not sent: they wait in their chats}}",
   "@accountSwitchKeptFiles": {"placeholders": {"count": {"type": "int"}}},
   "logoutDiscardsFiles": "{count, plural, =1{1 file is still being sent and will be lost.} other{{count} files are still being sent and will be lost.}}",
-  "@logoutDiscardsFiles": {"placeholders": {"count": {"type": "int"}}}
+  "@logoutDiscardsFiles": {"placeholders": {"count": {"type": "int"}}},
+    "chatViewScheduledUnavailable": "Some scheduled messages are unavailable: the device is locked or their key is gone",
+    "chatViewScheduledUnavailableOf": "Scheduled messages of {account} are unavailable: the device is locked or the key is gone",
+    "@chatViewScheduledUnavailableOf": {
+        "placeholders": {
+            "account": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewScheduleNotSaved": "Not scheduled: the storage of this account is unavailable"
 }

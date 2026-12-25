@@ -16,6 +16,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:barechat/barechat/app/account_records.dart';
+import 'package:barechat/barechat/app/device_records.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/scheduled_send_usecase.dart';
@@ -170,7 +172,6 @@ class _Stand {
   final backend = BareChatBackend();
   late String roomId;
   late String _token;
-  late SharedPreferences _prefs;
 
   static Future<_Stand> open(String hs) async {
     SharedPreferences.setMockInitialValues({});
@@ -205,7 +206,6 @@ class _Stand {
       },
     );
     _token = session['access_token'] as String;
-    _prefs = await SharedPreferences.getInstance();
   }
 
   Future<void> close() async {
@@ -253,20 +253,23 @@ class _Stand {
   /// A due entry under [id], run through a fresh queue until it is crossed
   /// off. The same [id] again is what a restart before the crossing off leaves.
   Future<void> due(String id) async {
-    await _prefs.setStringList('scheduled_messages', [
-      jsonEncode({
-        'id': id,
-        'roomId': roomId,
-        'text': id,
-        'sendAtMs': 1,
-        'account': backend.userId,
-      }),
+    await AccountRecords.at('/docs/barechat.db').apply([
+      RecordOp.put(
+        'scheduled',
+        id,
+        jsonEncode({
+          'id': id,
+          'roomId': roomId,
+          'text': id,
+          'sendAtMs': 1,
+          'account': backend.userId,
+        }),
+      ),
     ]);
     final queue = ScheduledSendUseCase(backend);
     await queue.init();
     await _until(
-      () async =>
-          (_prefs.getStringList('scheduled_messages') ?? const []).isEmpty,
+      () async => queue.pending.isEmpty,
       '$id stayed queued',
     );
     queue.dispose();
@@ -318,7 +321,9 @@ void main() {
       final sent = stand.due('early');
       await Future<void>.delayed(const Duration(seconds: 5));
       expect(
-        stand._prefs.getStringList('scheduled_messages')?.join() ?? '',
+        (await AccountRecords.at(
+          '/docs/barechat.db',
+        ).list('scheduled')).values.join(),
         isNot(contains('failure')),
         reason: 'not having the room yet is not being refused',
       );

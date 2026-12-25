@@ -136,7 +136,9 @@ class CoreDeviceRecords extends DeviceRecords {
     bool Function()? noKeyring,
     Future<String> Function(String symbol, List<String> args)? invoke,
     this.keyBudget = kStoreKeyBudget,
-  }) : _directory = directory ?? _appDirectory,
+    Future<String?> Function(String directory)? storeKey,
+  }) : _storeKey = storeKey,
+       _directory = directory ?? _appDirectory,
        _givenKeys = keys,
        _noKeyring = noKeyring ?? (() => linuxWithoutSessionBus),
        _invoke = invoke ?? RustSdkBackend.hubCall;
@@ -152,6 +154,11 @@ class CoreDeviceRecords extends DeviceRecords {
   final Duration keyBudget;
   String? _key;
 
+  /// Set for the records inside an existing store (AccountRecords): its key,
+  /// null for an unencrypted one, thrown when it cannot be had. No key is made
+  /// then, nothing is started over, and no file means no records.
+  final Future<String?> Function(String directory)? _storeKey;
+
   static Future<String> _appDirectory() async =>
       '${(await AppDirs.support()).path}/device_store';
 
@@ -159,6 +166,10 @@ class CoreDeviceRecords extends DeviceRecords {
 
   @override
   Future<Map<String, String>> list(String kind) async {
+    if (_storeKey != null &&
+        !File('${await _directory()}/$fileName').existsSync()) {
+      return {};
+    }
     final rows = (await _calls.run(
       () => _call([
         ['list', kind],
@@ -182,6 +193,7 @@ class CoreDeviceRecords extends DeviceRecords {
   ///   database is made with a key from the secure storage.
   @override
   Future<void> startOver() => _calls.run(() async {
+    if (_storeKey != null) return;
     try {
       await _call(const []);
       return;
@@ -203,6 +215,11 @@ class CoreDeviceRecords extends DeviceRecords {
     String dir, {
     required bool make,
   }) async {
+    final ofStore = _storeKey;
+    if (ofStore != null) {
+      final key = await ofStore(dir);
+      return (key: key ?? '', stored: true, plain: key == null);
+    }
     try {
       if (!make) {
         final key = await _keys.existing(dir, budget: keyBudget) ?? '';

@@ -22,11 +22,9 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:barechat/barechat/app/account_drafts.dart';
 import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/app/push_usecase.dart';
-import 'package:barechat/barechat/app/unsent_reply.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 
@@ -365,7 +363,7 @@ void main() {
         for (final p in pushers['pushers'] as List) (p as Map)['pushkey'],
       ], contains('https://example.invalid/up-$run'));
 
-      // Without the store key nothing goes out, the text is kept and said.
+      // Without the store key nothing goes out, and that is said.
       _shown.clear();
       FlutterSecureStorage.setMockInitialValues({});
       await handleBackgroundNotificationResponse(
@@ -373,8 +371,6 @@ void main() {
       );
       expect(await senders('no key for this'), isEmpty);
       expect(_shown, ['Reply not sent']);
-      await takeUnsentReplies();
-      expect(AccountDrafts.of(ids[0], roomId), 'no key for this');
     },
     skip: hs == null && !required ? 'BC_WIRE_HS is not set' : false,
     timeout: const Timeout(Duration(minutes: 5)),

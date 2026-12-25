@@ -32,6 +32,7 @@ import 'package:barechat/barechat/app/app_dirs.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:barechat/barechat/app/account_record.dart';
+import 'package:barechat/barechat/app/account_records.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/app/account_store_path.dart';
 import 'package:barechat/barechat/app/background_account_session.dart';
@@ -323,7 +324,10 @@ class AccountManager extends ChangeNotifier {
         // A background session of this account may hold the old store open.
         await _stopBackgroundSession(userId);
         // Never delete a store another record (or the open backend) uses.
-        if (!_accounts.any((a) => a.dbPath == oldDb)) {
+        // What waits to be sent goes to the new store first; kept when it
+        // cannot.
+        if (!_accounts.any((a) => a.dbPath == oldDb) &&
+            await AccountRecords.carry(oldDb, db)) {
           await _discardStoreDir(oldDb, keep: db);
         }
         // The account this login displaced (a different user) keeps syncing
@@ -414,8 +418,11 @@ class AccountManager extends ChangeNotifier {
     if (index < 0 || index >= _accounts.length) return;
     final removed = _accounts.removeAt(index);
     AccountDrafts.forget(removed.userId);
-    await forgetUnsentReplies(removed.userId);
-    await AppState().scheduledSend.forgetAccount(removed.userId);
+    forgetUnsentReplies(removed.userId);
+    AppState().scheduledSend.forgetAccount(removed.userId);
+    if (!_accounts.any((a) => a.dbPath == removed.dbPath)) {
+      await AccountRecords.erase(removed.dbPath);
+    }
     await _stopBackgroundSession(removed.userId);
     // REQ-AUTH-004/REQ-PUSH-008: undo [load]/[addAccount]'s instance
     // registration for the account that's no longer signed in — best-effort,

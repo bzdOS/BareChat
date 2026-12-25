@@ -14,6 +14,7 @@ import 'package:barechat/barechat/app/outgoing_files.dart';
 import 'package:barechat/barechat/app/unsent_reply.dart';
 import 'package:barechat/barechat/app/app_dirs.dart';
 import 'package:barechat/barechat/app/account_drafts.dart';
+import 'package:barechat/barechat/app/device_records.dart';
 import 'package:barechat/barechat/ui/store_choice.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -2007,8 +2008,12 @@ class BCChatViewController extends BCChatViewState
   /// field, unless something has been typed there since.
   Future<void> _offerUnsentReply() async {
     final before = _textController.text;
-    if (!await takeUnsentReplies() || !mounted) return;
-    if (_textController.text != before) return;
+    if (!await takeUnsentReplies(_draftAccount) || !mounted) return;
+    if (_textController.text != before) {
+      // Not shown: offered again when the chat is next opened.
+      releaseTakenReplies(_draftAccount, widget.roomId);
+      return;
+    }
     _textController.text = AccountDrafts.of(_draftAccount, widget.roomId);
   }
 
@@ -2514,6 +2519,9 @@ class BCChatViewController extends BCChatViewState
   }
 
   void _onTextChanged() {
+    if (_textController.text.isEmpty) {
+      unawaited(dropTakenReplies(_draftAccount, widget.roomId));
+    }
     _typingTimer?.cancel();
     // FC #2871: typing notifications are toggleable.
     if (AppState().boolOf(SettingKeys.sendTyping)) {
@@ -4643,12 +4651,22 @@ class BCChatViewController extends BCChatViewState
       }
       return;
     }
-    await AppState().scheduledSend.schedule(
-      widget.roomId,
-      text,
-      sendAt,
-      account: account,
-    );
+    try {
+      await AppState().scheduledSend.schedule(
+        widget.roomId,
+        text,
+        sendAt,
+        account: account,
+      );
+    } on RecordsUnavailableException {
+      // Not queued: the text stays in the field.
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(L10n.of(context).chatViewScheduleNotSaved)),
+        );
+      }
+      return;
+    }
     if (!mounted) return;
     _textController.clear();
     setState(() {});
@@ -4684,6 +4702,7 @@ class BCChatViewController extends BCChatViewState
         animation: AppState().scheduledSend,
         builder: (context, _) {
           final scheduled = AppState().scheduledSend.forRoom(widget.roomId);
+          final unavailable = AppState().scheduledSend.unavailable;
           return SafeArea(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -4696,12 +4715,23 @@ class BCChatViewController extends BCChatViewState
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
-                if (scheduled.isEmpty)
+                for (final account in unavailable)
+                  ListTile(
+                    leading: const Icon(Icons.lock_outline),
+                    title: Text(
+                      account.isEmpty
+                          ? L10n.of(context).chatViewScheduledUnavailable
+                          : L10n.of(
+                              context,
+                            ).chatViewScheduledUnavailableOf(account),
+                    ),
+                  ),
+                if (scheduled.isEmpty && unavailable.isEmpty)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                     child: Text(L10n.of(context).chatViewNoScheduledMessages),
                   )
-                else
+                else if (scheduled.isNotEmpty)
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxHeight: 320),
                     child: ListView(
@@ -8968,7 +8998,11 @@ class BCChatViewController extends BCChatViewState
                           final scheduled = AppState().scheduledSend.forRoom(
                             widget.roomId,
                           );
-                          if (scheduled.isEmpty) return const SizedBox.shrink();
+                          final unavailable =
+                              AppState().scheduledSend.unavailable.isNotEmpty;
+                          if (scheduled.isEmpty && !unavailable) {
+                            return const SizedBox.shrink();
+                          }
                           // REQ-THEME-040: the pending count changes as messages are
                           // scheduled/sent/cancelled without the user re-requesting it.
                           return Semantics(
@@ -8989,9 +9023,11 @@ class BCChatViewController extends BCChatViewState
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
-                                      l10n.chatViewScheduledCount(
-                                        scheduled.length,
-                                      ),
+                                      scheduled.isEmpty
+                                          ? l10n.chatViewScheduledUnavailable
+                                          : l10n.chatViewScheduledCount(
+                                              scheduled.length,
+                                            ),
                                       style: TextStyle(
                                         fontSize: 12,
                                         color: theme.colorScheme.primary,

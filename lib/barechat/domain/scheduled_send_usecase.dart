@@ -7,7 +7,8 @@
 /// Matrix has no native scheduled-send primitive (there's no wire-level way
 /// to ask a homeserver to hold and later emit an event). This implements
 /// the only thing a pure client CAN implement: a small queue of
-/// {roomId, text, sendAtMs} entries, persisted to disk, checked by a timer
+/// {roomId, text, sendAtMs} entries, kept in the records of the account they
+/// go from (one without an account: of the device), checked by a timer
 /// while this process is alive, and sent for real (via the normal
 /// [BareChatBackend.sendMessage] path) once the scheduled time has passed.
 ///
@@ -22,6 +23,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:barechat/barechat/app/account_records.dart';
+import 'package:barechat/barechat/app/device_records.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:flutter/foundation.dart';
@@ -93,7 +96,10 @@ class ScheduledSendUseCase extends ChangeNotifier {
   final BareChatBackend _backend;
   ScheduledSendUseCase(this._backend);
 
+  /// Where 0.7.0 kept them, naming no account.
   static const _prefsKey = 'scheduled_messages';
+  static const _unclaimedKind = 'scheduled_unclaimed';
+
   static const _pollInterval = Duration(seconds: 15);
 
   final List<ScheduledMessage> _pending = [];
@@ -103,6 +109,17 @@ class ScheduledSendUseCase extends ChangeNotifier {
 
   Timer? _ticker;
   final Set<String> _sending = {};
+
+  /// Sent or cancelled by this process: a read under way does not bring one back.
+  final Set<String> _gone = {};
+
+  final _reading = Serial();
+  Set<String> _unavailable = {};
+
+  /// Accounts whose queue cannot be read now (the device is locked, or their
+  /// key is gone); '' for the entries that name no account. Theirs are neither
+  /// listed nor sent, and nothing of theirs is erased.
+  Set<String> get unavailable => Set.unmodifiable(_unavailable);
 
   /// Attempts that ended without an answer, and when each entry is tried next.
   final Map<String, int> _attempts = {};
@@ -124,22 +141,131 @@ class ScheduledSendUseCase extends ChangeNotifier {
   Future<void> init() async {
     if (_initialized) return;
     _initialized = true;
-    final p = await SharedPreferences.getInstance();
-    final raw = p.getStringList(_prefsKey) ?? const [];
-    _pending.clear();
-    for (final s in raw) {
-      try {
-        _pending.add(
-          ScheduledMessage.fromJson(jsonDecode(s) as Map<String, dynamic>),
-        );
-      } catch (_) {
-        // drop corrupt entries rather than fail init
-      }
-    }
-    notifyListeners();
+    await load();
     _ticker ??= Timer.periodic(_pollInterval, (_) => _tick());
     // Catch up on anything that came due while the app was closed.
     unawaited(_tick());
+  }
+
+  // START_SCHEDULED_LOAD
+  /// purpose: one pass over the records of every account and of the device,
+  ///   after moving what an older build left in the preferences. Asked at
+  ///   start, and again while something is [unavailable].
+  Future<void> load() => _reading.run(() async {
+    final held = <String>{};
+    try {
+      await _moveFromPrefs();
+    } on RecordsUnavailableException {
+      held.add('');
+    }
+    final stores = await AccountRecords.stores(_backend.userId);
+    for (final MapEntry(key: path, value: account) in stores.entries) {
+      try {
+        final rows = await AccountRecords.at(
+          path,
+        ).list(AccountRecords.scheduledKind);
+        rows.values.forEach(_take);
+      } on RecordsUnavailableException {
+        held.add(account);
+      }
+    }
+    try {
+      final rows = await DeviceRecords.instance.list(_unclaimedKind);
+      for (final entry in rows.entries) {
+        // Claimed already: stopped between the two writes of that.
+        if (_pending.any((m) => m.id == entry.key && m.account != null)) {
+          await DeviceRecords.instance.apply([
+            RecordOp.delete(_unclaimedKind, entry.key),
+          ]);
+        } else {
+          _take(entry.value);
+        }
+      }
+    } on RecordsUnavailableException {
+      held.add('');
+    }
+    _unavailable = held;
+    notifyListeners();
+  });
+  // END_SCHEDULED_LOAD
+
+  void _take(String stored) {
+    final ScheduledMessage m;
+    try {
+      m = ScheduledMessage.fromJson(jsonDecode(stored) as Map<String, dynamic>);
+    } catch (_) {
+      return;
+    }
+    if (_gone.contains(m.id) || _pending.any((q) => q.id == m.id)) return;
+    _pending.add(m);
+  }
+
+  // START_SCHEDULED_MOVE
+  /// purpose: move what 0.7.0 left in the preference into the device's records,
+  ///   once; the person then says from which account each goes.
+  Future<void> _moveFromPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    await DeviceRecords.instance.movePrefs(prefs, _unclaimedKind, [
+      _prefsKey,
+    ], () {
+      final old = prefs.getStringList(_prefsKey) ?? const [];
+      return [for (final (i, stored) in old.indexed) _fromPrefs(i, stored)];
+    });
+  }
+
+  static List<String> _fromPrefs(int i, String stored) {
+    try {
+      final m = ScheduledMessage.fromJson(
+        jsonDecode(stored) as Map<String, dynamic>,
+      );
+      return RecordOp.put(
+        _unclaimedKind,
+        m.id,
+        jsonEncode(
+          ScheduledMessage(
+            id: m.id,
+            roomId: m.roomId,
+            text: m.text,
+            sendAtMs: m.sendAtMs,
+          ).toJson(),
+        ),
+      );
+    } catch (_) {
+      // Kept as it was, encrypted, rather than dropped.
+      return RecordOp.put(DeviceRecords.unreadableKind, 'scheduled/$i', stored);
+    }
+  }
+  // END_SCHEDULED_MOVE
+
+  Future<DeviceRecords> _recordsOf(String? account) async {
+    if (account == null) return DeviceRecords.instance;
+    return await AccountRecords.of(account) ??
+        (throw const RecordsUnavailableException('no_store'));
+  }
+
+  static String _kindOf(ScheduledMessage m) =>
+      m.account == null ? _unclaimedKind : AccountRecords.scheduledKind;
+
+  Future<void> _save(ScheduledMessage m) async => (await _recordsOf(m.account))
+      .apply([RecordOp.put(_kindOf(m), m.id, jsonEncode(m.toJson()))]);
+
+  Future<void> _erase(ScheduledMessage m) async => (await _recordsOf(
+    m.account,
+  )).apply([RecordOp.delete(_kindOf(m), m.id)]);
+
+  /// [changed] in place of the entry of its id, once written; false when it
+  /// could not be, and the entry stays as it was.
+  Future<bool> _replace(ScheduledMessage changed) async {
+    try {
+      await _save(changed);
+    } on RecordsUnavailableException {
+      return false;
+    }
+    final i = _pending.indexWhere((m) => m.id == changed.id);
+    if (i < 0) return false;
+    _pending[i] = changed;
+    notifyListeners();
+    return true;
   }
 
   /// Whether the account open now is the one [message] goes from.
@@ -149,7 +275,9 @@ class ScheduledSendUseCase extends ChangeNotifier {
       message.account == _backend.userId;
 
   /// Queue [text] to be sent into [roomId] at [sendAt] (local time), from
-  /// [account] or else the account open now.
+  /// [account] or else the account open now. Throws
+  /// [RecordsUnavailableException] when it could not be written: nothing is
+  /// queued then.
   Future<ScheduledMessage> schedule(
     String roomId,
     String text,
@@ -163,15 +291,22 @@ class ScheduledSendUseCase extends ChangeNotifier {
       sendAtMs: sendAt.millisecondsSinceEpoch,
       account: account ?? _backend.userId,
     );
+    await _save(msg);
     _pending.add(msg);
-    await _persist();
     notifyListeners();
     return msg;
   }
 
   Future<void> cancel(String id) async {
-    _pending.removeWhere((m) => m.id == id);
-    await _persist();
+    final m = _pending.where((q) => q.id == id).firstOrNull;
+    if (m == null) return;
+    try {
+      await _erase(m);
+    } on RecordsUnavailableException {
+      return;
+    }
+    _gone.add(id);
+    _pending.removeWhere((q) => q.id == id);
     notifyListeners();
   }
 
@@ -180,53 +315,37 @@ class ScheduledSendUseCase extends ChangeNotifier {
     final i = _pending.indexWhere((m) => m.id == id);
     final account = _backend.userId;
     if (i < 0 || account == null || _pending[i].account != null) return;
-    _pending[i] = _pending[i]._with(account: account);
-    await _persist();
-    notifyListeners();
+    if (!await _replace(_pending[i]._with(account: account))) return;
+    try {
+      await DeviceRecords.instance.apply([
+        RecordOp.delete(_unclaimedKind, id),
+      ]);
+    } on RecordsUnavailableException {
+      // The next read drops it: the account's entry wins.
+    }
     await _tick();
   }
 
-  /// The account left this device: what it had queued goes with it.
-  Future<void> forgetAccount(String userId) async {
+  /// The account left this device: what it had queued goes with it, with the
+  /// records of its store (AccountRecords.erase).
+  void forgetAccount(String userId) {
     _pending.removeWhere((m) => m.account == userId);
-    final p = await SharedPreferences.getInstance();
-    final kept = <String>[
-      for (final s in p.getStringList(_prefsKey) ?? const <String>[])
-        if (!_queuedBy(s, userId)) s,
-    ];
-    await p.setStringList(_prefsKey, kept);
+    _unavailable.remove(userId);
     notifyListeners();
-  }
-
-  static bool _queuedBy(String stored, String userId) {
-    try {
-      return (jsonDecode(stored) as Map<String, dynamic>)['account'] == userId;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  Future<void> _persist() async {
-    final p = await SharedPreferences.getInstance();
-    await p.setStringList(
-      _prefsKey,
-      _pending.map((m) => jsonEncode(m.toJson())).toList(),
-    );
   }
 
   /// The person's decision on one that was given up on.
   Future<void> retry(String id) async {
     final i = _pending.indexWhere((m) => m.id == id);
     if (i < 0) return;
-    _pending[i] = _pending[i]._with();
+    if (!await _replace(_pending[i]._with())) return;
     _attempts.remove(id);
     _notBefore.remove(id);
-    await _persist();
-    notifyListeners();
     await _tick();
   }
 
   Future<void> _tick() async {
+    if (_unavailable.isNotEmpty) await load();
     final now = DateTime.now();
     final due = _pending
         .where(
@@ -274,17 +393,24 @@ class ScheduledSendUseCase extends ChangeNotifier {
       _notBefore[m.id] = DateTime.now().add(pauseAfter(attempts));
       return;
     }
+    _gone.add(m.id);
     _pending.removeWhere((q) => q.id == m.id);
-    await _persist();
     notifyListeners();
+    try {
+      await _erase(m);
+    } on RecordsUnavailableException {
+      // Read again after a restart it is sent under the same transaction id.
+    }
   }
 
   Future<void> _giveUp(ScheduledMessage m, String reason) async {
     final i = _pending.indexWhere((q) => q.id == m.id);
     if (i < 0) return;
-    _pending[i] = _pending[i]._with(failure: reason, round: m.round + 1);
-    await _persist();
+    final failed = _pending[i]._with(failure: reason, round: m.round + 1);
+    // Shown at once; written when the records can be.
+    _pending[i] = failed;
     notifyListeners();
+    await _replace(failed);
   }
 
   @override

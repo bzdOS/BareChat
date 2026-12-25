@@ -3529,5 +3529,15 @@
   "accountSwitchKeptFiles": "{count, plural, one{{count} файл не отправлен: он ждёт в своём чате} few{{count} файла не отправлены: они ждут в своих чатах} many{{count} файлов не отправлено: они ждут в своих чатах} other{{count} файлов не отправлено: они ждут в своих чатах}}",
   "@accountSwitchKeptFiles": {"placeholders": {"count": {"type": "int"}}},
   "logoutDiscardsFiles": "{count, plural, one{{count} файл ещё отправляется и будет потерян.} few{{count} файла ещё отправляются и будут потеряны.} many{{count} файлов ещё отправляются и будут потеряны.} other{{count} файлов ещё отправляются и будут потеряны.}}",
-  "@logoutDiscardsFiles": {"placeholders": {"count": {"type": "int"}}}
+  "@logoutDiscardsFiles": {"placeholders": {"count": {"type": "int"}}},
+    "chatViewScheduledUnavailable": "Часть отложенных сообщений недоступна: устройство заблокировано или ключ утрачен",
+    "chatViewScheduledUnavailableOf": "Отложенные сообщения {account} недоступны: устройство заблокировано или ключ утрачен",
+    "@chatViewScheduledUnavailableOf": {
+        "placeholders": {
+            "account": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewScheduleNotSaved": "Не отложено: хранилище этой учётной записи недоступно"
 }

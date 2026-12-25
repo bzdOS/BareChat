@@ -5,40 +5,31 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:barechat/barechat/app/account_drafts.dart';
+import 'package:barechat/barechat/app/account_records.dart';
 import 'package:barechat/barechat/app/device_records.dart';
 import 'package:barechat/barechat/app/notification_target.dart';
 import 'package:barechat/barechat/domain/notification_strings.dart';
 
-const _kind = 'unsent_reply';
+const _kind = AccountRecords.unsentKind;
 
-/// Where 0.7.1 kept them.
-const _oldPrefsKey = 'unsent_replies';
-
-/// Account, room and text of each, oldest first.
-Future<Map<String, String>> _kept() async {
-  final prefs = await SharedPreferences.getInstance();
-  await prefs.reload();
-  await DeviceRecords.instance.movePrefs(prefs, _kind, [_oldPrefsKey], () {
-    final old = prefs.getStringList(_oldPrefsKey) ?? const [];
-    return [
-      for (final (i, entry) in old.indexed)
-        RecordOp.put(_kind, '0/${'$i'.padLeft(6, '0')}', entry),
-    ];
-  });
-  return DeviceRecords.instance.list(_kind);
-}
+/// The stored replies that are in a draft now, by account and room, and every
+/// one put into a draft by this process.
+final _inDraft = <(String, String), Set<String>>{};
+final _taken = <String>{};
 
 /// A reply typed into a notification that could not be sent: the text waits as
 /// a draft of that chat, and a notification with it says it was not sent. It
-/// may come from a background isolate, so it goes through the device records.
+/// may come from a background isolate, so it goes into the records of its
+/// account; when those cannot be written it is only shown, never stored as
+/// plain text.
 Future<void> keepUnsentReply(NotificationTarget target, String text) async {
   try {
     final account = target.account;
     if (account != null) {
-      await DeviceRecords.instance.apply([
+      final records = await AccountRecords.of(account);
+      await records?.apply([
         RecordOp.put(
           _kind,
           '${DateTime.now().microsecondsSinceEpoch}',
@@ -71,36 +62,66 @@ Future<void> keepUnsentReply(NotificationTarget target, String text) async {
   }
 }
 
-/// Moves what [keepUnsentReply] stored into the drafts, after anything already
-/// typed there; true when there was something. A chat asks as it opens.
-Future<bool> takeUnsentReplies() async {
-  try {
-    final kept = await _kept();
-    if (kept.isEmpty) return false;
-    await DeviceRecords.instance.apply([
-      for (final id in kept.keys) RecordOp.delete(_kind, id),
-    ]);
-    for (final entry in kept.values) {
-      final [account, room, text] = (jsonDecode(entry) as List).cast<String>();
-      AccountDrafts.add(account, room, text);
+List<String> _parts(String stored) =>
+    (jsonDecode(stored) as List).cast<String>();
+
+/// Puts what [keepUnsentReply] stored into the drafts, after anything already
+/// typed there; true when there was something new. A chat asks as it opens,
+/// naming the account [open]. The record stays until the draft is sent or
+/// erased ([dropTakenReplies]): drafts live only in memory.
+Future<bool> takeUnsentReplies([String? open]) async {
+  var any = false;
+  void offer(Map<String, String> rows) {
+    for (final entry in rows.entries) {
+      final [of, room, text] = _parts(entry.value);
+      if (!_taken.add(entry.key)) continue;
+      AccountDrafts.add(of, room, text);
+      (_inDraft[(of, room)] ??= {}).add(entry.key);
+      any = true;
     }
-    return true;
+  }
+
+  for (final path in (await AccountRecords.stores(open)).keys) {
+    try {
+      offer(await AccountRecords.at(path).list(_kind));
+    } catch (e) {
+      debugPrint('Unsent replies not read: ${e.runtimeType}');
+    }
+  }
+  return any;
+}
+
+/// The draft of [roomId] under [account] was sent or erased: the replies that
+/// were in it are done with.
+Future<void> dropTakenReplies(String? account, String roomId) async {
+  if (account == null) return;
+  final ids = _inDraft.remove((account, roomId));
+  if (ids == null) return;
+  final deletes = [for (final id in ids) RecordOp.delete(_kind, id)];
+  try {
+    final records = await AccountRecords.of(account);
+    await records?.apply(deletes);
   } catch (e) {
-    debugPrint('Unsent replies not read: ${e.runtimeType}');
-    return false;
+    (_inDraft[(account, roomId)] ??= {}).addAll(ids);
+    debugPrint('Unsent reply not removed: ${e.runtimeType}');
   }
 }
 
-/// A signed-out account leaves no reply behind.
-Future<void> forgetUnsentReplies(String userId) async {
-  try {
-    final kept = await _kept();
-    await DeviceRecords.instance.apply([
-      for (final entry in kept.entries)
-        if ((jsonDecode(entry.value) as List).first == userId)
-          RecordOp.delete(_kind, entry.key),
-    ]);
-  } catch (e) {
-    debugPrint('Unsent replies not removed: ${e.runtimeType}');
-  }
+/// The draft was not put on screen: its replies are offered again.
+void releaseTakenReplies(String? account, String roomId) {
+  final ids = _inDraft.remove((account ?? '', roomId));
+  if (ids != null) _taken.removeAll(ids);
+}
+
+/// A new process, for tests.
+@visibleForTesting
+void forgetTakenReplies() {
+  _inDraft.clear();
+  _taken.clear();
+}
+
+/// The account left this device: its replies go with the records of its store
+/// (AccountRecords.erase).
+void forgetUnsentReplies(String userId) {
+  _inDraft.removeWhere((key, _) => key.$1 == userId);
 }

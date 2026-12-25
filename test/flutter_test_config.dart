@@ -8,8 +8,10 @@
 // tests that call the loaders directly).
 import 'dart:async';
 
+import 'package:barechat/barechat/app/account_records.dart';
 import 'package:barechat/barechat/app/app_dirs.dart';
 import 'package:barechat/barechat/app/device_records.dart';
+import 'package:barechat/barechat/app/unsent_reply.dart';
 import 'package:barechat/barechat/domain/notification_strings.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,6 +25,10 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   setUp(() {
     AppDirs.forget();
     DeviceRecords.instance = MemoryRecords();
+    AccountRecords.reset();
+    AccountRecords.make = (_) => MemoryRecords();
+    AccountRecords.documents = () async => '/docs';
+    forgetTakenReplies();
   });
   await testMain();
 }
