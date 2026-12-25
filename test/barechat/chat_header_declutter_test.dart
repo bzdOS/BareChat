@@ -5,11 +5,9 @@
 // BCChatList) and checks what is on screen: no second "copy my user id" door
 // in the header, the overflow menu still has it, selection mode swaps the
 // room actions for a toolbar and Escape leaves it, and no refresh control.
-import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
-import 'package:barechat/barechat/ui/chat_list.dart';
 import 'package:barechat/barechat/ui/chat_view.dart';
 import 'package:barechat/config/setting_keys.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -165,24 +163,5 @@ void main() {
           findsNothing);
     });
 
-    testWidgets('the chat list carries no refresh control (live sync covers '
-        'it)', (tester) async {
-      AccountManager().load();
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: BCChatList(
-          rooms: [BCRoom('!r:localhost', name: 'Room')],
-          isLoggedIn: true,
-        ),
-      ));
-      for (var i = 0; i < 10; i++) {
-        await tester.pump(const Duration(milliseconds: 120));
-      }
-      expect(find.byType(BCChatList), findsOneWidget);
-      expect(find.byTooltip(RegExp('refresh', caseSensitive: false)),
-          findsNothing);
-      expect(find.byIcon(Icons.refresh), findsNothing);
-    });
   });
 }

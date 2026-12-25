@@ -9,6 +9,8 @@ import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/chat_controller.dart';
 import 'package:barechat/barechat/ui/widgets/message_bubble.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 BCEvent _msg(String id, String sender, String body, int ts) => BCEvent(
   id,
@@ -123,8 +125,8 @@ void main() {
       expect(find.byKey(ChatKeys.xTickDelivered), findsOneWidget);
       await tester.pumpWidget(_bubble(mine, BCDeliveryState.read));
       await tester.pump();
-      final icon = tester.widget<Icon>(find.byKey(ChatKeys.xTickRead));
-      expect(icon.icon, Icons.done_all);
+      final icon = tester.widget<BCIcon>(find.byKey(ChatKeys.xTickRead));
+      expect(icon.glyph, BCIcons.checks);
       // Read ticks take the design palette's blue (design system 0.9),
       // which differs from the delivered tick's colour.
       final palette = BCPalette.of(tester.element(find.byKey(ChatKeys.xTickRead)));

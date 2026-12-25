@@ -28,6 +28,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// Homeserver-address defect (data-loss/security audit 2026-08-27): does
 /// [hs] look like a raw `host:port`/IP/`localhost` address typed with no
@@ -1031,7 +1033,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                             fileName = result.files.first.name;
                           });
                         },
-                  icon: const Icon(Icons.file_open_outlined),
+                  icon: const BCIcon(BCIcons.file),
                   label: Text(
                     fileName ?? L10n.of(context).loginChooseSessionFile,
                   ),
@@ -1639,7 +1641,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                   // The tooltip alone names it for a screen reader but leaves
                   // it unreachable for every label-based finder; the icon's
                   // semantic label is the name on the node itself.
-                  icon: Icon(Icons.close, semanticLabel: L10n.of(context).close),
+                  icon: BCIcon(BCIcons.x, semanticLabel: L10n.of(context).close),
                   onPressed: _closeAddAccount,
                 ),
               )
@@ -1706,8 +1708,8 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
               // under it were the same words a second and third time.
               final wordmark = Tooltip(
                 message: L10n.of(context).loginAppTooltip,
-                child: withSemanticsId(LoginIds.logo, Icon(
-                  Icons.chat_bubble_outline,
+                child: withSemanticsId(LoginIds.logo, BCIcon(
+                  BCIcons.chat,
                   key: LoginKeys.logo,
                   size: 36,
                   color: theme.colorScheme.primary,
@@ -1750,8 +1752,8 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                       children: [
                         Row(
                           children: [
-                            Icon(
-                              Icons.error_outline,
+                            BCIcon(
+                              BCIcons.alert,
                               color: theme.colorScheme.onErrorContainer,
                             ),
                             const SizedBox(width: 8),
@@ -1769,8 +1771,8 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                             // REQ-PLAT-025: bare icon-only dismiss button
                             // with no Tooltip at all.
                             IconButton(
-                              icon: Icon(
-                                Icons.close,
+                              icon: BCIcon(
+                                BCIcons.x,
                                 color: theme.colorScheme.onErrorContainer,
                               ),
                               tooltip: L10n.of(
@@ -1814,7 +1816,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                       decoration: InputDecoration(
                         labelText: L10n.of(context).loginHomeserverFieldLabel,
                         hintText: L10n.of(context).loginHomeserverExampleHint,
-                        prefixIcon: const Icon(Icons.dns),
+                        prefixIcon: const BCIcon(BCIcons.server),
                         // a11y-tap-target: the short-body branch must not
                         // compress this field below Material's 48dp minimum —
                         // the same floor the password field carries.
@@ -1856,8 +1858,8 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      Icon(
-                        Icons.check_circle_outline,
+                      BCIcon(
+                        BCIcons.checkCircle,
                         size: 16,
                         color: theme.colorScheme.primary,
                       ),
@@ -1888,10 +1890,10 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                     child: withSemanticsId(homeserverIsHttps ? LoginIds.connectionNote : LoginIds.connectionWarning, Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
+                      BCIcon(
                         homeserverIsHttps
-                            ? Icons.lock_outline
-                            : Icons.warning_amber_rounded,
+                            ? BCIcons.lock
+                            : BCIcons.warn,
                         size: 18,
                         color: homeserverIsHttps
                             ? theme.colorScheme.onSurfaceVariant
@@ -2002,10 +2004,10 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                               tooltip: L10n.of(context).showHidePassword,
                               icon: Semantics(
                                 label: L10n.of(context).showHidePassword,
-                                child: Icon(
+                                child: BCIcon(
                                   _obscurePassword
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
+                                      ? BCIcons.eye
+                                      : BCIcons.eyeOff,
                                 ),
                               ),
                               onPressed: () => setState(
@@ -2079,7 +2081,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                                       strokeWidth: 2,
                                     ),
                                   )
-                                : const Icon(Icons.login),
+                                : const BCIcon(BCIcons.login),
                             label: Text(
                               _registering
                                   ? L10n.of(context).loginCreateAccountButton
@@ -2163,7 +2165,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                     decoration: InputDecoration(
                       labelText: L10n.of(context).loginDisplayNameLabel,
                       hintText: L10n.of(context).loginDisplayNameHint,
-                      prefixIcon: const Icon(Icons.badge_outlined),
+                      prefixIcon: const BCIcon(BCIcons.badge),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -2185,7 +2187,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
                       labelText: L10n.of(context).loginEmailOptionalLabel,
-                      prefixIcon: const Icon(Icons.email_outlined),
+                      prefixIcon: const BCIcon(BCIcons.envelope),
                     ),
                   ),
                   if (_registerEmailController.text.trim().isNotEmpty) ...[
@@ -2332,7 +2334,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size.fromHeight(48),
                       ),
-                      icon: const Icon(Icons.smart_toy_outlined, size: 18),
+                      icon: const BCIcon(BCIcons.bot, size: 18),
                       label: Text(
                         L10n.of(context).loginContinueWithoutAccount,
                       ),
@@ -2380,10 +2382,10 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                           vertical: 0,
                         ),
                       ),
-                      icon: Icon(
+                      icon: BCIcon(
                         _showAdvancedSignIn
-                            ? Icons.expand_less
-                            : Icons.expand_more,
+                            ? BCIcons.chevU
+                            : BCIcons.chevD,
                         size: 18,
                       ),
                       label: Text(
@@ -2418,7 +2420,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                               height: 18,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Icon(Icons.public, size: 18),
+                          : const BCIcon(BCIcons.globe, size: 18),
                       label: Text(
                         L10n.of(
                           context,
@@ -2450,7 +2452,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                     message: L10n.of(context).loginSignInWithAccessToken,
                     child: TextButton.icon(
                       onPressed: _loading ? null : _showAccessTokenLoginDialog,
-                      icon: const Icon(Icons.vpn_key_outlined, size: 18),
+                      icon: const BCIcon(BCIcons.key, size: 18),
                       label: Text(L10n.of(context).loginSignInWithAccessToken),
                     ),
                   ),
@@ -2473,7 +2475,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                     message: L10n.of(context).loginRestoreSessionTooltip,
                     child: TextButton.icon(
                       onPressed: _loading ? null : _showImportSessionDialog,
-                      icon: const Icon(Icons.upload_file_outlined, size: 18),
+                      icon: const BCIcon(BCIcons.upload, size: 18),
                       label: Text(L10n.of(context).loginImportSessionFile),
                       // a11y-fix: 48dp minimum tap target, as above — without
                       // it the button renders at TextButton's 64x40 default.

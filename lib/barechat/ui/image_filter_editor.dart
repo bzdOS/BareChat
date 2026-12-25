@@ -21,6 +21,8 @@ import 'dart:ui' as ui;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// Result of a completed edit: re-encoded (always PNG — see [BCImageFilterEditor]'s
 /// doc comment) bytes ready to replace the original staged attachment.
@@ -194,7 +196,7 @@ class _BCImageFilterEditorState extends State<BCImageFilterEditor> {
           IconButton(
             tooltip: l10n.rotate,
             icon: const Icon(
-              Icons.rotate_90_degrees_ccw,
+              Icons.rotate_90_degrees_ccw_outlined,
               color: Color(0xFFFFFFFF),
             ),
             onPressed: _rotate,
@@ -210,7 +212,7 @@ class _BCImageFilterEditorState extends State<BCImageFilterEditor> {
                       color: Color(0xFFFFFFFF),
                     ),
                   )
-                : const Icon(Icons.check, color: Color(0xFFFFFFFF)),
+                : const BCIcon(BCIcons.check, color: Color(0xFFFFFFFF)),
             onPressed: _saving ? null : _done,
           ),
         ],

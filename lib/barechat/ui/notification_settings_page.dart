@@ -20,6 +20,8 @@ import 'package:barechat/barechat/ui/utils.dart' show BCSlider;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/barechat/ui/widgets/settings_shell.dart';
 import 'package:flutter/material.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 class BCNotificationSettings extends StatefulWidget {
   const BCNotificationSettings({super.key});
@@ -83,7 +85,7 @@ class _BCNotificationSettingsState extends State<BCNotificationSettings> {
               ListTile(
                 title: Text(d),
                 trailing: d == _currentDistributor
-                    ? const Icon(Icons.check_circle)
+                    ? const BCIcon(BCIcons.checkCircle)
                     : null,
                 onTap: () => Navigator.pop(ctx, d),
               ),
@@ -128,10 +130,10 @@ class _BCNotificationSettingsState extends State<BCNotificationSettings> {
                     title: Text(settingLabel(l10n, row)),
                     value: _app.boolOf(row.key),
                     onChanged: (v) => storeChoice(context, () => _app.setBool(row.key, v)),
-                    secondary: BCSettingsPlate(Icon(bcIcon(row.icon))),
+                    secondary: BCSettingsPlate(BCIcon(bcIcon(row.icon))),
                   ),
                   _ => ListTile(
-                    leading: BCSettingsPlate(Icon(bcIcon(row.icon))),
+                    leading: BCSettingsPlate(BCIcon(bcIcon(row.icon))),
                     title: Text(settingLabel(l10n, row)),
                     subtitle: BCSlider(
                       value: _app.doubleOf(row.key),
@@ -146,10 +148,11 @@ class _BCNotificationSettingsState extends State<BCNotificationSettings> {
           ]),
           BCSettingsCard(title: l10n.sound, children: [
             ListTile(
-              leading: const BCSettingsPlate(Icon(Icons.volume_up)),
+              leading: const BCSettingsPlate(BCIcon(BCIcons.volume)),
               title: Text(l10n.notificationSound),
               subtitle: Text(l10n.notificationSoundDescription),
               trailing: DropdownButton<String>(
+                icon: const BCIcon(BCIcons.chevD),
                 value: _app.notificationSound,
                 items: [
                   DropdownMenuItem(
@@ -181,7 +184,7 @@ class _BCNotificationSettingsState extends State<BCNotificationSettings> {
           if (Platform.isAndroid)
           BCSettingsCard(title: l10n.pushProvider, children: [
             ListTile(
-              leading: const BCSettingsPlate(Icon(Icons.sync)),
+              leading: const BCSettingsPlate(BCIcon(BCIcons.refresh)),
               title: Text(l10n.unifiedPushProvider),
               subtitle: Text(
                 _currentDistributor ??

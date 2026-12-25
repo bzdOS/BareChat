@@ -30,6 +30,8 @@ import 'package:barechat/barechat/ui/widgets/message_bubble.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 class BCThreadView extends StatefulWidget {
   final String roomId;
@@ -428,7 +430,7 @@ class _BCThreadViewState extends State<BCThreadView>
                   // (chat_input.dart's BCInputBar) has a Tooltip — this
                   // thread-reply composer's identical action had none.
                   IconButton(
-                    icon: const Icon(Icons.send),
+                    icon: const BCIcon(BCIcons.send),
                     tooltip: l10n.send,
                     onPressed: _sending ? null : _send,
                   ),
@@ -553,7 +555,7 @@ void showThreadListSheet(
                                       ? replies.last.senderId
                                       : null);
                               return ListTile(
-                                leading: const Icon(Icons.forum_outlined),
+                                leading: const BCIcon(BCIcons.thread),
                                 title: Text(
                                   root?.body?.isNotEmpty == true
                                       ? root!.body!

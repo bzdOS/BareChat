@@ -29,6 +29,9 @@ import 'package:flutter_test/flutter_test.dart';
 // The store under SharedPreferences, to make its writes slow or refused.
 // ignore: depend_on_referenced_packages
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
+import 'package:barechat/barechat/ui/widgets/settings_shell.dart';
 
 const _roomId = '!room:example.org';
 const _slow = Duration(seconds: 3);
@@ -165,8 +168,11 @@ void main() {
   // The app lock row opens its setup page instead of moving.
   bool moves(SwitchListTile s) =>
       s.onChanged != null &&
-      !(s.secondary is Icon &&
-          (s.secondary! as Icon).icon == Icons.lock_outline);
+      !(s.secondary is BCSettingsPlate &&
+          switch ((s.secondary! as BCSettingsPlate).icon) {
+            BCIcon(:final glyph) => glyph == BCIcons.lock,
+            _ => false,
+          });
 
   Future<void> letTheWriteEnd(WidgetTester tester) async {
     await tester.pump(_slow * 2);

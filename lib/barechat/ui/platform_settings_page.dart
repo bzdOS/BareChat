@@ -17,6 +17,8 @@ import 'package:barechat/utils/platform_infos.dart';
 import 'package:barechat/barechat/ui/widgets/settings_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 class BCPlatformSettings extends StatefulWidget {
   const BCPlatformSettings({super.key});
@@ -87,16 +89,17 @@ class _BCPlatformSettingsState extends State<BCPlatformSettings> {
               subtitle: Text(l10n.oledDarkModeDescription),
               value: _app.boolOf(SettingKeys.oledMode),
               onChanged: (v) => storeChoice(context, () => _app.setBool(SettingKeys.oledMode, v)),
-              secondary: const BCSettingsPlate(Icon(Icons.dark_mode)),
+              secondary: const BCSettingsPlate(BCIcon(BCIcons.moon)),
             ),
             ListTile(
-              leading: const BCSettingsPlate(Icon(Icons.palette)),
+              leading: const BCSettingsPlate(BCIcon(BCIcons.palette)),
               title: Text(l10n.windowTheme),
               subtitle: Text(l10n.windowThemeDescription),
               // REQ-PLAT-005: real, not a no-op — persists the choice and
               // applies it immediately to the native GTK window chrome (see
               // WindowTheme.apply's doc for exactly what "applies" means).
               trailing: DropdownButton<String>(
+                icon: const BCIcon(BCIcons.chevD),
                 value: _app.stringOf(SettingKeys.windowTheme),
                 items: [
                   DropdownMenuItem(
@@ -133,22 +136,22 @@ class _BCPlatformSettingsState extends State<BCPlatformSettings> {
                 );
                 AutoHideTitlebar.apply(v);
               },
-              secondary: const BCSettingsPlate(Icon(Icons.fullscreen)),
+              secondary: const BCSettingsPlate(BCIcon(BCIcons.expand)),
             ),
           ]),
           BCSettingsCard(separated: true, children: [
             ListTile(
-              leading: const BCSettingsPlate(Icon(Icons.info_outline)),
+              leading: const BCSettingsPlate(BCIcon(BCIcons.info)),
               title: Text(l10n.someChangesRequireRestart),
               subtitle: Text(l10n.restartToApplyChanges),
             ),
             ListTile(
-              leading: const BCSettingsPlate(Icon(Icons.folder_outlined)),
+              leading: const BCSettingsPlate(BCIcon(BCIcons.fleet)),
               title: Text(l10n.settingsStoredPerAccount),
               subtitle: Text(l10n.changesApplyToActiveAccountOnly),
             ),
             ListTile(
-              leading: const BCSettingsPlate(Icon(Icons.bug_report)),
+              leading: const BCSettingsPlate(Icon(Icons.bug_report_outlined)),
               title: Text(l10n.reportDesktopIssue),
               onTap: () => _openUrl(AppConfig.supportUrl),
             ),
@@ -160,7 +163,7 @@ class _BCPlatformSettingsState extends State<BCPlatformSettings> {
               Tooltip(
                 message: l10n.appVersionTooltip,
                 child: ListTile(
-                  leading: const BCSettingsPlate(Icon(Icons.info_outline)),
+                  leading: const BCSettingsPlate(BCIcon(BCIcons.info)),
                   title: Text(l10n.appVersionLabel(_version ?? '…')),
                   subtitle: Text(l10n.basedOnFluffyChat),
                 ),

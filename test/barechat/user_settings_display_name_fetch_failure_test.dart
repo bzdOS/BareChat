@@ -24,6 +24,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../mocks/mock_matrix_backend.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -91,7 +93,7 @@ void main() {
                 'the display-name field should carry a fetch-failure indicator',
           );
           expect(
-            find.byIcon(Icons.error_outline),
+            findGlyph(BCIcons.alert),
             findsOneWidget,
             reason: 'a visible icon should back the text indicator',
           );
@@ -146,7 +148,7 @@ void main() {
           findsNothing,
           reason: 'no failure indicator when the fetch actually succeeded',
         );
-        expect(find.byIcon(Icons.error_outline), findsNothing);
+        expect(findGlyph(BCIcons.alert), findsNothing);
       });
 
       testWidgets('a genuinely empty (but successfully fetched) name shows no '
@@ -175,7 +177,7 @@ void main() {
           findsNothing,
           reason: 'a genuinely empty name is not a fetch failure',
         );
-        expect(find.byIcon(Icons.error_outline), findsNothing);
+        expect(findGlyph(BCIcons.alert), findsNothing);
       });
     },
   );

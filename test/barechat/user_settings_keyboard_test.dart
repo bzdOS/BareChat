@@ -29,6 +29,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// Faithful reproduction of the FIXED avatar-tap and "copy user ID" rows
 /// (lib/barechat/ui/user_settings.dart).
@@ -66,7 +68,7 @@ class _UserSettingsHarnessState extends State<_UserSettingsHarness> {
                     width: 2,
                   ),
                 ),
-                child: const Icon(Icons.person),
+                child: const BCIcon(BCIcons.user),
               ),
             ),
           ),
@@ -107,8 +109,8 @@ class _UserSettingsHarnessState extends State<_UserSettingsHarness> {
                         ),
                       ),
                       const SizedBox(width: 4),
-                      Icon(
-                        Icons.copy,
+                      BCIcon(
+                        BCIcons.copy,
                         size: 14,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),

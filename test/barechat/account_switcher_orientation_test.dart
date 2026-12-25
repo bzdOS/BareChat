@@ -47,6 +47,8 @@ import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// Faithful extraction of chat_list.dart's "Switch account" AppBar action
 /// (chat_list.dart:1238-1263 at the time of writing).
@@ -73,7 +75,7 @@ class _AccountSwitcherHarnessState extends State<_AccountSwitcherHarness> {
         actions: [
           IconButton(
             key: const Key('switch-account-button'),
-            icon: const Icon(Icons.swap_horiz),
+            icon: const BCIcon(BCIcons.swapH),
             tooltip: 'Switch account',
             onPressed: () async {
               final am = AccountManager();
@@ -92,10 +94,10 @@ class _AccountSwitcherHarnessState extends State<_AccountSwitcherHarness> {
                       for (var i = 0; i < am.accounts.length; i++)
                         ListTile(
                           key: Key('account-tile-$i'),
-                          leading: Icon(
+                          leading: BCIcon(
                             am.activeIndex == i
-                                ? Icons.check_circle
-                                : Icons.circle_outlined,
+                                ? BCIcons.checkCircle
+                                : BCIcons.circle,
                           ),
                           title: Text(am.accounts[i].userId),
                           onTap: () => Navigator.pop(ctx),
@@ -127,13 +129,13 @@ void main() {
 
   /// Returns the icon shown for account index [i] in the currently-open
   /// switcher sheet, or null if that tile isn't (currently) in the tree.
-  IconData? checkedIconFor(WidgetTester tester, int i) {
+  BCGlyph? checkedIconFor(WidgetTester tester, int i) {
     final finder = find.descendant(
       of: find.byKey(Key('account-tile-$i')),
-      matching: find.byType(Icon),
+      matching: find.byType(BCIcon),
     );
     if (finder.evaluate().isEmpty) return null;
-    return tester.widget<Icon>(finder.first).icon;
+    return tester.widget<BCIcon>(finder.first).glyph;
   }
 
   setUp(() async {
@@ -175,9 +177,9 @@ void main() {
       await tester.tap(find.byKey(const Key('switch-account-button')));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(checkedIconFor(tester, 2), Icons.check_circle);
-      expect(checkedIconFor(tester, 0), Icons.circle_outlined);
-      expect(checkedIconFor(tester, 1), Icons.circle_outlined);
+      expect(checkedIconFor(tester, 2), BCIcons.checkCircle);
+      expect(checkedIconFor(tester, 0), BCIcons.circle);
+      expect(checkedIconFor(tester, 1), BCIcons.circle);
 
       // Rotate to landscape WHILE the switcher sheet is open — the
       // scenario most likely to surface a rotation-induced crash, since
@@ -187,7 +189,7 @@ void main() {
       expect(find.byType(ErrorWidget), findsNothing);
       // Selection must not have moved just because the screen rotated.
       expect(AccountManager().activeIndex, 2);
-      expect(checkedIconFor(tester, 2), Icons.check_circle);
+      expect(checkedIconFor(tester, 2), BCIcons.checkCircle);
 
       // Close the sheet, then rotate again with it closed.
       await tester.tap(find.byKey(const Key('account-tile-2')));
@@ -219,8 +221,8 @@ void main() {
       await tester.tap(find.byKey(const Key('switch-account-button')));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(checkedIconFor(tester, 2), Icons.check_circle);
-      expect(checkedIconFor(tester, 0), Icons.circle_outlined);
+      expect(checkedIconFor(tester, 2), BCIcons.checkCircle);
+      expect(checkedIconFor(tester, 0), BCIcons.circle);
     },
   );
 

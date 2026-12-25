@@ -26,6 +26,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
 
 import 'pump_until.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 class _NoopRecordPlatform extends RecordPlatform {
   @override
@@ -98,7 +100,7 @@ void main() {
       await fill('login_username_field', 'alice');
       await fill('login_password_field', 'wrong');
       await tester.pump();
-      final signIn = find.byIcon(Icons.login);
+      final signIn = findGlyph(BCIcons.login);
       await tester.scrollUntilVisible(
         signIn,
         200,

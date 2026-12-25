@@ -57,6 +57,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// Faithful extraction of chat_list.dart's empty-room-list branch (the
 /// `_filter == BCChatFilter.all` case at chat_list.dart:1528-1548 at the
@@ -91,8 +93,8 @@ class _EmptyRoomListHarness extends StatelessWidget {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            Icons.chat_bubble_outline,
+                          BCIcon(
+                            BCIcons.chat,
                             size: 64,
                             color: theme.colorScheme.onSurfaceVariant,
                           ),

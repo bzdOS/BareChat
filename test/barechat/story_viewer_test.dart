@@ -15,6 +15,8 @@ import 'package:barechat/barechat/ui/widgets/stories_bar.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 Map<String, dynamic> fakeFile() => {
   'url': 'mxc://localhost/abc123',
@@ -255,7 +257,7 @@ void main() {
 
         expect(find.byKey(const Key('story-media-e2')), findsNothing);
         expect(find.byKey(const Key('story-media-e3')), findsOneWidget);
-        expect(find.byIcon(Icons.broken_image), findsNothing);
+        expect(findGlyph(BCIcons.imageOff), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );

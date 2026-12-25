@@ -42,6 +42,8 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// Faithful reproduction of the FIXED `_dayDivider` (chat_view.dart) pill,
 /// for the "Today" label case, parameterized on the same `wide` flag the
@@ -67,8 +69,8 @@ Widget _dayDividerPill(bool wide) {
             style: TextStyle(fontSize: wide ? 13 : 11),
           ),
           const SizedBox(width: 4),
-          Icon(
-            Icons.expand_more,
+          BCIcon(
+            BCIcons.chevD,
             key: const ValueKey('day_divider_icon'),
             size: wide ? 14 : 12,
           ),
@@ -160,7 +162,7 @@ void main() {
       );
       expect(
         tester
-            .widget<Icon>(find.byKey(const ValueKey('day_divider_icon')))
+            .widget<BCIcon>(find.byKey(const ValueKey('day_divider_icon')))
             .size,
         12,
       );
@@ -180,7 +182,7 @@ void main() {
       );
       expect(
         tester
-            .widget<Icon>(find.byKey(const ValueKey('day_divider_icon')))
+            .widget<BCIcon>(find.byKey(const ValueKey('day_divider_icon')))
             .size,
         14,
       );

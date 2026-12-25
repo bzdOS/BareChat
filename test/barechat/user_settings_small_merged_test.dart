@@ -13,6 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -208,7 +210,7 @@ void main() {
           await pumpSettings(tester, entry['theme'] as ThemeData);
 
           expect(
-            find.byIcon(Icons.error_outline),
+            findGlyph(BCIcons.alert),
             findsNothing,
             reason: 'calm field must not carry the error icon',
           );
@@ -224,7 +226,7 @@ void main() {
       ).thenThrow(Exception('getOwnDisplayName failed: [500] boom'));
       await pumpSettings(tester, ThemeData.light());
 
-      expect(find.byIcon(Icons.error_outline), findsOneWidget);
+      expect(findGlyph(BCIcons.alert), findsOneWidget);
     });
   });
 

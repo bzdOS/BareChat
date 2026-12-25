@@ -12,6 +12,8 @@ import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/maybe_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// Diameter of the circle in logical pixels.
 const double videoNoteDiameter = 200;
@@ -196,8 +198,8 @@ class _VideoNoteBubbleState extends State<VideoNoteBubble> {
                       height: 32,
                       child: CircularProgressIndicator(strokeWidth: 3),
                     )
-                  : Icon(
-                      _errored ? Icons.error_outline : Icons.play_circle_fill,
+                  : BCIcon(
+                      _errored ? BCIcons.alert : BCIcons.playCircle,
                       size: 48,
                       // Fixed on purpose: white play glyph over a video thumbnail.
                       color: const Color(0xFFFFFFFF),

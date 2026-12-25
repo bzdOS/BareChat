@@ -7,6 +7,7 @@ import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/icon_map.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
 
 void main() {
   test('kFeatures is populated from features.xml with valid data', () {
@@ -74,15 +75,15 @@ void main() {
     for (final s in kSettings) {
       expect(
         bcIcon(s.icon),
-        isNot(equals(Icons.check)),
-        reason: 'settings icon ${s.icon} falls back to Icons.check',
+        isNot(equals(BCIcons.check)),
+        reason: 'settings icon ${s.icon} falls back to BCIcons.check',
       );
     }
     for (final f in kFeatures) {
       expect(
         bcIcon(f.icon),
-        isNot(equals(Icons.check)),
-        reason: 'feature icon ${f.icon} falls back to Icons.check',
+        isNot(equals(BCIcons.check)),
+        reason: 'feature icon ${f.icon} falls back to BCIcons.check',
       );
     }
   });

@@ -10,6 +10,8 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/barechat/ui/widgets/settings_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 class BCDownloadHistory extends StatefulWidget {
   const BCDownloadHistory({super.key});
@@ -102,7 +104,7 @@ class _BCDownloadHistoryState extends State<BCDownloadHistory> {
           if (_entries.isNotEmpty)
             IconButton(
               tooltip: l10n.clearDownloadHistory,
-              icon: const Icon(Icons.delete_sweep_outlined),
+              icon: const BCIcon(BCIcons.trashSweep),
               onPressed: _clearAll,
             ),
         ],
@@ -145,12 +147,12 @@ class _BCDownloadHistoryState extends State<BCDownloadHistory> {
                     children: [
                       IconButton(
                         tooltip: l10n.openFile,
-                        icon: const Icon(Icons.open_in_new),
+                        icon: const BCIcon(BCIcons.external),
                         onPressed: () => _open(entry),
                       ),
                       IconButton(
                         tooltip: l10n.removeFromHistory,
-                        icon: const Icon(Icons.close),
+                        icon: const BCIcon(BCIcons.x),
                         onPressed: () => _remove(entry),
                       ),
                     ],

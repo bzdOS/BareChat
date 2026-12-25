@@ -17,6 +17,8 @@ import 'package:barechat/barechat/ui/utils.dart' show BCSlider;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 class BCVideoPreview extends StatefulWidget {
   /// Exactly one of [videoUrl]/[videoFile] is expected — see
@@ -156,8 +158,8 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
           children: [
             for (final speed in _speeds)
               ListTile(
-                leading: Icon(
-                  speed == _speed ? Icons.check_circle : Icons.speed,
+                leading: BCIcon(
+                  speed == _speed ? BCIcons.checkCircle : BCIcons.gauge,
                   color: speed == _speed
                       ? Theme.of(ctx).colorScheme.primary
                       : null,
@@ -287,8 +289,8 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
                           children: [
                             IconButton(
                               tooltip: l10n.back,
-                              icon: const Icon(
-                                Icons.arrow_back,
+                              icon: const BCIcon(
+                                BCIcons.arrowL,
                                 color: Color(0xFFFFFFFF),
                               ),
                               onPressed: () => Navigator.of(context).maybePop(),
@@ -391,10 +393,10 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
                                       tooltip: value.isPlaying
                                           ? l10n.pause
                                           : l10n.play,
-                                      icon: Icon(
+                                      icon: BCIcon(
                                         value.isPlaying
-                                            ? Icons.pause
-                                            : Icons.play_arrow,
+                                            ? BCIcons.pause
+                                            : BCIcons.play,
                                         color: const Color(0xFFFFFFFF),
                                         size: 32,
                                       ),
@@ -402,8 +404,8 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
                                     ),
                                     TextButton.icon(
                                       onPressed: _pickSpeed,
-                                      icon: const Icon(
-                                        Icons.speed,
+                                      icon: const BCIcon(
+                                        BCIcons.gauge,
                                         color: Color(0xFFFFFFFF),
                                       ),
                                       label: Text(
@@ -433,8 +435,8 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
                   Center(
                     child: IconButton(
                       tooltip: l10n.play,
-                      icon: const Icon(
-                        Icons.play_circle_fill,
+                      icon: const BCIcon(
+                        BCIcons.playCircle,
                         color: Color(0xB3FFFFFF),
                         size: 64,
                       ),
@@ -456,7 +458,7 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(Icons.error_outline, size: 48, color: Color(0x8AFFFFFF)),
+        const BCIcon(BCIcons.alert, size: 48, color: Color(0x8AFFFFFF)),
         const SizedBox(height: 8),
         Text(
           L10n.of(context).failedToLoadVideo,

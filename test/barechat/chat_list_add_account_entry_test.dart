@@ -16,6 +16,8 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../mocks/mock_matrix_backend.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -79,7 +81,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   }
 
-  Finder switchIcon() => find.byIcon(Icons.swap_horiz);
+  Finder switchIcon() => findGlyph(BCIcons.swapH);
 
   testWidgets('one account: switch icon opens the add-account route', (
     tester,

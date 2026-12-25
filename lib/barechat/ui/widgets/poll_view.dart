@@ -38,7 +38,7 @@ class BCPollView extends StatelessWidget {
           Row(
             children: [
               Icon(
-                Icons.poll,
+                Icons.poll_outlined,
                 size: 16,
                 color: theme.colorScheme.onSurfaceVariant,
               ),

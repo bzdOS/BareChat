@@ -17,6 +17,8 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 class BCRoomDirectory extends StatefulWidget {
   const BCRoomDirectory({super.key});
@@ -208,7 +210,7 @@ class _BCRoomDirectoryState extends State<BCRoomDirectory> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh),
+            icon: const BCIcon(BCIcons.refresh),
             tooltip: l10n.roomDirectoryReloadTooltip,
             onPressed: _refresh,
           ),
@@ -240,11 +242,11 @@ class _BCRoomDirectoryState extends State<BCRoomDirectory> {
                     textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
                       hintText: l10n.shareTargetSearchRoomsHint,
-                      prefixIcon: const Icon(Icons.search, size: 20),
+                      prefixIcon: const BCIcon(BCIcons.search, size: 20),
                       isDense: true,
                       suffixIcon: _query.isNotEmpty
                           ? IconButton(
-                              icon: const Icon(Icons.clear, size: 20),
+                              icon: const BCIcon(BCIcons.x, size: 20),
                               tooltip: l10n.clearSearch,
                               onPressed: () {
                                 _queryController.clear();
@@ -306,7 +308,7 @@ class _BCRoomDirectoryState extends State<BCRoomDirectory> {
                 TextField(
                   decoration: InputDecoration(
                     hintText: l10n.roomDirectoryServerHint,
-                    prefixIcon: const Icon(Icons.dns, size: 20),
+                    prefixIcon: const BCIcon(BCIcons.server, size: 20),
                     isDense: true,
                   ),
                   onSubmitted: (_) => _load(),
@@ -457,8 +459,8 @@ class _BCRoomDirectoryState extends State<BCRoomDirectory> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(
-                                Icons.search_off,
+                              BCIcon(
+                                BCIcons.searchOff,
                                 size: 40,
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -651,8 +653,8 @@ class _BCRoomDirectoryState extends State<BCRoomDirectory> {
                       ],
                       if (memberCount != null) ...[
                         const SizedBox(width: 6),
-                        Icon(
-                          Icons.people,
+                        BCIcon(
+                          BCIcons.users,
                           size: 14,
                           color: Theme.of(ctx).colorScheme.onSurfaceVariant,
                         ),
@@ -665,8 +667,8 @@ class _BCRoomDirectoryState extends State<BCRoomDirectory> {
                       ],
                       if (encrypted) ...[
                         const SizedBox(width: 4),
-                        Icon(
-                          Icons.lock_outline,
+                        BCIcon(
+                          BCIcons.lock,
                           size: 14,
                           color: Theme.of(ctx).colorScheme.onSurfaceVariant,
                         ),
@@ -675,8 +677,8 @@ class _BCRoomDirectoryState extends State<BCRoomDirectory> {
                         const SizedBox(width: 4),
                         Tooltip(
                           message: l10n.requiresSpaceMembershipTooltip,
-                          child: Icon(
-                            Icons.shield_outlined,
+                          child: BCIcon(
+                            BCIcons.shield,
                             size: 14,
                             color: Theme.of(ctx).colorScheme.onSurfaceVariant,
                           ),
@@ -734,7 +736,7 @@ class _BCRoomDirectoryState extends State<BCRoomDirectory> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.link),
+                    icon: const BCIcon(BCIcons.link),
                     tooltip: l10n.roomDirectoryCopyLinkTooltip,
                     onPressed: () {
                       Clipboard.setData(
@@ -757,8 +759,8 @@ class _BCRoomDirectoryState extends State<BCRoomDirectory> {
                       ),
                     )
                   else if (alreadyJoined)
-                    Icon(
-                      Icons.check,
+                    BCIcon(
+                      BCIcons.check,
                       color: Theme.of(ctx).colorScheme.onSurfaceVariant,
                     )
                   else

@@ -39,21 +39,24 @@ import 'package:barechat/barechat/ui/chat_view.dart';
 import 'package:barechat/barechat/ui/widgets/message_bubble.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 // Verbatim reproduction of the ListTile chat_view.dart's suggestion list
 // renders per `MentionSuggestion` (`_mentionKindIcon`/`_mentionKindPill`
 // inlined directly rather than via a private-method call, since those live
 // on `BCChatViewController`, which needs a live backend to construct).
-IconData _mentionKindIcon(MentionSuggestionKind kind) {
+BCGlyph _mentionKindIcon(MentionSuggestionKind kind) {
   switch (kind) {
     case MentionSuggestionKind.everyone:
-      return Icons.alternate_email;
+      return BCIcons.at;
     case MentionSuggestionKind.person:
-      return Icons.person_outline;
+      return BCIcons.user;
     case MentionSuggestionKind.room:
-      return Icons.chat_bubble_outline;
+      return BCIcons.chat;
     case MentionSuggestionKind.space:
-      return Icons.folder_outlined;
+      return BCIcons.fleet;
   }
 }
 
@@ -85,7 +88,7 @@ Widget _suggestionTile(
   final theme = Theme.of(context);
   return ListTile(
     dense: true,
-    leading: Icon(_mentionKindIcon(m.kind), size: 20),
+    leading: BCIcon(_mentionKindIcon(m.kind), size: 20),
     title: Text(m.label, overflow: TextOverflow.ellipsis),
     subtitle: m.sublabel != null
         ? Text(
@@ -336,9 +339,9 @@ void main() {
         expect(find.text('Space'), findsOneWidget);
 
         // Icons: distinct per kind.
-        expect(find.byIcon(Icons.person_outline), findsOneWidget);
-        expect(find.byIcon(Icons.chat_bubble_outline), findsOneWidget);
-        expect(find.byIcon(Icons.folder_outlined), findsOneWidget);
+        expect(findGlyph(BCIcons.user), findsOneWidget);
+        expect(findGlyph(BCIcons.chat), findsOneWidget);
+        expect(findGlyph(BCIcons.fleet), findsOneWidget);
 
         // Room/space subtitles (their alias) are shown; a person has none.
         expect(find.text('#general:example.org'), findsOneWidget);

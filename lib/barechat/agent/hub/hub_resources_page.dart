@@ -16,6 +16,8 @@ import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/widgets/hub/hub_widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// What the screen asks the plugin; null when it could not answer.
 typedef HubResourcesAsk =
@@ -181,7 +183,7 @@ class _HubResourcesPageState extends State<HubResourcesPage> {
               onChanged: _typed,
               decoration: InputDecoration(
                 isDense: true,
-                prefixIcon: const Icon(Icons.search),
+                prefixIcon: const BCIcon(BCIcons.search),
                 hintText: l10n.hubResourcesSearch,
               ),
             ),
@@ -271,8 +273,8 @@ class _HubResourcesPageState extends State<HubResourcesPage> {
                             ),
                             child: Row(
                               children: [
-                                Icon(
-                                  Icons.circle,
+                                BCIcon(
+                                  BCIcons.circle,
                                   size: 10,
                                   color: hubKindColor(context, item.kind),
                                 ),
@@ -310,7 +312,7 @@ class _HubResourcesPageState extends State<HubResourcesPage> {
                 identifier: HubOverviewIds.resourcesPrev,
                 button: true,
                 child: IconButton(
-                  icon: const Icon(Icons.chevron_left),
+                  icon: const BCIcon(BCIcons.chevL),
                   tooltip: MaterialLocalizations.of(context).previousPageTooltip,
                   onPressed: _offset == 0
                       ? null
@@ -324,7 +326,7 @@ class _HubResourcesPageState extends State<HubResourcesPage> {
                 identifier: HubOverviewIds.resourcesNext,
                 button: true,
                 child: IconButton(
-                  icon: const Icon(Icons.chevron_right),
+                  icon: const BCIcon(BCIcons.chevR),
                   tooltip: MaterialLocalizations.of(context).nextPageTooltip,
                   onPressed: _offset + items.length >= page.total
                       ? null

@@ -21,6 +21,9 @@
 // button.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
+import 'support/glyph_finder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -54,8 +57,8 @@ void main() {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Icons.error_outline,
+                BCIcon(
+                  BCIcons.alert,
                   size: 48,
                   color: theme.colorScheme.error,
                 ),
@@ -71,7 +74,7 @@ void main() {
                 const SizedBox(height: 8),
                 TextButton.icon(
                   onPressed: onRetry,
-                  icon: const Icon(Icons.refresh, size: 16),
+                  icon: const BCIcon(BCIcons.refresh, size: 16),
                   label: const Text('Retry'),
                 ),
               ],
@@ -82,7 +85,7 @@ void main() {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.forum, size: 48),
+              BCIcon(BCIcons.thread, size: 48),
               SizedBox(height: 8),
               Text('No messages yet — say hi!'),
             ],
@@ -125,7 +128,7 @@ void main() {
       messageArea(loading: false, loadError: null, onRetry: () {}),
     );
     expect(find.text('No messages yet — say hi!'), findsOneWidget);
-    expect(find.byIcon(Icons.error_outline), findsNothing);
+    expect(findGlyph(BCIcons.alert), findsNothing);
   });
 
   testWidgets(
@@ -136,7 +139,7 @@ void main() {
         messageArea(loading: true, loadError: 'some error', onRetry: () {}),
       );
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      expect(find.byIcon(Icons.error_outline), findsNothing);
+      expect(findGlyph(BCIcons.alert), findsNothing);
     },
   );
 }

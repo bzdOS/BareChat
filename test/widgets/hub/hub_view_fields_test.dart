@@ -22,6 +22,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../barechat/support/finders.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// The words drawn inside what [f] found.
 String _read(WidgetTester t, Finder f) => t
@@ -132,9 +133,9 @@ void main() {
     expect(_read(t, HubOverviewFinders.cardStatusByKey('t1')), 'Blocked');
     expect(
         t
-            .widget<Icon>(find.descendant(
+            .widget<BCIcon>(find.descendant(
               of: HubOverviewFinders.cardPriorityByKey('t1'),
-              matching: find.byType(Icon),
+              matching: find.byType(BCIcon),
               matchRoot: true,
             ))
             .semanticLabel,

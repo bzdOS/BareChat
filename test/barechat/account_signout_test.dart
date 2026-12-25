@@ -27,6 +27,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../mocks/mock_matrix_backend.dart';
 import 'support/finders.g.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -244,7 +246,7 @@ void main() {
       await pumpChatList(tester);
 
       // Open the account switcher sheet via the swap icon.
-      final switchButton = find.byIcon(Icons.swap_horiz);
+      final switchButton = findGlyph(BCIcons.swapH);
       await tester.tap(switchButton);
       await tester.pumpAndSettle();
 

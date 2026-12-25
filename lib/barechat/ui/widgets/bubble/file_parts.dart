@@ -20,6 +20,8 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/format.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/inputs.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 String extBadge(String? name) {
   if (name == null) return '';
@@ -153,17 +155,16 @@ extension BubbleFileParts on BCMessageBubbleInputs {
                             message:
                                 l10n?.chatViewFileTypeValueTooltip(mimeType) ??
                                 'File type: $mimeType',
-                            child: Icon(
-                              Icons
-                                  .insert_drive_file,
+                            child: BCIcon(
+                              BCIcons.file,
                               size: isMediaFile
                                   ? 28
                                   : null,
                               color: fileIconColor,
                             ),
                           )
-                        : Icon(
-                            Icons.insert_drive_file,
+                        : BCIcon(
+                            BCIcons.file,
                             size: isMediaFile
                                 ? 28
                                 : null,
@@ -187,9 +188,8 @@ extension BubbleFileParts on BCMessageBubbleInputs {
                               message:
                                   l10n?.chatViewFileTypeValueTooltip(mimeType) ??
                                   'File type: $mimeType',
-                              child: Icon(
-                                Icons
-                                    .insert_drive_file,
+                              child: BCIcon(
+                                BCIcons.file,
                                 size: isMediaFile
                                     ? 28
                                     : null,
@@ -197,9 +197,8 @@ extension BubbleFileParts on BCMessageBubbleInputs {
                                     fileIconColor,
                               ),
                             )
-                          : Icon(
-                              Icons
-                                  .insert_drive_file,
+                          : BCIcon(
+                              BCIcons.file,
                               size: isMediaFile
                                   ? 28
                                   : null,
@@ -295,8 +294,8 @@ extension BubbleFileParts on BCMessageBubbleInputs {
                               ),
                             ),
                           IconButton(
-                            icon: Icon(
-                              Icons.copy,
+                            icon: BCIcon(
+                              BCIcons.copy,
                               size: 14,
                               color: outgoing
                                   ? theme

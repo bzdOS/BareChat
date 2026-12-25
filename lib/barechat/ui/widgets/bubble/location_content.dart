@@ -19,6 +19,8 @@ import 'package:go_router/go_router.dart';
 // throughout this file for RTL/LTR text rendering).
 import 'package:url_launcher/url_launcher.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/inputs.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// OpenStreetMap URL for a Matrix geo-uri (e.g. 'geo:lat,lon'), or the
 /// OSM homepage when the uri can't be parsed.
@@ -73,7 +75,7 @@ class _BeaconInfoContent extends StatelessWidget {
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.location_off_outlined, size: 16, color: mutedColor),
+          BCIcon(BCIcons.mapPinOff, size: 16, color: mutedColor),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
@@ -92,7 +94,7 @@ class _BeaconInfoContent extends StatelessWidget {
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.location_off_outlined, size: 16, color: mutedColor),
+          BCIcon(BCIcons.mapPinOff, size: 16, color: mutedColor),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
@@ -113,8 +115,8 @@ class _BeaconInfoContent extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(
-          Icons.location_on,
+        BCIcon(
+          BCIcons.mapPin,
           size: 16,
           color: outgoing ? color : BCPalette.of(context).red,
         ),
@@ -192,7 +194,7 @@ class _LocationContent extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.location_on, color: theme.colorScheme.primary),
+                  BCIcon(BCIcons.mapPin, color: theme.colorScheme.primary),
                   const SizedBox(width: 8),
                   Flexible(
                     child: Column(
@@ -239,7 +241,7 @@ class _LocationContent extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
-                                Icons.zoom_in,
+                                Icons.zoom_in_outlined,
                                 size: 14,
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -264,7 +266,7 @@ class _LocationContent extends StatelessWidget {
                           'Open in maps app',
                       child: IconButton(
                         icon: Icon(
-                          Icons.navigation,
+                          Icons.navigation_outlined,
                           size: 18,
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -289,8 +291,8 @@ class _LocationContent extends StatelessWidget {
                           l10n?.chatViewCopyCoordinatesAction ??
                           'Copy coordinates',
                       child: IconButton(
-                        icon: Icon(
-                          Icons.copy,
+                        icon: BCIcon(
+                          BCIcons.copy,
                           size: 18,
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -324,7 +326,7 @@ class _LocationContent extends StatelessWidget {
                           'Copy location label',
                       child: IconButton(
                         icon: Icon(
-                          Icons.edit_location_alt,
+                          Icons.edit_location_alt_outlined,
                           size: 18,
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -461,8 +463,8 @@ extension BubbleLocationContent on BCMessageBubbleInputs {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Icons.circle,
+                BCIcon(
+                  BCIcons.circle,
                   size: 8,
                   color: outgoing
                       ? theme.colorScheme.onPrimary

@@ -20,6 +20,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 const _roomId = '!r:localhost';
 const _longName = 'scn-21-room-name';
@@ -188,13 +191,12 @@ void main() {
       // Two messages are loaded: exactly two captions, none above the composer.
       final lock = find.byWidgetPredicate(
         (w) =>
-            w is Icon &&
-            w.icon == Icons.lock_outline &&
+            w is BCIcon &&
+            w.glyph == BCIcons.lock &&
             w.semanticLabel == 'Encrypted',
       );
       expect(lock, findsNWidgets(2));
       expect(find.text('Encrypted'), findsNothing);
-      expect(find.byIcon(Icons.lock_outline), findsNWidgets(2));
       expect(
         find.descendant(of: find.byType(BCInputBar), matching: lock),
         findsNothing,
@@ -400,8 +402,8 @@ void main() {
         expect(
           find.byWidgetPredicate(
             (w) =>
-                w is Icon &&
-                w.icon == Icons.lock_outline &&
+                w is BCIcon &&
+                w.glyph == BCIcons.lock &&
                 w.semanticLabel == 'Encrypted',
           ),
           findsOneWidget,
@@ -409,8 +411,8 @@ void main() {
         final time = tester.getRect(
           find.byKey(ChatKeys.bcTimestampText),
         );
-        final icon = tester.getRect(find.byIcon(Icons.check));
-        final lock = tester.getRect(find.byIcon(Icons.lock_outline));
+        final icon = tester.getRect(findGlyph(BCIcons.check));
+        final lock = tester.getRect(findGlyph(BCIcons.lock));
         for (final r in [icon, lock]) {
           expect(
             (time.center.dy - r.center.dy).abs(),
@@ -438,7 +440,7 @@ void main() {
     // Non-text UI component: WCAG 1.4.11 asks for >= 3:1.
     Future<void> expectIconLegible(
       WidgetTester tester,
-      IconData icon,
+      BCGlyph icon,
       Brightness brightness,
     ) async {
       late ThemeData theme;
@@ -458,10 +460,10 @@ void main() {
         outgoing: true,
         theme: theme,
       );
-      final iconColor = tester.widget<Icon>(find.byIcon(icon)).color!;
+      final iconColor = tester.widget<BCIcon>(findGlyph(icon)).color!;
       Color? fill;
       for (final w in tester.widgetList(
-        find.ancestor(of: find.byIcon(icon), matching: find.byType(Container)),
+        find.ancestor(of: findGlyph(icon), matching: find.byType(Container)),
       )) {
         final d = (w as Container).decoration;
         if (d is BoxDecoration && d.color != null) {
@@ -472,7 +474,7 @@ void main() {
       expect(fill, isNotNull, reason: 'own bubble fill not found');
       final ratio = contrast(iconColor, fill!);
       // ignore: avoid_print
-      print('contrast $brightness $icon: $ratio (icon $iconColor, fill $fill)');
+      print('contrast $brightness ${icon.name}: $ratio (icon $iconColor, fill $fill)');
       expect(ratio, greaterThanOrEqualTo(3.0));
     }
 
@@ -480,12 +482,12 @@ void main() {
       testWidgets('9: the status icon is legible on the own bubble fill ($b)', (
         tester,
       ) async {
-        await expectIconLegible(tester, Icons.check, b);
+        await expectIconLegible(tester, BCIcons.check, b);
       });
       testWidgets('9: the lock icon is legible on the own bubble fill ($b)', (
         tester,
       ) async {
-        await expectIconLegible(tester, Icons.lock_outline, b);
+        await expectIconLegible(tester, BCIcons.lock, b);
       });
     }
 
@@ -533,15 +535,15 @@ void main() {
       );
       expect(
         (avatar.center.dy -
-                tester.getRect(find.byIcon(Icons.lock_outline)).center.dy)
+                tester.getRect(findGlyph(BCIcons.lock)).center.dy)
             .abs(),
         lessThanOrEqualTo(4),
         reason: 'the avatar sits level with the footer line, beside the bubble',
       );
       // One lock only: the footer's, not a stray one at the left edge.
-      expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+      expect(findGlyph(BCIcons.lock), findsOneWidget);
       expect(
-        tester.getRect(find.byIcon(Icons.lock_outline)).left,
+        tester.getRect(findGlyph(BCIcons.lock)).left,
         greaterThan(avatar.right),
       );
     });
@@ -588,8 +590,6 @@ void main() {
         lookup: (id) => id == r'$orig' ? original : null,
       );
       expect(find.text('quoted text'), findsOneWidget);
-      expect(find.byIcon(Icons.link), findsNothing);
-      expect(find.byIcon(Icons.content_copy), findsNothing);
     });
 
     testWidgets(

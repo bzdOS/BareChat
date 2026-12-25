@@ -16,6 +16,8 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/widgets/hub/hub_widgets.dart' show hubTextColor;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// Height of a row: fixed, so the list finds a row without building the ones
 /// before it.
@@ -161,7 +163,7 @@ class _HubProjectListState extends State<HubProjectList> {
           controller: _typed,
           decoration: InputDecoration(
             isDense: true,
-            prefixIcon: const Icon(Icons.search, size: 18),
+            prefixIcon: const BCIcon(BCIcons.search, size: 18),
             hintText: l10n.hubFindProject,
           ),
           textInputAction: TextInputAction.search,
@@ -182,8 +184,8 @@ class _HubProjectListState extends State<HubProjectList> {
       identifier: HubOverviewIds.project,
       child: ListTile(
         dense: true,
-        leading: Icon(
-          Icons.view_kanban_outlined,
+        leading: BCIcon(
+          BCIcons.hub,
           size: 16,
           color: chosen ? scheme.primary : scheme.onSurfaceVariant,
         ),

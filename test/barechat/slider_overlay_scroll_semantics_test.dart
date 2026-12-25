@@ -19,13 +19,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/semantics_update_spy.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 Widget _row() => Row(
   children: [
-    IconButton(icon: const Icon(Icons.play_arrow), onPressed: () {}),
+    IconButton(icon: const BCIcon(BCIcons.play), onPressed: () {}),
     withTooltipBoundary(Tooltip(
       message: 'Mute',
-      child: IconButton(icon: const Icon(Icons.volume_up), onPressed: () {}),
+      child: IconButton(icon: const BCIcon(BCIcons.volume), onPressed: () {}),
     )),
     withTooltipBoundary(Tooltip(
       message: 'Volume: 50%',
@@ -35,7 +37,7 @@ Widget _row() => Row(
         child: withTooltipBoundary(BCSlider(value: 0.5, onChanged: (_) {})),
       ),
     )),
-    IconButton(icon: const Icon(Icons.speed), onPressed: () {}),
+    IconButton(icon: const BCIcon(BCIcons.gauge), onPressed: () {}),
   ],
 );
 

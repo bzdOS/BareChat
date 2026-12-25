@@ -137,7 +137,7 @@ class HubMachinesPlate extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(Icons.account_tree_outlined, size: 16, color: p.acc2),
+            BCIcon(BCIcons.tree, size: 16, color: p.acc2),
             const SizedBox(width: 8),
             Expanded(
               child: Column(

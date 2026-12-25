@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 class _ThinBackend implements MatrixBackend {
   @override
@@ -76,8 +78,8 @@ void main() {
     }
 
     // Room options (overflow entry) must be present.
-    expect(find.byIcon(Icons.more_vert), findsOneWidget);
+    expect(findGlyph(BCIcons.moreV), findsOneWidget);
     // Moved actions must NOT be directly in the header row as IconButton.
-    expect(find.widgetWithIcon(IconButton, Icons.phone), findsNothing);
+    expect(find.ancestor(of: findGlyph(BCIcons.handset), matching: find.byType(IconButton)), findsNothing);
   });
 }

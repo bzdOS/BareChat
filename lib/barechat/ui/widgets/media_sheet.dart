@@ -87,7 +87,7 @@ class BCMediaSheet extends StatelessWidget {
               identifier: ChatIds.attachSheetCamera,
               child: ListTile(
                 key: ChatKeys.attachSheetCamera,
-                leading: const Icon(Icons.camera_alt),
+                leading: const BCIcon(BCIcons.camera),
                 title: Text(l10n?.attachSheetCamera ?? 'Camera'),
                 onTap: () {
                   Navigator.pop(context);
@@ -99,7 +99,7 @@ class BCMediaSheet extends StatelessWidget {
             identifier: ChatIds.attachSheetPhotos,
             child: ListTile(
               key: ChatKeys.attachSheetPhotos,
-              leading: const Icon(Icons.perm_media),
+              leading: const BCIcon(BCIcons.album),
               title: Text(l10n?.photos ?? 'Photos & Videos'),
               onTap: () {
                 Navigator.pop(context);
@@ -111,7 +111,7 @@ class BCMediaSheet extends StatelessWidget {
             identifier: ChatIds.attachSheetFiles,
             child: ListTile(
               key: ChatKeys.attachSheetFiles,
-              leading: const Icon(Icons.attach_file),
+              leading: const BCIcon(BCIcons.clip),
               title: Text(l10n?.files ?? 'Files'),
               onTap: () {
                 Navigator.pop(context);
@@ -124,7 +124,7 @@ class BCMediaSheet extends StatelessWidget {
               identifier: ChatIds.attachSheetLocation,
               child: ListTile(
                 key: ChatKeys.attachSheetLocation,
-                leading: const Icon(Icons.location_on),
+                leading: const BCIcon(BCIcons.mapPin),
                 title: Text(l10n?.location ?? 'Location'),
                 onTap: () {
                   Navigator.pop(context);
@@ -136,7 +136,7 @@ class BCMediaSheet extends StatelessWidget {
               identifier: ChatIds.attachSheetLiveLocation,
               child: ListTile(
                 key: ChatKeys.attachSheetLiveLocation,
-                leading: const Icon(Icons.location_history),
+                leading: const Icon(Icons.location_history_outlined),
                 title: Text(l10n?.chatViewLabelLiveLocation ?? 'Live Location'),
                 onTap: () {
                   Navigator.pop(context);
@@ -149,7 +149,7 @@ class BCMediaSheet extends StatelessWidget {
             identifier: ChatIds.attachSheetGif,
             child: ListTile(
               key: ChatKeys.attachSheetGif,
-              leading: const Icon(Icons.gif_box),
+              leading: const Icon(Icons.gif_box_outlined),
               title: Text(l10n?.gif ?? 'GIF'),
               onTap: () {
                 Navigator.pop(context);

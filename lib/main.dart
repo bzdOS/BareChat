@@ -69,6 +69,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// REQ-PLAT-013: usage text for the second verify bullet ("run the
 /// executable with an unrecognized flag; verify it prints a usage message
@@ -599,7 +601,7 @@ void installGlobalErrorHandling() {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.error_outline, color: BCTokens.light.red, size: 32),
+            BCIcon(BCIcons.alert, color: BCTokens.light.red, size: 32),
             const SizedBox(height: 8),
             Text(
               'Something went wrong displaying this.',

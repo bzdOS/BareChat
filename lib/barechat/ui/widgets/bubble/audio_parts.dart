@@ -16,6 +16,8 @@ import 'package:flutter/services.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/audio_player.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/file_parts.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/inputs.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 String _audioDuration(BCEvent event) {
   final info = event.content?['info'];
@@ -175,8 +177,8 @@ extension BubbleAudioParts on BCMessageBubbleInputs {
                     message:
                         l10n?.voiceMessage ??
                         'Voice message',
-                    child: Icon(
-                      Icons.mic,
+                    child: BCIcon(
+                      BCIcons.mic,
                       size: 11,
                       color: outgoing
                           ? theme

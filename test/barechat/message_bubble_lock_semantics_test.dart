@@ -12,6 +12,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 void main() {
   setUpAll(() async {
@@ -59,7 +61,7 @@ void main() {
     await tester.pumpWidget(bubble(encrypted: true));
     await tester.pumpAndSettle();
 
-    expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+    expect(findGlyph(BCIcons.lock), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('Зашифровано')), findsOneWidget);
     expect(find.textContaining('Зашифровано'), findsNothing);
     expect(find.textContaining('Encrypted'), findsNothing);
@@ -71,7 +73,7 @@ void main() {
     await tester.pumpWidget(bubble(encrypted: false));
     await tester.pumpAndSettle();
 
-    expect(find.byIcon(Icons.lock_outline), findsNothing);
+    expect(findGlyph(BCIcons.lock), findsNothing);
     expect(find.bySemanticsLabel(RegExp('Зашифровано')), findsNothing);
     handle.dispose();
   });

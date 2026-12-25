@@ -15,6 +15,8 @@ import 'package:flutter/material.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatIds, ChatKeys;
 import 'package:barechat/barechat/ui/widgets/bubble/inputs.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/status_icon.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 extension BubbleDelivery on BCMessageBubbleInputs {
   /// Send state, retry and cancel upload of an own message.
@@ -173,8 +175,8 @@ extension BubbleDelivery on BCMessageBubbleInputs {
                   radius: 14,
                   child: Padding(
                     padding: const EdgeInsets.all(3),
-                    child: Icon(
-                      Icons.close,
+                    child: BCIcon(
+                      BCIcons.x,
                       size: 14,
                       semanticLabel: l10n?.chatViewCancelUpload ?? 'Cancel upload',
                       color: theme.colorScheme.onSurfaceVariant,

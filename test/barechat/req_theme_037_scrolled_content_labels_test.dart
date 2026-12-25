@@ -44,6 +44,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'support/semantics.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// Replicates scripts/check_ui_snapshot.py's own two classifications (see
 /// check_screen()'s "unlabeled actionable" / "tooltip-only" blocks) against a
@@ -114,7 +116,7 @@ void main() {
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.refresh),
+                  icon: const BCIcon(BCIcons.refresh),
                   tooltip: 'Refresh (Ctrl+R)',
                   onPressed: () {},
                 ),
@@ -123,7 +125,7 @@ void main() {
                   child: const SizedBox(
                     width: 48,
                     height: 48,
-                    child: Icon(Icons.close),
+                    child: BCIcon(BCIcons.x),
                   ),
                 ),
               ],

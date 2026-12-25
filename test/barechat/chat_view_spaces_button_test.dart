@@ -30,6 +30,8 @@ import 'package:barechat/barechat/app/app_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -42,7 +44,7 @@ void main() {
   // AppBar `leading` Row.
   Widget spacesButton(VoidCallback onNavigateBack) {
     return IconButton(
-      icon: const Icon(Icons.folder_outlined),
+      icon: const BCIcon(BCIcons.fleet),
       tooltip: 'Spaces',
       onPressed: () {
         AppState().requestFilterJump('spaces');

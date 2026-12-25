@@ -22,6 +22,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rfw/rfw.dart';
 
 import '../mocks/fake_hub_core.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 FakeHub _fleet() {
   final hub = FakeHub()..projects.clear();
@@ -164,8 +166,8 @@ void main() {
     hub.projects['p0'] = first;
     await t.pump(const Duration(seconds: 1));
     // a wide window keeps the new task field behind the open column's plus
-    if (find.byIcon(Icons.add).evaluate().isNotEmpty) {
-      await t.tap(find.byIcon(Icons.add));
+    if (findGlyph(BCIcons.plus).evaluate().isNotEmpty) {
+      await t.tap(findGlyph(BCIcons.plus));
       await t.pumpAndSettle();
     }
     await t.enterText(find.byType(TextField).last, 'one more');

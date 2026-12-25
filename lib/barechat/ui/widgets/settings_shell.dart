@@ -17,6 +17,8 @@ import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// purpose: from this window width the sections stand beside the page.
 const double settingsNavFrom = 1000;
@@ -43,16 +45,16 @@ class BCSettingsShell extends StatelessWidget {
     final l10n = L10n.of(context);
     final p = BCPalette.of(context);
     final wide = MediaQuery.sizeOf(context).width >= settingsNavFrom;
-    final sections = <(String, IconData, String)>[
-      ('', Icons.person_outline, l10n.chatViewProfileItem),
-      ('devices', Icons.devices, l10n.devices),
-      ('notifications', Icons.notifications_outlined, l10n.notifications),
-      ('backup', Icons.cloud_outlined, l10n.chatBackup),
-      ('theme', Icons.palette_outlined, l10n.appearanceLabel),
-      ('media', Icons.perm_media_outlined, l10n.mediaAndDisplay),
-      ('platform', Icons.desktop_windows, l10n.desktopSettings),
-      ('downloads', Icons.download_outlined, l10n.downloads),
-      ('app', Icons.tune, l10n.appSettingsTitle),
+    final sections = <(String, BCGlyph, String)>[
+      ('', BCIcons.user, l10n.chatViewProfileItem),
+      ('devices', BCIcons.devices, l10n.devices),
+      ('notifications', BCIcons.bell, l10n.notifications),
+      ('backup', BCIcons.cloud, l10n.chatBackup),
+      ('theme', BCIcons.palette, l10n.appearanceLabel),
+      ('media', BCIcons.album, l10n.mediaAndDisplay),
+      ('platform', BCIcons.monitor, l10n.desktopSettings),
+      ('downloads', BCIcons.download, l10n.downloads),
+      ('app', BCIcons.sliders, l10n.appSettingsTitle),
     ];
     // one shape at every width: the page keeps its state on a resize
     return Row(
@@ -106,7 +108,7 @@ class BCSettingsShell extends StatelessWidget {
     BuildContext context,
     BCPalette p,
     String route,
-    IconData icon,
+    BCGlyph icon,
     String label,
   ) {
     final selected = route == section;
@@ -126,7 +128,7 @@ class BCSettingsShell extends StatelessWidget {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(BCTokens.radiusButton),
               ),
-              leading: Icon(icon, size: 18),
+              leading: BCIcon(icon, size: 18),
               title: Text(
                 label,
                 style: TextStyle(

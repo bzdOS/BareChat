@@ -13,6 +13,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -58,7 +60,7 @@ void main() {
     await tester.tap(find.byType(FilledButton).first);
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
-    final hasError = find.byIcon(Icons.error_outline).evaluate().isNotEmpty;
+    final hasError = findGlyph(BCIcons.alert).evaluate().isNotEmpty;
     final hasConfirmed = find.textContaining('Verified:').evaluate().isNotEmpty;
     expect(hasError && hasConfirmed, isFalse);
     expect(hasError, isTrue);
@@ -76,7 +78,7 @@ void main() {
       expect(
         find.descendant(
           of: warning,
-          matching: find.byIcon(Icons.warning_amber_rounded),
+          matching: findGlyph(BCIcons.warn),
         ),
         findsOneWidget,
       );

@@ -15,6 +15,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 class _FakeVideo extends VideoPlayerPlatform {
   final calls = <String>[];
@@ -170,7 +172,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(fake.calls, contains('play'));
-    expect(find.byIcon(Icons.play_circle_fill), findsNothing);
+    expect(findGlyph(BCIcons.playCircle), findsNothing);
     await tester.tap(circle);
     await tester.pump(const Duration(milliseconds: 50));
     expect(fake.calls.last, 'pause');

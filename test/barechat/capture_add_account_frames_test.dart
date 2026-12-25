@@ -27,6 +27,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../mocks/mock_matrix_backend.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 const _sizes = <String, Size>{
   'phone': Size(390, 844),
@@ -155,7 +157,7 @@ void main() {
         const BCChatList(rooms: [], isLoggedIn: true),
         ['alice'],
       );
-      expect(find.byIcon(Icons.swap_horiz), findsOneWidget);
+      expect(findGlyph(BCIcons.swapH), findsOneWidget);
       await shoot(tester, '01-chatlist-entry-$label');
     });
 
@@ -181,7 +183,7 @@ void main() {
         const BCChatList(rooms: [], isLoggedIn: true),
         ['alice', 'bob'],
       );
-      await tester.tap(find.byIcon(Icons.swap_horiz));
+      await tester.tap(findGlyph(BCIcons.swapH));
       await tester.pumpAndSettle();
       expect(find.text('bob'), findsOneWidget);
       expect(find.widgetWithText(ListTile, 'Add account'), findsOneWidget);
@@ -197,7 +199,7 @@ void main() {
         const BCChatList(rooms: [], isLoggedIn: true),
         ['alice'],
       );
-      await tester.tap(find.byIcon(Icons.swap_horiz));
+      await tester.tap(findGlyph(BCIcons.swapH));
       await tester.pumpAndSettle();
       expect(find.byType(BCLogin), findsOneWidget);
       expect(find.byKey(LoginKeys.addAccountClose), findsOneWidget);

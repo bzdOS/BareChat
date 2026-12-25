@@ -160,7 +160,7 @@ void main() {
   });
 
   // REQ-PLAT-025: the device row's leading verified-state icon
-  // (Icons.verified_user / Icons.devices) had no Tooltip at all, while its
+  // (the verified and device icons) had no Tooltip at all, while its
   // siblings in the same tile (the "verified"/"report" icons in the title
   // Row, and the "current session" dot) all do. Same testability
   // constraint as deviceNameCollides above — driving this through the real

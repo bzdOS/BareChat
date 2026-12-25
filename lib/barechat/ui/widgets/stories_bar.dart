@@ -36,6 +36,8 @@ import 'package:barechat/barechat/ui/story_viewer.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:barechat/barechat/ui/utils.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// One entry of `storyFeed()`'s `authors` array.
 class StoryAuthor {
@@ -360,7 +362,7 @@ class _AddStorySlot extends StatelessWidget {
                           color: colorScheme.surfaceContainerHighest,
                           border: Border.all(color: colorScheme.outlineVariant),
                         ),
-                        child: Icon(Icons.add, color: colorScheme.primary),
+                        child: BCIcon(BCIcons.plus, color: colorScheme.primary),
                       ),
                     ),
                     const SizedBox(height: 4),

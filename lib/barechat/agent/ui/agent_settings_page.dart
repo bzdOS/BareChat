@@ -16,6 +16,8 @@ import 'package:barechat/barechat/ui/generated/keys.g.dart'
     show AgentSettingsIds, AgentSettingsKeys;
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/ui/utils.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// Per-provider API keys (one expandable row for every provider, saved keys
 /// only ever shown masked) and the agent's active provider, model and effort.
@@ -317,8 +319,8 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
             ),
           ),
         ),
-        leading: BCSettingsPlate(Icon(
-          masked == null ? Icons.key_off : Icons.key,
+        leading: BCSettingsPlate(BCIcon(
+          masked == null ? BCIcons.keyOff : BCIcons.key,
           size: 18,
           color: masked == null ? t.ink3 : t.amber,
         )),
@@ -417,6 +419,7 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
             child: withSemanticsId(
               AgentSettingsIds.agentProviderSelect,
               DropdownButton<AgentProvider>(
+                icon: const BCIcon(BCIcons.chevD),
                 key: AgentSettingsKeys.agentProviderSelect,
                 value: _provider,
                 isExpanded: true,
@@ -473,6 +476,7 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
             child: withSemanticsId(
               AgentSettingsIds.agentEffortSelect,
               DropdownButton<AgentEffort>(
+                icon: const BCIcon(BCIcons.chevD),
                 key: AgentSettingsKeys.agentEffortSelect,
                 value: _effort,
                 isExpanded: true,
@@ -552,7 +556,7 @@ class _AgentSettingsPageState extends State<AgentSettingsPage> {
                     AgentSettingsIds.agentAccessRevoke,
                     IconButton(
                       key: AgentSettingsKeys.agentAccessRevoke(id),
-                      icon: const Icon(Icons.close),
+                      icon: const BCIcon(BCIcons.x),
                       tooltip: l10n.agentAccessRevoke(name),
                       onPressed: () => _revoke(id),
                     ),

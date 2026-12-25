@@ -15,6 +15,9 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 // --- message_bubble_sender_displayname_test.dart ---
 Widget _bubble(String? display) {
@@ -192,11 +195,11 @@ void main() {
         await pump(tester, theme, true);
         // The visible word is gone; the lock keeps a screen-reader label.
         expect(find.text('Encrypted'), findsNothing);
-        final icon = tester.widget<Icon>(find.byIcon(Icons.lock_outline));
+        final icon = tester.widget<BCIcon>(findGlyph(BCIcons.lock));
         expect(icon.semanticLabel, 'Encrypted');
         // Design system 0.9: outgoing bubbles are soft-accent filled, so
         // content is drawn in the palette ink.
-        expect(icon.color, BCPalette.of(tester.element(find.byIcon(Icons.lock_outline))).ink);
+        expect(icon.color, BCPalette.of(tester.element(findGlyph(BCIcons.lock))).ink);
       });
 
       testWidgets('incoming Encrypted lock is unchanged ($name)', (
@@ -204,7 +207,7 @@ void main() {
       ) async {
         await pump(tester, theme, false);
         expect(find.text('Encrypted'), findsNothing);
-        final icon = tester.widget<Icon>(find.byIcon(Icons.lock_outline));
+        final icon = tester.widget<BCIcon>(findGlyph(BCIcons.lock));
         expect(icon.semanticLabel, 'Encrypted');
         expect(icon.color, theme.colorScheme.onSurfaceVariant);
       });

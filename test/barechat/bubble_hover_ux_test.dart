@@ -16,6 +16,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 
 import 'pump_until.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 int _n = 0;
 BCMessageBubble _bubble() => BCMessageBubble(
@@ -144,7 +146,7 @@ void main() {
     );
     expect(pill, findsOneWidget);
     final pillRect = t.getRect(pill);
-    final replyRect = t.getRect(find.byIcon(Icons.reply));
+    final replyRect = t.getRect(findGlyph(BCIcons.reply));
     final stackRect = t.getRect(find.byType(HoverReactionBar));
     // Not clipped: the pill lies inside the Stack that clips it, and the
     // reply icon plus its padding sits inside the pill's right end.

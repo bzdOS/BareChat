@@ -11,6 +11,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -301,7 +303,7 @@ void main() {
         'secret-pass',
       );
       await tester.pump();
-      final btn = find.byIcon(Icons.login);
+      final btn = findGlyph(BCIcons.login);
       await tester.scrollUntilVisible(
         btn,
         200,

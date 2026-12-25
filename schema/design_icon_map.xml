@@ -16,7 +16,8 @@ the outlined Material icon. The pass that replaces Icons.* reads this file.
   <icon material="add" pair="design" glyph="plus"/>
   <icon material="add_box_outlined" pair="none"/>
   <icon material="add_circle_outline" pair="draw" glyph="plusCircle"/>
-  <icon material="add_comment_outlined" pair="none"/>
+  <icon material="add_comment_outlined" pair="design" glyph="pencil"/>
+  <icon material="add_comment" pair="design" glyph="pencil"/>
   <icon material="add_photo_alternate_outlined" pair="none"/>
   <icon material="add_reaction" pair="draw" glyph="smilePlus"/>
   <icon material="add_reaction_outlined" pair="draw" glyph="smilePlus"/>
@@ -42,8 +43,8 @@ the outlined Material icon. The pass that replaces Icons.* reads this file.
   <icon material="autorenew" pair="design" glyph="refresh"/>
   <icon material="autorenew_outlined" pair="design" glyph="refresh"/>
   <icon material="backspace_outlined" pair="none"/>
-  <icon material="backup" pair="none"/>
-  <icon material="backup_outlined" pair="none"/>
+  <icon material="backup" pair="design" glyph="cloud"/>
+  <icon material="backup_outlined" pair="design" glyph="cloud"/>
   <icon material="badge" pair="draw" glyph="badge"/>
   <icon material="badge_outlined" pair="draw" glyph="badge"/>
   <icon material="balance_outlined" pair="design" glyph="scale"/>

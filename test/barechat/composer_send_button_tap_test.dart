@@ -10,6 +10,9 @@
 import 'package:barechat/barechat/ui/widgets/chat_input.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
+import 'support/finders.g.dart';
 
 void main() {
   testWidgets('tapping send with text calls onSend', (tester) async {
@@ -35,7 +38,7 @@ void main() {
     // Disabled while empty, like on the device before typing.
     expect(
       tester
-          .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.send))
+          .widget<IconButton>(ChatFinders.chatSendButtonByKey)
           .onPressed,
       isNull,
     );
@@ -46,12 +49,12 @@ void main() {
     // Typing rebuilds the button into the enabled state.
     expect(
       tester
-          .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.send))
+          .widget<IconButton>(ChatFinders.chatSendButtonByKey)
           .onPressed,
       isNotNull,
     );
 
-    await tester.tap(find.widgetWithIcon(IconButton, Icons.send));
+    await tester.tap(ChatFinders.chatSendButtonByKey);
     await tester.pump();
     expect(
       sends,
@@ -86,8 +89,8 @@ void main() {
       );
 
       // The control is the send icon, not the microphone.
-      expect(find.widgetWithIcon(IconButton, Icons.mic), findsNothing);
-      await tester.tap(find.widgetWithIcon(IconButton, Icons.send));
+      expect(find.ancestor(of: findGlyph(BCIcons.mic), matching: find.byType(IconButton)), findsNothing);
+      await tester.tap(ChatFinders.chatSendButtonByKey);
       await tester.pump();
       expect(sends, 1, reason: 'a captionless attachment must be sendable');
       expect(voices, 0, reason: 'must not start a recording');

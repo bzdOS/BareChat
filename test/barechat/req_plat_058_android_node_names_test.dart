@@ -66,6 +66,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 import 'support/semantics.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -199,7 +201,7 @@ void main() {
                 child: Tooltip(
                   message: 'Emoji and stickers',
                   child: IconButton(
-                    icon: const Icon(Icons.emoji_emotions_outlined),
+                    icon: const BCIcon(BCIcons.smile),
                     onPressed: () => tapped = true,
                   ),
                 ),
@@ -516,7 +518,7 @@ void main() {
         // Re-open for the next command, and put the selection back.
         ctrl.text = 'hello';
         ctrl.selection = const TextSelection(baseOffset: 0, extentOffset: 5);
-        await tester.tap(find.byIcon(Icons.text_fields));
+        await tester.tap(find.byIcon(Icons.text_fields_outlined));
         await tester.pumpAndSettle();
       }
     });

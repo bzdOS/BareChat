@@ -62,6 +62,8 @@ import 'package:go_router/go_router.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show SpacesSidebarIds, SpacesSidebarKeys;
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/maybe_l10n.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// The hierarchy content itself: a scrollable tree of the user's top-level
 /// joined spaces, each expandable in place to reveal its direct children.
@@ -398,8 +400,8 @@ class _SpaceTreeRow extends StatelessWidget {
                             minHeight: 22,
                           ),
                           tooltip: toggleTooltip,
-                          icon: Icon(
-                            expanded ? Icons.expand_more : Icons.chevron_right,
+                          icon: BCIcon(
+                            expanded ? BCIcons.chevD : BCIcons.chevR,
                           ),
                           onPressed: onToggle,
                         ),
@@ -631,7 +633,7 @@ class _BCSpacesRailShellState extends State<BCSpacesRailShell> {
               key: SpacesSidebarKeys.railCollapseButton,
               tooltip: (maybeL10n(context)?.hideSpacesSidebarTooltip ?? 'Hide spaces sidebar'),
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              icon: const Icon(Icons.first_page, size: 18),
+              icon: const Icon(Icons.first_page_outlined, size: 18),
               onPressed: () {
                 AppState().setBool(SettingKeys.spacesSidebar, false);
                 // This widget doesn't listen to AppState notifications (it

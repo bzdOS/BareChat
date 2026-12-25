@@ -20,6 +20,8 @@ import 'package:barechat/barechat/ui/widgets/bubble/inputs.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/permalink.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/reactions.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/system_bodies.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 extension BubbleContextMenu on BCMessageBubbleInputs {
   /// Desktop right-click context menu at the cursor (FC #2870).
@@ -29,7 +31,7 @@ extension BubbleContextMenu on BCMessageBubbleInputs {
       PopupMenuItem(
         value: 'reply',
         child: ListTile(
-          leading: Icon(Icons.reply),
+          leading: BCIcon(BCIcons.reply),
           title: Text(l10n?.reply ?? 'Reply'),
           dense: true,
         ),
@@ -37,7 +39,7 @@ extension BubbleContextMenu on BCMessageBubbleInputs {
       PopupMenuItem(
         value: 'react',
         child: ListTile(
-          leading: Icon(Icons.emoji_emotions_outlined),
+          leading: BCIcon(BCIcons.smile),
           title: Text(l10n?.chatViewReactAction ?? 'React'),
           dense: true,
         ),
@@ -45,7 +47,7 @@ extension BubbleContextMenu on BCMessageBubbleInputs {
       PopupMenuItem(
         value: 'replyprivate',
         child: ListTile(
-          leading: Icon(Icons.lock_outline),
+          leading: BCIcon(BCIcons.lock),
           title: Text(l10n?.chatViewReplyPrivatelyTooltip ?? 'Reply privately'),
           dense: true,
         ),
@@ -53,7 +55,7 @@ extension BubbleContextMenu on BCMessageBubbleInputs {
       PopupMenuItem(
         value: 'copy',
         child: ListTile(
-          leading: Icon(Icons.copy),
+          leading: BCIcon(BCIcons.copy),
           title: Text(l10n?.copy ?? 'Copy'),
           dense: true,
         ),
@@ -62,7 +64,7 @@ extension BubbleContextMenu on BCMessageBubbleInputs {
         PopupMenuItem(
           value: 'copymention',
           child: ListTile(
-            leading: Icon(Icons.alternate_email),
+            leading: BCIcon(BCIcons.at),
             title: Text(l10n?.memberListCopyMention ?? 'Copy mention'),
             dense: true,
           ),
@@ -71,7 +73,7 @@ extension BubbleContextMenu on BCMessageBubbleInputs {
         PopupMenuItem(
           value: 'copysender',
           child: ListTile(
-            leading: Icon(Icons.person),
+            leading: BCIcon(BCIcons.user),
             title: Text(
               l10n?.chatViewCopySenderNameAction ?? 'Copy sender name',
             ),
@@ -82,7 +84,7 @@ extension BubbleContextMenu on BCMessageBubbleInputs {
         PopupMenuItem(
           value: 'copysenderid',
           child: ListTile(
-            leading: Icon(Icons.alternate_email_outlined),
+            leading: BCIcon(BCIcons.at),
             title: Text(l10n?.chatViewCopySenderIdAction ?? 'Copy sender ID'),
             dense: true,
           ),
@@ -91,7 +93,7 @@ extension BubbleContextMenu on BCMessageBubbleInputs {
         PopupMenuItem(
           value: 'open',
           child: ListTile(
-            leading: Icon(Icons.open_in_new),
+            leading: BCIcon(BCIcons.external),
             title: Text(l10n?.open ?? 'Open'),
             dense: true,
           ),
@@ -100,7 +102,7 @@ extension BubbleContextMenu on BCMessageBubbleInputs {
         PopupMenuItem(
           value: 'copyurl',
           child: ListTile(
-            leading: Icon(Icons.copy),
+            leading: BCIcon(BCIcons.copy),
             title: Text(l10n?.chatViewCopyImageUrlAction ?? 'Copy image URL'),
             dense: true,
           ),
@@ -108,7 +110,7 @@ extension BubbleContextMenu on BCMessageBubbleInputs {
       PopupMenuItem(
         value: 'permalink',
         child: ListTile(
-          leading: Icon(Icons.link),
+          leading: BCIcon(BCIcons.link),
           title: Text(l10n?.chatViewPermalinkAction ?? 'Permalink'),
           dense: true,
         ),
@@ -116,7 +118,7 @@ extension BubbleContextMenu on BCMessageBubbleInputs {
       PopupMenuItem(
         value: 'profile',
         child: ListTile(
-          leading: Icon(Icons.person),
+          leading: BCIcon(BCIcons.user),
           title: Text(l10n?.chatViewViewProfileAction ?? 'View profile'),
           dense: true,
         ),
@@ -124,7 +126,7 @@ extension BubbleContextMenu on BCMessageBubbleInputs {
       PopupMenuItem(
         value: 'pin',
         child: ListTile(
-          leading: Icon(Icons.push_pin),
+          leading: BCIcon(BCIcons.pin),
           title: Text(l10n?.chatViewPinUnpinItem ?? 'Pin/Unpin'),
           dense: true,
         ),
@@ -132,7 +134,7 @@ extension BubbleContextMenu on BCMessageBubbleInputs {
       PopupMenuItem(
         value: 'source',
         child: ListTile(
-          leading: Icon(Icons.code),
+          leading: BCIcon(BCIcons.code),
           title: Text(l10n?.chatViewViewSourceAction ?? 'View source'),
           dense: true,
         ),
@@ -140,7 +142,7 @@ extension BubbleContextMenu on BCMessageBubbleInputs {
       PopupMenuItem(
         value: 'forward',
         child: ListTile(
-          leading: Icon(Icons.forward),
+          leading: BCIcon(BCIcons.forward),
           title: Text(l10n?.forward ?? 'Forward'),
           dense: true,
         ),
@@ -152,7 +154,7 @@ extension BubbleContextMenu on BCMessageBubbleInputs {
           // mobile long-press sheet (showActionSheet above) — a media message's
           // edit only ever changes its caption, never the attachment.
           child: ListTile(
-            leading: const Icon(Icons.edit),
+            leading: const BCIcon(BCIcons.pencil),
             title: Text(
               kMediaEditMsgTypes.contains(event.messageType)
                   ? l10n?.chatViewEditCaptionAction ?? 'Edit caption'
@@ -165,7 +167,7 @@ extension BubbleContextMenu on BCMessageBubbleInputs {
         PopupMenuItem(
           value: 'hideForMe',
           child: ListTile(
-            leading: const Icon(Icons.visibility_off_outlined),
+            leading: const BCIcon(BCIcons.eyeOff),
             title: Text(l10n?.chatViewHideForMeAction ?? 'Delete for me'),
             dense: true,
           ),
@@ -174,7 +176,7 @@ extension BubbleContextMenu on BCMessageBubbleInputs {
         PopupMenuItem(
           value: 'delete',
           child: ListTile(
-            leading: Icon(Icons.delete_outline),
+            leading: BCIcon(BCIcons.trash),
             title: Text(l10n?.delete ?? 'Delete'),
             dense: true,
           ),

@@ -26,6 +26,8 @@ import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 
 import 'pump_until.dart';
 import 'support/finders.g.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 class _FakeFilePicker extends FilePicker {
   _FakeFilePicker(this.result);
@@ -175,7 +177,7 @@ void main() {
       await pickFilesViaAttachSheet(tester);
 
       final sendButton = tester.widget<IconButton>(
-        find.widgetWithIcon(IconButton, Icons.send),
+        ChatFinders.chatSendButtonByKey,
       );
       expect(sendButton.onPressed, isNotNull);
     });
@@ -200,7 +202,7 @@ void main() {
       await pickFilesViaAttachSheet(tester);
       expect(find.byType(BCPendingFilesBar), findsOneWidget);
 
-      await tester.tap(find.widgetWithIcon(IconButton, Icons.send));
+      await tester.tap(ChatFinders.chatSendButtonByKey);
       await tester.pump();
 
       expect(find.byType(BCPendingFilesBar), findsNothing);

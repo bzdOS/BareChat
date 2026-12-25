@@ -63,6 +63,8 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show StoryComposerIds, StoryComposerKeys;
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// Converts a drag/tap's local position within a preview box of [boxSize]
 /// into normalized 0.0–1.0 coordinates, top-left anchored, clamped to the
@@ -324,8 +326,8 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.auto_stories_outlined,
+            BCIcon(
+              BCIcons.book,
               size: 64,
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
@@ -353,8 +355,8 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.auto_stories,
+            BCIcon(
+              BCIcons.book,
               size: 64,
               color: Theme.of(context).colorScheme.primary,
             ),
@@ -364,7 +366,7 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
             if (_cameraSupported) ...[
               withSemanticsId(StoryComposerIds.storyPickCamera, FilledButton.icon(
                 key: StoryComposerKeys.storyPickCamera,
-                icon: const Icon(Icons.camera_alt),
+                icon: const BCIcon(BCIcons.camera),
                 label: Text(l10n.takePhoto),
                 onPressed: () =>
                     _pickMedia(isVideo: false, source: ImageSource.camera),
@@ -373,7 +375,7 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
             ],
             withSemanticsId(StoryComposerIds.storyPickPhoto, OutlinedButton.icon(
               key: StoryComposerKeys.storyPickPhoto,
-              icon: const Icon(Icons.photo_library),
+              icon: const Icon(Icons.photo_library_outlined),
               label: Text(l10n.choosePhoto),
               onPressed: () =>
                   _pickMedia(isVideo: false, source: ImageSource.gallery),
@@ -381,7 +383,7 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
             const SizedBox(height: 8),
             withSemanticsId(StoryComposerIds.storyPickVideo, OutlinedButton.icon(
               key: StoryComposerKeys.storyPickVideo,
-              icon: const Icon(Icons.videocam),
+              icon: const BCIcon(BCIcons.video),
               label: Text(l10n.chooseVideo),
               onPressed: () =>
                   _pickMedia(isVideo: true, source: ImageSource.gallery),
@@ -401,7 +403,7 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.videocam, color: Color(0xB3FFFFFF), size: 64),
+          const BCIcon(BCIcons.video, color: Color(0xB3FFFFFF), size: 64),
           const SizedBox(height: 8),
           Text(
             L10n.of(context).videoReadyToPost,

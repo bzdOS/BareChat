@@ -25,6 +25,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../mocks/mock_matrix_backend.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -182,7 +184,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(pos.maxScrollExtent - pos.pixels, lessThan(60));
     // The last control of the page (sign out) is reachable at the bottom.
-    expect(find.byIcon(Icons.logout), findsWidgets);
+    expect(findGlyph(BCIcons.logout), findsWidgets);
     await drain(tester);
   });
 
@@ -266,14 +268,14 @@ void main() {
           find.ancestor(of: add, matching: find.byType(OutlinedButton)),
         )
         .dx;
-    Finder plate(IconData icon) => find.ancestor(
-      of: find.byIcon(icon),
+    Finder plate(BCGlyph icon) => find.ancestor(
+      of: findGlyph(icon),
       matching: find.byType(BCSettingsPlate),
     );
-    final lang = plate(Icons.language);
+    final lang = plate(BCIcons.globe);
     await tester.scrollUntilVisible(lang, -300, scrollable: scrollable());
     expect(tester.getTopLeft(lang).dx, closeTo(left, 1));
-    final pwIcon = plate(Icons.password);
+    final pwIcon = plate(BCIcons.key);
     await tester.scrollUntilVisible(pwIcon, 300, scrollable: scrollable());
     expect(tester.getTopLeft(pwIcon).dx, closeTo(left, 1));
     await drain(tester);

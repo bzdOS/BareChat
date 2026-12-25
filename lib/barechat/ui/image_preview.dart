@@ -10,6 +10,8 @@ import 'package:barechat/barechat/features/motion_prefs.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 class _Image extends StatefulWidget {
   final String? url;
@@ -30,7 +32,7 @@ class _ImageState extends State<_Image> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.broken_image, size: 48, color: Color(0x8AFFFFFF)),
+            const BCIcon(BCIcons.imageOff, size: 48, color: Color(0x8AFFFFFF)),
             const SizedBox(height: 8),
             Text(
               Localizations.of<L10n>(context, L10n)?.imagePreviewFailedToLoad ??
@@ -321,22 +323,22 @@ class _BCImagePreviewState extends State<BCImagePreview>
           IconButton(
             tooltip: l10n?.rotate ?? 'Rotate',
             onPressed: _rotateImage,
-            icon: const Icon(Icons.rotate_right, color: Color(0xFFFFFFFF)),
+            icon: const Icon(Icons.rotate_right_outlined, color: Color(0xFFFFFFFF)),
           ),
           IconButton(
             tooltip: l10n?.imagePreviewZoomOut ?? 'Zoom out',
             onPressed: _scale > 0.5 ? () => _zoomBy(0.9) : null,
-            icon: const Icon(Icons.zoom_out, color: Color(0xFFFFFFFF)),
+            icon: const Icon(Icons.zoom_out_outlined, color: Color(0xFFFFFFFF)),
           ),
           IconButton(
             tooltip: l10n?.imagePreviewZoomIn ?? 'Zoom in',
             onPressed: _scale < 4.0 ? () => _zoomBy(1.1) : null,
-            icon: const Icon(Icons.zoom_in, color: Color(0xFFFFFFFF)),
+            icon: const Icon(Icons.zoom_in_outlined, color: Color(0xFFFFFFFF)),
           ),
           IconButton(
             tooltip: l10n?.imagePreviewCopyUrl ?? 'Copy URL',
             onPressed: _copyUrl,
-            icon: const Icon(Icons.copy, color: Color(0xFFFFFFFF)),
+            icon: const BCIcon(BCIcons.copy, color: Color(0xFFFFFFFF)),
           ),
           IconButton(
             tooltip: l10n?.imagePreviewSaveImage ?? 'Save image',
@@ -350,7 +352,7 @@ class _BCImagePreviewState extends State<BCImagePreview>
                       color: Color(0xFFFFFFFF),
                     ),
                   )
-                : const Icon(Icons.download, color: Color(0xFFFFFFFF)),
+                : const BCIcon(BCIcons.download, color: Color(0xFFFFFFFF)),
           ),
         ],
       ),

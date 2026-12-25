@@ -16,6 +16,8 @@ import 'package:flutter/widgets.dart';
 import 'package:rfw/rfw.dart';
 
 import 'hub_widgets.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// Semver version of the hub widget vocabulary. Single source of truth.
 const String hubWidgetSetVersion = '1.1.0';
@@ -150,7 +152,7 @@ Widget _columnHead(DataSource source, String label) {
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(
           children: [
-            Icon(collapsed ? Icons.chevron_right : Icons.expand_more, size: 18),
+            BCIcon(collapsed ? BCIcons.chevR : BCIcons.chevD, size: 18),
             const SizedBox(width: 4),
             Flexible(child: Text(words)),
           ],

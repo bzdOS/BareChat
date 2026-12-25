@@ -6,6 +6,8 @@ import 'package:barechat/barechat/ui/generated/keys.g.dart' show StartupErrorIds
 import 'package:barechat/barechat/ui/utils.dart' show confirmDialog, withSemanticsId;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 // START_STARTUP_ERROR_APP
 // purpose: full-screen start-up failure with Retry and, when [onReset] is given, a confirmed "sign out and reset local data" way out.
@@ -59,8 +61,8 @@ class StartupErrorApp extends StatelessWidget {
                  child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      storeKeyUnavailable ? Icons.lock_outline : Icons.error_outline,
+                    BCIcon(
+                      storeKeyUnavailable ? BCIcons.lock : BCIcons.alert,
                       size: 64,
                     ),
                     const SizedBox(height: 16),

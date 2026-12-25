@@ -19,6 +19,8 @@ import 'package:barechat/barechat/ui/widgets/dialogs.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 class BCBackupPage extends StatefulWidget {
   const BCBackupPage({super.key});
@@ -421,7 +423,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.cloud),
+                    const BCIcon(BCIcons.cloud),
                     const SizedBox(width: 8),
                     Flexible(child: Text(l10n.chatBackup)),
                   ],
@@ -441,12 +443,12 @@ class _BCBackupPageState extends State<BCBackupPage>
         actions: [
           IconButton(
             tooltip: l10n.backupKeyBackupTooltip,
-            icon: const Icon(Icons.backup_outlined),
+            icon: const BCIcon(BCIcons.cloud),
             onPressed: _showBackupHelp,
           ),
           IconButton(
             onPressed: _refresh,
-            icon: const Icon(Icons.refresh),
+            icon: const BCIcon(BCIcons.refresh),
             tooltip: l10n.backupRefreshStatusTooltip,
           ),
         ],
@@ -467,8 +469,8 @@ class _BCBackupPageState extends State<BCBackupPage>
                         padding: const EdgeInsets.all(12),
                         child: Row(
                           children: [
-                            Icon(
-                              Icons.error_outline,
+                            BCIcon(
+                              BCIcons.alert,
                               color: theme.colorScheme.onErrorContainer,
                             ),
                             const SizedBox(width: 8),
@@ -573,8 +575,8 @@ class _BCBackupPageState extends State<BCBackupPage>
                       l10n.backupHowItWorksTitle,
                       IconButton(
                         tooltip: l10n.backupHowItWorksTitle,
-                        icon: Icon(
-                          Icons.help_outline,
+                        icon: BCIcon(
+                          BCIcons.help,
                           size: 20,
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -597,8 +599,8 @@ class _BCBackupPageState extends State<BCBackupPage>
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(
-                                Icons.backup,
+                              BCIcon(
+                                BCIcons.cloud,
                                 size: 48,
                                 color: theme.colorScheme.primary,
                               ),
@@ -613,12 +615,12 @@ class _BCBackupPageState extends State<BCBackupPage>
                                           : (_serverBackupNotHere
                                                 ? l10n.backupOnServerOnlyLabel
                                                 : l10n.backupIsOffLabel)),
-                                child: Icon(
+                                child: BCIcon(
                                   _undetermined
-                                      ? Icons.help_outline
+                                      ? BCIcons.help
                                       : (_status?['enabled'] == true
-                                            ? Icons.verified_user
-                                            : Icons.backup_outlined),
+                                            ? BCIcons.shieldCheck
+                                            : BCIcons.cloud),
                                   size: 32,
                                   color: _undetermined
                                       ? theme.colorScheme.onSurfaceVariant
@@ -629,8 +631,8 @@ class _BCBackupPageState extends State<BCBackupPage>
                               )),
                               if (_status?['enabled'] == true) ...[
                                 const SizedBox(width: 8),
-                                Icon(
-                                  Icons.cloud_done,
+                                BCIcon(
+                                  BCIcons.cloudDone,
                                   size: 32,
                                   color: theme.colorScheme.primary,
                                 ),
@@ -721,13 +723,13 @@ class _BCBackupPageState extends State<BCBackupPage>
                                               .withValues(alpha: 0.12),
                                     side: BorderSide.none,
                                     avatar: _status?['enabled'] == true
-                                        ? Icon(
-                                            Icons.check_circle,
+                                        ? BCIcon(
+                                            BCIcons.checkCircle,
                                             size: 14,
                                             color: BCPalette.of(context).acc,
                                           )
-                                        : Icon(
-                                            Icons.pause_circle_outline,
+                                        : BCIcon(
+                                            BCIcons.pauseCircle,
                                             size: 14,
                                             color: theme
                                                 .colorScheme
@@ -889,8 +891,8 @@ class _BCBackupPageState extends State<BCBackupPage>
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(
-                                    Icons.verified_user,
+                                  BCIcon(
+                                    BCIcons.shieldCheck,
                                     size: 16,
                                     color: theme.colorScheme.primary,
                                   ),
@@ -996,7 +998,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                                 )
                               : FilledButton.icon(
                                   onPressed: _restoreBackup,
-                                  icon: const Icon(Icons.lock_open),
+                                  icon: const BCIcon(BCIcons.lockOpen),
                                   label: Text(l10n.backupRestoreButton),
                                 ),
                         ),
@@ -1100,8 +1102,8 @@ class _BCBackupPageState extends State<BCBackupPage>
                     ),
                     child: Row(
                       children: [
-                        Icon(
-                          Icons.key,
+                        BCIcon(
+                          BCIcons.key,
                           size: 18,
                           color: theme.colorScheme.primary,
                         ),
@@ -1164,8 +1166,8 @@ class _BCBackupPageState extends State<BCBackupPage>
                           const SizedBox(height: 8),
                           Row(
                             children: [
-                              Icon(
-                                Icons.check_circle,
+                              BCIcon(
+                                BCIcons.checkCircle,
                                 size: 18,
                                 color: BCPalette.of(context).acc,
                               ),
@@ -1177,8 +1179,8 @@ class _BCBackupPageState extends State<BCBackupPage>
                             const SizedBox(height: 8),
                             Row(
                               children: [
-                                Icon(
-                                  Icons.check_circle,
+                                BCIcon(
+                                  BCIcons.checkCircle,
                                   size: 18,
                                   color: BCPalette.of(context).acc,
                                 ),
@@ -1207,8 +1209,8 @@ class _BCBackupPageState extends State<BCBackupPage>
                           ]) ...[
                             Row(
                               children: [
-                                Icon(
-                                  Icons.check_circle,
+                                BCIcon(
+                                  BCIcons.checkCircle,
                                   size: 18,
                                   color: BCPalette.of(context).acc,
                                 ),
@@ -1256,7 +1258,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                       FilledButton.icon(
                         key: BackupKeys.backupEnable,
                         onPressed: _enable,
-                        icon: const Icon(Icons.lock),
+                        icon: const BCIcon(BCIcons.lock),
                         label: Text(l10n.backupEnableButton),
                       ),
                     ),
@@ -1324,7 +1326,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                     message: l10n.backupSetupCrossSigningDeviceTooltip,
                     child: OutlinedButton.icon(
                       onPressed: _busy ? null : _bootstrapCrossSigning,
-                      icon: const Icon(Icons.verified_user),
+                      icon: const BCIcon(BCIcons.shieldCheck),
                       label: Text(l10n.devicesSetupCrossSigningTitle),
                     ),
                   )),
@@ -1384,7 +1386,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                       OutlinedButton.icon(
                         key: BackupKeys.backupShowKey,
                         onPressed: _showKeptKey,
-                        icon: const Icon(Icons.visibility),
+                        icon: const BCIcon(BCIcons.eye),
                         label: Text(l10n.backupShowKeyButton),
                       ),
                     ),
@@ -1394,7 +1396,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                       OutlinedButton.icon(
                         key: BackupKeys.backupCopyKey,
                         onPressed: _copyKeptKey,
-                        icon: const Icon(Icons.copy),
+                        icon: const BCIcon(BCIcons.copy),
                         label: Text(l10n.backupCopyKeyButton),
                       ),
                     ),
@@ -1404,7 +1406,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                       OutlinedButton.icon(
                         key: BackupKeys.backupKeySaved,
                         onPressed: _confirmKeySaved,
-                        icon: const Icon(Icons.done),
+                        icon: const BCIcon(BCIcons.check),
                         label: Text(l10n.backupKeySavedButton),
                       ),
                     ),
@@ -1424,7 +1426,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                     OutlinedButton.icon(
                       key: BackupKeys.backupCheckKey,
                       onPressed: _busy ? null : _checkRecoveryKey,
-                      icon: const Icon(Icons.check_circle_outline),
+                      icon: const BCIcon(BCIcons.checkCircle),
                       label: Text(l10n.backupTestKeyButton),
                     ),
                   ),
@@ -1434,7 +1436,7 @@ class _BCBackupPageState extends State<BCBackupPage>
                     OutlinedButton.icon(
                       key: BackupKeys.backupNewKey,
                       onPressed: _busy ? null : _createNewKey,
-                      icon: const Icon(Icons.key_off),
+                      icon: const BCIcon(BCIcons.keyOff),
                       label: Text(l10n.backupNewKeyButton),
                     ),
                   ),

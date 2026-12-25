@@ -9,6 +9,8 @@ import 'package:barechat/barechat/ui/widgets/recent_files_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -172,7 +174,7 @@ void main() {
     unawaited(openPicker(tester));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.close));
+    await tester.tap(findGlyph(BCIcons.x));
     await tester.pumpAndSettle();
 
     expect(find.text('report.pdf'), findsNothing);

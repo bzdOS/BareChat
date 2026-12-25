@@ -23,6 +23,8 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// REQ-SMALL-002: members of [members] currently knocking (FC #152) — asked
 /// to join a restricted/knock-only room via chat_list.dart's "Request to
@@ -362,7 +364,7 @@ class BCMemberListState extends State<BCMemberList>
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.person_add),
+            icon: const BCIcon(BCIcons.userPlus),
             tooltip: l10n.memberListInviteByID,
             onPressed: _inviteUser,
           ),
@@ -399,7 +401,7 @@ class BCMemberListState extends State<BCMemberList>
                     child: TextField(
                       decoration: InputDecoration(
                         hintText: l10n.memberListSearchMembers,
-                        prefixIcon: const Icon(Icons.search, size: 20),
+                        prefixIcon: const BCIcon(BCIcons.search, size: 20),
                         isDense: true,
                       ),
                       onChanged: (v) => setState(() => _query = v),
@@ -453,8 +455,8 @@ class BCMemberListState extends State<BCMemberList>
                                   message:
                                       l10n.memberListApproveInvitesThemToJoin,
                                   child: IconButton(
-                                    icon: const Icon(
-                                      Icons.check_circle_outline,
+                                    icon: const BCIcon(
+                                      BCIcons.checkCircle,
                                     ),
                                     onPressed: () =>
                                         _approveKnock(knocker.userId),
@@ -463,7 +465,7 @@ class BCMemberListState extends State<BCMemberList>
                                 Tooltip(
                                   message: l10n.memberListRejectThisRequest,
                                   child: IconButton(
-                                    icon: const Icon(Icons.cancel_outlined),
+                                    icon: const BCIcon(BCIcons.xCircle),
                                     onPressed: () =>
                                         _rejectKnock(knocker.userId),
                                   ),
@@ -686,7 +688,7 @@ class BCMemberListState extends State<BCMemberList>
               ),
               const SizedBox(height: 16),
               ListTile(
-                leading: const Icon(Icons.forum),
+                leading: const BCIcon(BCIcons.thread),
                 title: Text(l10n.chatViewDirectMessage),
                 onTap: () async {
                   Navigator.pop(ctx);
@@ -703,7 +705,7 @@ class BCMemberListState extends State<BCMemberList>
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.copy),
+                leading: const BCIcon(BCIcons.copy),
                 title: Text(l10n.memberListCopyUserId),
                 onTap: () {
                   Clipboard.setData(ClipboardData(text: member.userId));
@@ -714,7 +716,7 @@ class BCMemberListState extends State<BCMemberList>
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.badge),
+                leading: const BCIcon(BCIcons.badge),
                 title: Text(l10n.memberListCopyDisplayName),
                 onTap: () {
                   Clipboard.setData(ClipboardData(text: displayName));
@@ -725,7 +727,7 @@ class BCMemberListState extends State<BCMemberList>
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.alternate_email),
+                leading: const BCIcon(BCIcons.at),
                 title: Text(l10n.memberListCopyMention),
                 onTap: () {
                   Clipboard.setData(ClipboardData(text: '@${member.userId}'));
@@ -743,7 +745,7 @@ class BCMemberListState extends State<BCMemberList>
               // (the requirement's own "for themselves or for another
               // contact" wording).
               ListTile(
-                leading: const Icon(Icons.edit_outlined),
+                leading: const BCIcon(BCIcons.pencil),
                 title: Text(l10n.memberListSetNickname),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -763,7 +765,7 @@ class BCMemberListState extends State<BCMemberList>
               Tooltip(
                 message: l10n.memberListRemoveFromTheRoom,
                 child: ListTile(
-                  leading: const Icon(Icons.block),
+                  leading: const BCIcon(BCIcons.block),
                   title: Text(l10n.memberListKick),
                   onTap: () {
                     Navigator.pop(ctx);
@@ -821,7 +823,7 @@ class BCMemberListState extends State<BCMemberList>
             // to take an arbitrary target user (see devices_page.dart's
             // otherUserId param and _targetUserId getter).
             ListTile(
-              leading: const Icon(Icons.verified_user_outlined),
+              leading: const BCIcon(BCIcons.shieldCheck),
               title: Text(l10n.memberListVerifyDevices),
               subtitle: Text(l10n.memberListCompareEmojiToEstablishTrust),
               onTap: () {
@@ -841,7 +843,7 @@ class BCMemberListState extends State<BCMemberList>
             // just the dedicated "Join requests" section above.
             if (member.membership == 'knock') ...[
               ListTile(
-                leading: const Icon(Icons.check_circle_outline),
+                leading: const BCIcon(BCIcons.checkCircle),
                 title: Text(l10n.memberListApproveRequestToJoin),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -849,7 +851,7 @@ class BCMemberListState extends State<BCMemberList>
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.cancel_outlined),
+                leading: const BCIcon(BCIcons.xCircle),
                 title: Text(l10n.memberListRejectRequest),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -858,7 +860,7 @@ class BCMemberListState extends State<BCMemberList>
               ),
             ],
             ListTile(
-              leading: const Icon(Icons.admin_panel_settings),
+              leading: const BCIcon(BCIcons.shieldUser),
               title: Text(l10n.makeAdmin),
               onTap: () {
                 Navigator.pop(ctx);
@@ -866,7 +868,7 @@ class BCMemberListState extends State<BCMemberList>
               },
             ),
             ListTile(
-              leading: const Icon(Icons.manage_accounts),
+              leading: const Icon(Icons.manage_accounts_outlined),
               title: Text(l10n.makeModerator),
               onTap: () {
                 Navigator.pop(ctx);
@@ -876,7 +878,7 @@ class BCMemberListState extends State<BCMemberList>
             Tooltip(
               message: l10n.memberListRemoveFromTheRoom,
               child: ListTile(
-                leading: const Icon(Icons.block),
+                leading: const BCIcon(BCIcons.block),
                 title: Text(l10n.memberListKick),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -888,7 +890,7 @@ class BCMemberListState extends State<BCMemberList>
               MemberListIds.ignoreUser,
               ListTile(
                 key: MemberListKeys.ignoreUser,
-                leading: const Icon(Icons.do_not_disturb),
+                leading: const BCIcon(BCIcons.block),
                 title: Text(l10n.devicesIgnoreButton),
                 onTap: () async {
                   Navigator.pop(ctx);
@@ -904,7 +906,7 @@ class BCMemberListState extends State<BCMemberList>
               MemberListIds.unignoreUser,
               ListTile(
                 key: MemberListKeys.unignoreUser,
-                leading: const Icon(Icons.notifications_active),
+                leading: const BCIcon(BCIcons.bell),
                 title: Text(l10n.memberListUnignore),
                 onTap: () async {
                   Navigator.pop(ctx);
@@ -919,7 +921,7 @@ class BCMemberListState extends State<BCMemberList>
             Tooltip(
               message: l10n.memberListBanFromTheRoom,
               child: ListTile(
-                leading: const Icon(Icons.gavel),
+                leading: const BCIcon(BCIcons.scale),
                 title: Text(l10n.memberListBan),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -928,7 +930,7 @@ class BCMemberListState extends State<BCMemberList>
               ),
             ),
             ListTile(
-              leading: const Icon(Icons.lock_open),
+              leading: const BCIcon(BCIcons.lockOpen),
               title: Text(l10n.memberListUnban),
               onTap: () {
                 Navigator.pop(ctx);

@@ -10,6 +10,8 @@ import 'dart:io';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 Future<Object?> _pump(WidgetTester tester, Widget child) async {
   await tester.pumpWidget(
@@ -46,7 +48,7 @@ void main() {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              IconButton(onPressed: () {}, icon: const Icon(Icons.add)),
+              IconButton(onPressed: () {}, icon: const BCIcon(BCIcons.plus)),
               const SizedBox(width: 100, child: Text('name')),
             ],
           ),

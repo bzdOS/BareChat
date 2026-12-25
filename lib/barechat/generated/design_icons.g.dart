@@ -8,7 +8,10 @@ class BCGlyph {
   final String name;
   final Path Function() stroke;
   final Path Function()? fill;
-  const BCGlyph(this.name, this.stroke, [this.fill]);
+
+  /// Turned over under right-to-left: the icon points along the text.
+  final bool mirrored;
+  const BCGlyph(this.name, this.stroke, [this.fill, this.mirrored = false]);
 }
 
 abstract final class BCIcons {
@@ -53,19 +56,19 @@ abstract final class BCIcons {
   static const search = BCGlyph('search', _searchStroke);
   static const plus = BCGlyph('plus', _plusStroke);
   static const minus = BCGlyph('minus', _minusStroke);
-  static const send = BCGlyph('send', _sendStroke);
+  static const send = BCGlyph('send', _sendStroke, null, true);
   static const clip = BCGlyph('clip', _clipStroke);
   static const image = BCGlyph('image', _imageStroke);
   static const sticker = BCGlyph('sticker', _stickerStroke);
-  static const reply = BCGlyph('reply', _replyStroke);
+  static const reply = BCGlyph('reply', _replyStroke, null, true);
   static const thread = BCGlyph('thread', _threadStroke);
   static const more = BCGlyph('more', _moreStroke, _moreFill);
   static const x = BCGlyph('x', _xStroke);
   static const check = BCGlyph('check', _checkStroke);
-  static const chevR = BCGlyph('chevR', _chevRStroke);
+  static const chevR = BCGlyph('chevR', _chevRStroke, null, true);
   static const chevD = BCGlyph('chevD', _chevDStroke);
-  static const chevL = BCGlyph('chevL', _chevLStroke);
-  static const arrowR = BCGlyph('arrowR', _arrowRStroke);
+  static const chevL = BCGlyph('chevL', _chevLStroke, null, true);
+  static const arrowR = BCGlyph('arrowR', _arrowRStroke, null, true);
   static const refresh = BCGlyph('refresh', _refreshStroke);
   static const download = BCGlyph('download', _downloadStroke);
   static const copy = BCGlyph('copy', _copyStroke);
@@ -84,7 +87,7 @@ abstract final class BCIcons {
   static const flask = BCGlyph('flask', _flaskStroke);
   static const code = BCGlyph('code', _codeStroke);
   static const at = BCGlyph('at', _atStroke);
-  static const external = BCGlyph('external', _externalStroke);
+  static const external = BCGlyph('external', _externalStroke, null, true);
   static const info = BCGlyph('info', _infoStroke);
   static const battery = BCGlyph('battery', _batteryStroke, _batteryFill);
   static const hubd = BCGlyph('hubd', _hubdStroke);
@@ -106,10 +109,10 @@ abstract final class BCIcons {
   static const pin = BCGlyph('pin', _pinStroke);
   static const block = BCGlyph('block', _blockStroke);
   static const devices = BCGlyph('devices', _devicesStroke);
-  static const arrowL = BCGlyph('arrowL', _arrowLStroke);
+  static const arrowL = BCGlyph('arrowL', _arrowLStroke, null, true);
   static const arrowU = BCGlyph('arrowU', _arrowUStroke);
   static const arrowD = BCGlyph('arrowD', _arrowDStroke);
-  static const forward = BCGlyph('forward', _forwardStroke);
+  static const forward = BCGlyph('forward', _forwardStroke, null, true);
   static const cloud = BCGlyph('cloud', _cloudStroke);
   static const cloudOff = BCGlyph('cloudOff', _cloudOffStroke);
   static const mapPin = BCGlyph('mapPin', _mapPinStroke);
@@ -131,7 +134,7 @@ abstract final class BCIcons {
   static const hash = BCGlyph('hash', _hashStroke);
   static const upload = BCGlyph('upload', _uploadStroke);
   static const quote = BCGlyph('quote', _quoteStroke);
-  static const help = BCGlyph('help', _helpStroke, _helpFill);
+  static const help = BCGlyph('help', _helpStroke, _helpFill, true);
   static const keyOff = BCGlyph('keyOff', _keyOffStroke);
   static const envelopeDot = BCGlyph('envelopeDot', _envelopeDotStroke, _envelopeDotFill);
   static const envelopeCheck = BCGlyph('envelopeCheck', _envelopeCheckStroke);
@@ -150,7 +153,7 @@ abstract final class BCIcons {
   static const warn = BCGlyph('warn', _warnStroke, _warnFill);
   static const infinity = BCGlyph('infinity', _infinityStroke);
   static const checkbox = BCGlyph('checkbox', _checkboxStroke);
-  static const list = BCGlyph('list', _listStroke, _listFill);
+  static const list = BCGlyph('list', _listStroke, _listFill, true);
   static const moreV = BCGlyph('moreV', _moreVStroke, _moreVFill);
   static const starFill = BCGlyph('starFill', _starFillStroke, _starFillFill);
   static const cloudSync = BCGlyph('cloudSync', _cloudSyncStroke);
@@ -185,7 +188,7 @@ abstract final class BCIcons {
   static const lowPriority = BCGlyph('lowPriority', _lowPriorityStroke);
   static const motionOff = BCGlyph('motionOff', _motionOffStroke);
   static const corner = BCGlyph('corner', _cornerStroke);
-  static const textLines = BCGlyph('textLines', _textLinesStroke);
+  static const textLines = BCGlyph('textLines', _textLinesStroke, null, true);
   static const captions = BCGlyph('captions', _captionsStroke);
   static const folderLines = BCGlyph('folderLines', _folderLinesStroke);
   static const vibrate = BCGlyph('vibrate', _vibrateStroke);

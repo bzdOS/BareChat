@@ -17,6 +17,8 @@ import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 class BCShareTargetPage extends StatefulWidget {
   final List<SharedMediaFile> files;
@@ -169,7 +171,7 @@ class _BCShareTargetPageState extends State<BCShareTargetPage> {
         title: Semantics(header: true, child: Text(l10n.shareTargetPageTitle)),
         leading: IconButton(
           tooltip: l10n.cancel,
-          icon: const Icon(Icons.close),
+          icon: const BCIcon(BCIcons.x),
           onPressed: sending ? null : () => Navigator.of(context).maybePop(),
         ),
       ),
@@ -230,7 +232,7 @@ class _BCShareTargetPageState extends State<BCShareTargetPage> {
               autofocus: true,
               decoration: InputDecoration(
                 hintText: l10n.shareTargetSearchRoomsHint,
-                prefixIcon: const Icon(Icons.search),
+                prefixIcon: const BCIcon(BCIcons.search),
               ),
               onChanged: (v) => setState(() => _query = v),
             ),

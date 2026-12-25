@@ -8,6 +8,8 @@ import 'package:barechat/barechat/ui/widgets/emoji_data.dart';
 import 'package:barechat/barechat/ui/maybe_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 class BCEmojiPicker extends StatefulWidget {
   final void Function(String emoji) onSelected;
@@ -121,7 +123,7 @@ class BCEmojiPickerState extends State<BCEmojiPicker> {
           hintText: widget.reactionsOnly
               ? (maybeL10n(context)?.emojiPickerSearchReactionsHint ?? 'Search reactions...')
               : (maybeL10n(context)?.emojiPickerSearchEmojiHint ?? 'Search emoji...'),
-          prefixIcon: const Icon(Icons.search, size: 20),
+          prefixIcon: const BCIcon(BCIcons.search, size: 20),
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(vertical: 8),
         ),
@@ -193,7 +195,7 @@ class BCEmojiPickerState extends State<BCEmojiPicker> {
               Padding(
                 padding: const EdgeInsets.only(right: 4),
                 child: IconButton(
-                  icon: const Icon(Icons.close, size: 16),
+                  icon: const BCIcon(BCIcons.x, size: 16),
                   tooltip: (maybeL10n(context)?.emojiPickerClearRecent ?? 'Clear recent'),
                   visualDensity: VisualDensity.compact,
                   onPressed: () {
@@ -385,7 +387,7 @@ class BCEmojiPickerState extends State<BCEmojiPicker> {
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.close, size: 16),
+            icon: const BCIcon(BCIcons.x, size: 16),
             tooltip: (maybeL10n(context)?.chatViewHidePreviewLabel ?? 'Hide preview'),
             visualDensity: VisualDensity.compact,
             onPressed: () => setState(() => _previewDismissed = true),

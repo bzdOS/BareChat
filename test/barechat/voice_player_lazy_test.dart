@@ -15,6 +15,8 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 class _FakeGlobalAudioplayersPlatform
     extends GlobalAudioplayersPlatformInterface {
@@ -217,7 +219,7 @@ void main() {
   ) async {
     await t.pumpWidget(_app(_bubble(r'$d')));
     await settle(t);
-    expect(find.byIcon(Icons.play_arrow), findsOneWidget);
+    expect(findGlyph(BCIcons.play), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     // a never-ending indeterminate spinner would keep scheduling frames
     expect(t.binding.hasScheduledFrame, isFalse);

@@ -9,6 +9,8 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -30,50 +32,51 @@ void main() {
         home: Scaffold(
           appBar: AppBar(
             leading: IconButton(
-              icon: const Icon(Icons.arrow_back),
+              icon: const BCIcon(BCIcons.arrowL),
               onPressed: () {},
               tooltip: 'Back to rooms',
             ),
             title: const Text('Room Name'),
             actions: [
               IconButton(
-                icon: const Icon(Icons.search),
+                icon: const BCIcon(BCIcons.search),
                 onPressed: () {},
                 tooltip: 'Search messages (Ctrl+F)',
               ),
               IconButton(
-                icon: const Icon(Icons.phone),
+                icon: const BCIcon(BCIcons.handset),
                 onPressed: () {},
                 tooltip: 'Voice call',
               ),
               PopupMenuButton<String>(
+                icon: const BCIcon(BCIcons.moreV),
                 tooltip: 'Room options',
                 itemBuilder: (context) => [
                   PopupMenuItem(
                     value: 'toggle_favourite',
                     child: ListTile(
-                      leading: const Icon(Icons.favorite_border),
+                      leading: const BCIcon(BCIcons.star),
                       title: const Text('Add to favourites'),
                     ),
                   ),
                   PopupMenuItem(
                     value: 'toggle_header',
                     child: ListTile(
-                      leading: const Icon(Icons.unfold_less),
+                      leading: const BCIcon(BCIcons.unfoldLess),
                       title: const Text('Collapse header'),
                     ),
                   ),
                   PopupMenuItem(
                     value: 'select_messages',
                     child: ListTile(
-                      leading: const Icon(Icons.checklist),
+                      leading: const BCIcon(BCIcons.checklist),
                       title: const Text('Select messages'),
                     ),
                   ),
                   PopupMenuItem(
                     value: 'video_call',
                     child: ListTile(
-                      leading: const Icon(Icons.videocam),
+                      leading: const BCIcon(BCIcons.video),
                       title: const Text('Video call'),
                     ),
                   ),
@@ -81,21 +84,21 @@ void main() {
                   PopupMenuItem(
                     value: 'copy_room_name',
                     child: ListTile(
-                      leading: const Icon(Icons.copy),
+                      leading: const BCIcon(BCIcons.copy),
                       title: const Text('Copy room name'),
                     ),
                   ),
                   PopupMenuItem(
                     value: 'copy_room_link',
                     child: ListTile(
-                      leading: const Icon(Icons.link),
+                      leading: const BCIcon(BCIcons.link),
                       title: const Text('Copy room link'),
                     ),
                   ),
                   PopupMenuItem(
                     value: 'copy_user_id',
                     child: ListTile(
-                      leading: const Icon(Icons.person),
+                      leading: const BCIcon(BCIcons.user),
                       title: const Text('Copy my user ID'),
                     ),
                   ),
@@ -103,14 +106,14 @@ void main() {
                   PopupMenuItem(
                     value: 'room_settings',
                     child: ListTile(
-                      leading: const Icon(Icons.settings),
+                      leading: const BCIcon(BCIcons.gear),
                       title: const Text('Room settings'),
                     ),
                   ),
                   PopupMenuItem(
                     value: 'shortcuts',
                     child: ListTile(
-                      leading: const Icon(Icons.keyboard),
+                      leading: const BCIcon(BCIcons.keyboard),
                       title: const Text('Shortcuts'),
                       subtitle: const Text('Ctrl+Shift+?'),
                     ),
@@ -146,50 +149,51 @@ void main() {
         home: Scaffold(
           appBar: AppBar(
             leading: IconButton(
-              icon: const Icon(Icons.arrow_back),
+              icon: const BCIcon(BCIcons.arrowL),
               onPressed: () {},
               tooltip: 'Back to rooms',
             ),
             title: const Text('Room Name'),
             actions: [
               IconButton(
-                icon: const Icon(Icons.search),
+                icon: const BCIcon(BCIcons.search),
                 onPressed: () {},
                 tooltip: 'Search messages (Ctrl+F)',
               ),
               IconButton(
-                icon: const Icon(Icons.phone),
+                icon: const BCIcon(BCIcons.handset),
                 onPressed: () {},
                 tooltip: 'Voice call',
               ),
               PopupMenuButton<String>(
+                icon: const BCIcon(BCIcons.moreV),
                 tooltip: 'Room options',
                 itemBuilder: (context) => [
                   PopupMenuItem(
                     value: 'toggle_favourite',
                     child: ListTile(
-                      leading: const Icon(Icons.favorite_border),
+                      leading: const BCIcon(BCIcons.star),
                       title: const Text('Add to favourites'),
                     ),
                   ),
                   PopupMenuItem(
                     value: 'toggle_header',
                     child: ListTile(
-                      leading: const Icon(Icons.unfold_less),
+                      leading: const BCIcon(BCIcons.unfoldLess),
                       title: const Text('Collapse header'),
                     ),
                   ),
                   PopupMenuItem(
                     value: 'select_messages',
                     child: ListTile(
-                      leading: const Icon(Icons.checklist),
+                      leading: const BCIcon(BCIcons.checklist),
                       title: const Text('Select messages'),
                     ),
                   ),
                   PopupMenuItem(
                     value: 'video_call',
                     child: ListTile(
-                      leading: const Icon(Icons.videocam),
+                      leading: const BCIcon(BCIcons.video),
                       title: const Text('Video call'),
                     ),
                   ),
@@ -197,21 +201,21 @@ void main() {
                   PopupMenuItem(
                     value: 'copy_room_name',
                     child: ListTile(
-                      leading: const Icon(Icons.copy),
+                      leading: const BCIcon(BCIcons.copy),
                       title: const Text('Copy room name'),
                     ),
                   ),
                   PopupMenuItem(
                     value: 'copy_room_link',
                     child: ListTile(
-                      leading: const Icon(Icons.link),
+                      leading: const BCIcon(BCIcons.link),
                       title: const Text('Copy room link'),
                     ),
                   ),
                   PopupMenuItem(
                     value: 'copy_user_id',
                     child: ListTile(
-                      leading: const Icon(Icons.person),
+                      leading: const BCIcon(BCIcons.user),
                       title: const Text('Copy my user ID'),
                     ),
                   ),
@@ -219,14 +223,14 @@ void main() {
                   PopupMenuItem(
                     value: 'room_settings',
                     child: ListTile(
-                      leading: const Icon(Icons.settings),
+                      leading: const BCIcon(BCIcons.gear),
                       title: const Text('Room settings'),
                     ),
                   ),
                   PopupMenuItem(
                     value: 'shortcuts',
                     child: ListTile(
-                      leading: const Icon(Icons.keyboard),
+                      leading: const BCIcon(BCIcons.keyboard),
                       title: const Text('Shortcuts'),
                       subtitle: const Text('Ctrl+Shift+?'),
                     ),

@@ -161,15 +161,20 @@ def generate(xml):
         "  final String name;\n"
         "  final Path Function() stroke;\n"
         "  final Path Function()? fill;\n"
-        "  const BCGlyph(this.name, this.stroke, [this.fill]);\n"
+        "\n"
+        "  /// Turned over under right-to-left: the icon points along the text.\n"
+        "  final bool mirrored;\n"
+        "  const BCGlyph(this.name, this.stroke, [this.fill, this.mirrored = false]);\n"
         "}\n\n"
     ]
-    names, functions = [], []
+    names, functions, mirrored = [], [], set()
     for icon in root.findall("icon"):
         name = icon.get("name", "")
         if not re.fullmatch(r"[a-z][A-Za-z0-9]*", name) or name in names:
             raise ValueError("bad or repeated icon name %r" % name)
         names.append(name)
+        if icon.get("mirror") == "true":
+            mirrored.add(name)
         parts = {False: [], True: []}
         for el in icon:
             parts[filled(el)] += shape_calls(el)
@@ -183,8 +188,12 @@ def generate(xml):
     out.append("  static const double grid = %s;\n\n" % num(root.get("grid")))
     for name in names:
         has_fill = any("Path _%sFill()" % name in f for f in functions)
-        out.append("  static const %s = BCGlyph('%s', _%sStroke%s);\n"
-                   % (name, name, name, ", _%sFill" % name if has_fill else ""))
+        args = ["'%s'" % name, "_%sStroke" % name]
+        if has_fill or name in mirrored:
+            args.append("_%sFill" % name if has_fill else "null")
+        if name in mirrored:
+            args.append("true")
+        out.append("  static const %s = BCGlyph(%s);\n" % (name, ", ".join(args)))
     out.append("\n  static const List<BCGlyph> all = [\n")
     out += ["    %s,\n" % n for n in names]
     out.append("  ];\n}\n\n")

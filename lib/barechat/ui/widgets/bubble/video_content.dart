@@ -13,6 +13,8 @@ import 'package:flutter/material.dart';
 // collide with dart:ui/material's TextDirection (already used unqualified
 // throughout this file for RTL/LTR text rendering).
 import 'package:barechat/barechat/ui/widgets/bubble/video_platform.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// purpose: Video content in the timeline (REQ-MEDIA-009/011/018/040): shows
 /// the extracted poster frame at the video's own aspect ratio when the
@@ -81,8 +83,8 @@ class _VideoContentState extends State<VideoContent> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      Icons.videocam_outlined,
+                    BCIcon(
+                      BCIcons.video,
                       size: 28,
                       color: theme.colorScheme.primary,
                     ),
@@ -156,8 +158,8 @@ class _VideoContentState extends State<VideoContent> {
                             },
                           )
                         else
-                          Icon(
-                            Icons.videocam,
+                          BCIcon(
+                            BCIcons.video,
                             size: 32,
                             color: theme.colorScheme.primary.withValues(
                               alpha: 0.6,
@@ -167,8 +169,8 @@ class _VideoContentState extends State<VideoContent> {
                         // video thumbnail, whatever the theme.
                         Container(color: BCTokens.light.shadow.withValues(alpha: 66 / 255)),
                         Center(
-                          child: Icon(
-                            Icons.play_circle_fill,
+                          child: BCIcon(
+                            BCIcons.playCircle,
                             size: 48,
                             color: BCTokens.light.accInk,
                           ),

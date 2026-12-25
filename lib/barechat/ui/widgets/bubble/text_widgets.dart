@@ -10,6 +10,8 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/barechat/ui/maybe_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 // Prefixed: intl exports its own TextDirection, which would otherwise
 // collide with dart:ui/material's TextDirection (already used unqualified
 // throughout this file for RTL/LTR text rendering).
@@ -95,7 +97,7 @@ class CodeBlock extends StatelessWidget {
                   : (maybeL10n(context)?.messageCopyCodeBlockTooltip ?? 'Copy the code block'),
               child: TextButton.icon(
                 onPressed: () => _copy(context),
-                icon: const Icon(Icons.copy, size: 14),
+                icon: const BCIcon(BCIcons.copy, size: 14),
                 label: Text(l10n?.chatViewCopyCodeAction ?? 'Copy code'),
                 style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,

@@ -21,6 +21,8 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show UrlPreviewIds, UrlPreviewKeys;
 import 'package:barechat/barechat/ui/maybe_l10n.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// purpose: Cached OpenGraph metadata for a URL.
 class OGData {
@@ -226,7 +228,7 @@ class _BCUrlPreviewState extends State<BCUrlPreview> {
             top: 0,
             right: 0,
             child: IconButton(
-              icon: const Icon(Icons.copy, size: 14),
+              icon: const BCIcon(BCIcons.copy, size: 14),
               tooltip: (maybeL10n(context)?.imagePreviewCopyUrl ?? 'Copy URL'),
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints.tightFor(width: 28, height: 28),

@@ -22,6 +22,8 @@ import 'package:barechat/render/hub_view.dart';
 import 'package:barechat/widgets/hub/hub_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import '../../barechat/support/glyph_finder.dart';
 
 const String _fixtures = 'test/widgets/hub/fixtures';
 
@@ -93,7 +95,7 @@ void main() {
       );
       await t.pumpAndSettle();
       // the closed column comes folded
-      final folded = find.byIcon(Icons.chevron_right);
+      final folded = findGlyph(BCIcons.chevR);
       if (folded.evaluate().isNotEmpty) {
         await t.tap(folded);
         await t.pumpAndSettle();

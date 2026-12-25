@@ -1,5 +1,8 @@
 import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
+import 'package:barechat/barechat/ui/widgets/bc_state_icon.dart';
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -55,6 +58,56 @@ void main() {
       ),
     );
     expect(find.bySemanticsLabel('Encrypted'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('a forced larger box does not stretch the drawing', (t) async {
+    await t.pumpWidget(const MaterialApp(
+      home: Center(
+        child: SizedBox.square(dimension: 48, child: BCIcon(BCIcons.search, size: 18)),
+      ),
+    ));
+    final drawn = find.descendant(of: find.byType(BCIcon), matching: find.byType(CustomPaint));
+    expect(t.getSize(drawn), const Size(18, 18));
+    expect(t.getCenter(drawn), t.getCenter(find.byType(BCIcon)));
+  });
+
+  testWidgets('a directional glyph is turned over under right-to-left', (t) async {
+    Widget at(TextDirection d, BCGlyph g) => Directionality(
+      textDirection: d,
+      child: Center(child: BCIcon(g, color: const Color(0xFF000000))),
+    );
+    Theme themed(Widget w) => Theme(data: ThemeData(), child: w);
+    await t.pumpWidget(themed(at(TextDirection.ltr, BCIcons.arrowL)));
+    expect(find.byType(Transform), findsNothing);
+    await t.pumpWidget(themed(at(TextDirection.rtl, BCIcons.lock)));
+    expect(find.byType(Transform), findsNothing);
+    await t.pumpWidget(themed(at(TextDirection.rtl, BCIcons.arrowL)));
+    expect(t.widget<Transform>(find.byType(Transform)).transform.storage[0], -1);
+  });
+
+  testWidgets('a switched-on row icon is said, coloured and on a ground', (t) async {
+    final handle = t.ensureSemantics();
+    Widget row(bool on) => MaterialApp(
+      home: Center(child: BCStateIcon(on: on, child: const BCIcon(BCIcons.at))),
+    );
+    Color ground() => (t
+            .widget<DecoratedBox>(find.descendant(
+              of: find.byType(BCStateIcon),
+              matching: find.byType(DecoratedBox),
+            ))
+            .decoration as BoxDecoration)
+        .color!;
+    await t.pumpWidget(row(false));
+    final off = t.getSize(find.byType(BCStateIcon));
+    expect(ground().a, 0);
+    await t.pumpWidget(row(true));
+    expect(ground().a, 1);
+    expect(t.getSize(find.byType(BCStateIcon)), off);
+    expect(
+      t.getSemantics(find.byType(BCStateIcon)).getSemanticsData().flagsCollection.isToggled,
+      Tristate.isTrue,
+    );
     handle.dispose();
   });
 }

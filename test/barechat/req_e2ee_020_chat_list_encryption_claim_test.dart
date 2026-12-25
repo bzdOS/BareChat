@@ -8,7 +8,7 @@
 // Two independent failure directions, two tests:
 //
 // 1. False-positive claim — lib/barechat/ui/chat_list.dart:2069-2101 renders
-//    an unconditional `SliverToBoxAdapter` with `Icons.lock_outline` and the
+//    an unconditional `SliverToBoxAdapter` with `BCIcons.lock` and the
 //    literal text "Chats are encrypted end-to-end" underneath the room list,
 //    appended in the SAME `CustomScrollView` right after `_roomListSlivers`,
 //    with no `if` gating it on any room's `isEncrypted`. It renders

@@ -21,6 +21,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 class BCBugReportPage extends StatefulWidget {
   const BCBugReportPage({super.key});
@@ -168,7 +170,7 @@ class _BCBugReportPageState extends State<BCBugReportPage> {
         title: Semantics(header: true, child: Text(l10n.bugReportPageTitle)),
         actions: [
           IconButton(
-            icon: const Icon(Icons.list_alt),
+            icon: const Icon(Icons.list_alt_outlined),
             tooltip: l10n.bugReportBrowseExisting,
             onPressed: _browseExisting,
           ),
@@ -221,7 +223,7 @@ class _BCBugReportPageState extends State<BCBugReportPage> {
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: _copyToClipboard,
-                  icon: const Icon(Icons.copy),
+                  icon: const BCIcon(BCIcons.copy),
                   label: Text(l10n.bugReportCopyReportButton),
                 ),
               ),
@@ -229,7 +231,7 @@ class _BCBugReportPageState extends State<BCBugReportPage> {
               Expanded(
                 child: FilledButton.icon(
                   onPressed: _submit,
-                  icon: const Icon(Icons.open_in_new),
+                  icon: const BCIcon(BCIcons.external),
                   label: Text(l10n.bugReportOpenGithubIssueButton),
                 ),
               ),

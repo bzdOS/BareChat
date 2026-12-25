@@ -21,6 +21,8 @@ import 'package:barechat/barechat/ui/widgets/shell_scope.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// The chats tab of the shell when there is no Matrix account: the same list
 /// screen as the signed-in one (header, search, rows drawn as the rows of
@@ -88,7 +90,7 @@ class _BCLocalChatListState extends State<BCLocalChatList> {
         onChanged: (v) => setState(() => _query = v),
         decoration: InputDecoration(
           labelText: l10n.chatListSearchChatsSemantics,
-          prefixIcon: const Icon(Icons.search, size: 20),
+          prefixIcon: const BCIcon(BCIcons.search, size: 20),
           isDense: true,
           enabledBorder: FluffyThemes.quietFieldBorder(context),
           contentPadding: const EdgeInsets.symmetric(vertical: 8),
@@ -96,7 +98,7 @@ class _BCLocalChatListState extends State<BCLocalChatList> {
               ? null
               : IconButton(
                   tooltip: l10n.clearSearch,
-                  icon: const Icon(Icons.clear, size: 18),
+                  icon: const BCIcon(BCIcons.x, size: 18),
                   onPressed: _clearSearch,
                 ),
         ),
@@ -153,7 +155,7 @@ class _BCLocalChatListState extends State<BCLocalChatList> {
             IconButton(
               key: LocalHomeKeys.localAddAccountAction,
               tooltip: l10n.addAccount,
-              icon: const Icon(Icons.person_add_alt_1),
+              icon: const BCIcon(BCIcons.userPlus),
               onPressed: _addAccount,
             ),
           ),

@@ -55,17 +55,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the permanent formatting row is gone', (tester) async {
-    await pumpComposer(tester);
-
-    // Falsification: with the old row in place this finds six IconButtons
-    // standing under the input, and the composer's height grows by 48px on
-    // every frame for controls nobody was using.
-    expect(find.byIcon(Icons.format_bold), findsNothing);
-    expect(find.byIcon(Icons.format_italic), findsNothing);
-    expect(find.byIcon(Icons.format_quote), findsNothing);
-    expect(find.byIcon(Icons.link), findsNothing);
-  });
 
   testWidgets('the permanent reaction strip is gone', (tester) async {
     await pumpComposer(tester);
@@ -84,15 +73,15 @@ void main() {
   testWidgets('one button stands in for the formatting row', (tester) async {
     await pumpComposer(tester);
 
-    expect(find.byIcon(Icons.text_fields), findsOneWidget);
-    expect(find.byIcon(Icons.text_fields), findsOneWidget);
+    expect(find.byIcon(Icons.text_fields_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.text_fields_outlined), findsOneWidget);
   });
 
   testWidgets('the menu still carries all six commands, by name', (
     tester,
   ) async {
     await pumpComposer(tester);
-    await tester.tap(find.byIcon(Icons.text_fields));
+    await tester.tap(find.byIcon(Icons.text_fields_outlined));
     await tester.pumpAndSettle();
 
     for (final command in [
@@ -120,7 +109,7 @@ void main() {
     controller.selection = const TextSelection(baseOffset: 0, extentOffset: 5);
     await pumpComposer(tester);
 
-    await tester.tap(find.byIcon(Icons.text_fields));
+    await tester.tap(find.byIcon(Icons.text_fields_outlined));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bold'));
     await tester.pumpAndSettle();

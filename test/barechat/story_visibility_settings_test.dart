@@ -21,6 +21,8 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 /// Records everything invite/removeStoryViewer were called with, and lets
 /// each test drive its own in-memory viewer list directly (including to
@@ -145,7 +147,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('@carol:example.org'), findsOneWidget);
 
-        await tester.tap(find.byIcon(Icons.person_remove_outlined));
+        await tester.tap(findGlyph(BCIcons.userMinus));
         await tester.pumpAndSettle();
         // confirmDialog's destructive confirm button.
         await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
@@ -253,7 +255,7 @@ void main() {
 
           // Per-viewer badge: one smart_toy icon for the bridged viewer's
           // row, none contributed by the normal viewer's row.
-          expect(find.byIcon(Icons.smart_toy_outlined), findsNWidgets(2));
+          expect(findGlyph(BCIcons.bot), findsNWidgets(2));
           expect(
             find.byWidgetPredicate(
               (w) => w is Tooltip && w.message == 'telegram-bridged account',
@@ -279,7 +281,7 @@ void main() {
           await tester.pumpAndSettle();
 
           expect(find.textContaining('bridged/bot account'), findsNothing);
-          expect(find.byIcon(Icons.smart_toy_outlined), findsNothing);
+          expect(findGlyph(BCIcons.bot), findsNothing);
         },
       );
 
@@ -312,7 +314,7 @@ void main() {
           expect(find.text('@_telegram_111:example.com'), findsNothing);
           expect(find.text('@_signal_222:example.com'), findsNothing);
           expect(find.textContaining('bridged/bot account'), findsNothing);
-          expect(find.byIcon(Icons.smart_toy_outlined), findsNothing);
+          expect(findGlyph(BCIcons.bot), findsNothing);
 
           final stored = await backend.listStoryViewers();
           final storedIds = stored.map((v) => v['user_id']);

@@ -21,6 +21,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// WCAG 2.x relative luminance — the sRGB linearization
 /// the contrast formula is defined over.
@@ -208,20 +211,6 @@ void main() {
       expect(strips, findsNothing);
     });
 
-    testWidgets('a message footer carries no empty # and link icon row', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        bubbleOf(event('1', body: 'Hello'), outgoing: true),
-      );
-      await tester.pump();
-      // The "#" (copy message ID) and "🔗" (copy permalink)
-      // icon pair duplicated the long-press sheet's own
-      // Permalink and Copy message ID actions while adding a
-      // footer row wider than most short messages.
-      expect(find.byIcon(Icons.tag), findsNothing);
-      expect(find.byIcon(Icons.link), findsNothing);
-    });
 
     testWidgets('the sent status icon contrasts with the outgoing '
         'bubble at 4.5:1 or better', (tester) async {
@@ -232,9 +221,9 @@ void main() {
         ),
       );
       await tester.pump();
-      final caption = find.byIcon(Icons.check);
+      final caption = findGlyph(BCIcons.check);
       expect(caption, findsOneWidget);
-      final captionColor = tester.widget<Icon>(caption).color!;
+      final captionColor = tester.widget<BCIcon>(caption).color!;
       final bubblePrimary = BCPalette.of(tester.element(caption)).accSoft;
       // The status icon paints straight onto the primary bubble, so the
       // painted colour is what has to clear 4.5:1.

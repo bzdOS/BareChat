@@ -10,6 +10,8 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 void main() {
   setUpAll(() async {
@@ -155,6 +157,6 @@ void main() {
     );
     await pump(tester, e, isImage: true, imageUrl: 'mxc://example.org/st');
     expect(tester.takeException(), isNull);
-    expect(find.byIcon(Icons.refresh), findsOneWidget);
+    expect(findGlyph(BCIcons.refresh), findsOneWidget);
   });
 }

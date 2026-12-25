@@ -8,6 +8,8 @@ import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// The "Video message" tile, or nothing where the camera is unsupported
 /// (REQ-MEDIA-052: the action is absent, not broken).
@@ -24,7 +26,7 @@ class VideoNoteAttachTile extends StatelessWidget {
       ChatIds.attachVideoNote,
       ListTile(
         key: ChatKeys.attachVideoNote,
-        leading: const Icon(Icons.videocam),
+        leading: const BCIcon(BCIcons.video),
         title: Text(l10n?.videoNoteAttach ?? 'Video message'),
         onTap: () {
           Navigator.pop(context);

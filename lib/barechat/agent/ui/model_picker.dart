@@ -13,6 +13,8 @@ import 'package:barechat/barechat/ui/generated/keys.g.dart'
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// purpose: Localized label of an effort level.
 /// input: l10n; e.
@@ -108,6 +110,7 @@ Future<String?> showAgentModelPicker(
                     child: withSemanticsId(
                       AgentChatIds.agentProviderSelect,
                       DropdownButton<AgentProvider>(
+                        icon: const BCIcon(BCIcons.chevD),
                         key: AgentChatKeys.agentProviderSelect,
                         value: provider,
                         isExpanded: true,
@@ -140,6 +143,7 @@ Future<String?> showAgentModelPicker(
                     child: withSemanticsId(
                       AgentChatIds.agentEffortSelect,
                       DropdownButton<AgentEffort>(
+                        icon: const BCIcon(BCIcons.chevD),
                         key: AgentChatKeys.agentEffortSelect,
                         value: eff,
                         isExpanded: true,

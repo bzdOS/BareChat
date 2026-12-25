@@ -10,6 +10,8 @@ import 'dart:async';
 import 'package:barechat/barechat/domain/tenor_gif_service.dart';
 import 'package:barechat/barechat/ui/maybe_l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// Returned by [BCGifSearchSheet] when the user opts to pick a local
 /// `.gif` file instead (no key configured, network trouble, or just
@@ -159,7 +161,7 @@ class _BCGifSearchSheetState extends State<BCGifSearchSheet> {
                     decoration: InputDecoration(
                       hintText: (maybeL10n(context)?.gifSearchHint ?? 'Search GIFs (e.g. "laugh")...'),
                       isDense: true,
-                      prefixIcon: const Icon(Icons.search, size: 20),
+                      prefixIcon: const BCIcon(BCIcons.search, size: 20),
                     ),
                   ),
                 ),
@@ -233,7 +235,7 @@ class _BCGifSearchSheetState extends State<BCGifSearchSheet> {
                                       gif.previewUrl,
                                       fit: BoxFit.cover,
                                       errorBuilder: (_, _, _) =>
-                                          const Icon(Icons.broken_image),
+                                          const BCIcon(BCIcons.imageOff),
                                     ),
                                   ),
                                 ),

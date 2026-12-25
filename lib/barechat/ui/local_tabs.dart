@@ -13,6 +13,8 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/utils/platform_infos.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// The discover tab of the shell without an account: the directory of public
 /// rooms is read through a Matrix account, so it says so and offers to add one.
@@ -38,8 +40,8 @@ class BCLocalDirectory extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.explore_outlined,
+                  BCIcon(
+                    BCIcons.compass,
                     size: 64,
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -61,7 +63,7 @@ class BCLocalDirectory extends StatelessWidget {
                     FilledButton.icon(
                       key: LocalHomeKeys.localDirectoryAddAccount,
                       onPressed: () => context.push(addAccountRoute),
-                      icon: const Icon(Icons.person_add_alt_1),
+                      icon: const BCIcon(BCIcons.userPlus),
                       label: Text(l10n.addAccount),
                     ),
                   ),
@@ -100,7 +102,7 @@ class BCLocalSettings extends StatelessWidget {
               LocalHomeIds.localSettingsAddAccount,
               ListTile(
                 key: LocalHomeKeys.localSettingsAddAccount,
-                leading: const Icon(Icons.person_add_alt_1),
+                leading: const BCIcon(BCIcons.userPlus),
                 title: Text(l10n.addAccount),
                 subtitle: Text(l10n.localHomeAddAccountHint),
                 onTap: () => context.push(addAccountRoute),
@@ -111,7 +113,7 @@ class BCLocalSettings extends StatelessWidget {
               LocalHomeIds.localSettingsAgent,
               ListTile(
                 key: LocalHomeKeys.localSettingsAgent,
-                leading: const Icon(Icons.smart_toy_outlined),
+                leading: const BCIcon(BCIcons.bot),
                 title: Text(l10n.agentSettingsTitle),
                 onTap: () => push(AgentSettingsPage(store: store)),
               ),
@@ -120,7 +122,7 @@ class BCLocalSettings extends StatelessWidget {
               LocalHomeIds.localSettingsApp,
               ListTile(
                 key: LocalHomeKeys.localSettingsApp,
-                leading: const Icon(Icons.tune),
+                leading: const BCIcon(BCIcons.sliders),
                 title: Text(l10n.appSettingsTitle),
                 onTap: () => push(const BCAppSettings()),
               ),
@@ -129,7 +131,7 @@ class BCLocalSettings extends StatelessWidget {
               LocalHomeIds.localSettingsAbout,
               ListTile(
                 key: LocalHomeKeys.localSettingsAbout,
-                leading: const Icon(Icons.info_outline),
+                leading: const BCIcon(BCIcons.info),
                 title: Text(l10n.about),
                 onTap: () => PlatformInfos.showDialog(context),
               ),

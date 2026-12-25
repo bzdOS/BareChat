@@ -17,6 +17,9 @@ import 'package:barechat/barechat/ui/maybe_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:barechat/l10n/l10n.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
+import 'package:barechat/barechat/ui/widgets/bc_state_icon.dart';
 
 /// The send dialog's "Remove metadata" switch (docs/adr-local-history.md D7).
 /// Off by default: files go out with their EXIF unless the user turns it on.
@@ -109,7 +112,7 @@ class BCPendingAttachmentBar extends StatelessWidget {
             Tooltip(
               message: Localizations.of<L10n>(context, L10n)?.composerEditImageTooltip ?? 'Edit image (crop, rotate, filter)',
               child: IconButton(
-                icon: const Icon(Icons.tune, size: 20),
+                icon: const BCIcon(BCIcons.sliders, size: 20),
                 onPressed: onEdit,
                 padding: EdgeInsets.zero,
                 // REQ-PLAT-039: an explicit 48dp minimum tap target — the
@@ -123,7 +126,7 @@ class BCPendingAttachmentBar extends StatelessWidget {
           Tooltip(
             message: Localizations.of<L10n>(context, L10n)?.composerRemoveAttachmentTooltip ?? 'Remove attachment',
             child: IconButton(
-              icon: const Icon(Icons.close, size: 18),
+              icon: const BCIcon(BCIcons.x, size: 18),
               onPressed: onCancel,
               padding: EdgeInsets.zero,
               // REQ-PLAT-039: see the Edit button above.
@@ -202,7 +205,7 @@ class BCPreparingFilesBar extends StatelessWidget {
             child: IconButton(
               key: ChatKeys.cancelPreparingFiles,
               tooltip: cancel,
-              icon: const Icon(Icons.close),
+              icon: const BCIcon(BCIcons.x),
               onPressed: onCancel,
             ),
           ),
@@ -289,7 +292,7 @@ class BCPendingFilesBar extends StatelessWidget {
                 Tooltip(
                   message: Localizations.of<L10n>(context, L10n)?.composerRemoveAttachmentTooltip ?? 'Remove attachment',
                   child: IconButton(
-                    icon: const Icon(Icons.close, size: 18),
+                    icon: const BCIcon(BCIcons.x, size: 18),
                     onPressed: () => onRemove(i),
                     padding: EdgeInsets.zero,
                     // REQ-PLAT-039: see BCPendingAttachmentBar's own remove
@@ -440,7 +443,7 @@ class BCReplyBar extends StatelessWidget {
                   ? (maybeL10n(context)?.composerCancelEditingTooltip ?? 'Cancel editing')
                   : (maybeL10n(context)?.composerCancelReplyTooltip ?? 'Cancel reply'),
               child: IconButton(
-                icon: const Icon(Icons.close, size: 18),
+                icon: const BCIcon(BCIcons.x, size: 18),
                 onPressed: onCancel,
                 padding: EdgeInsets.zero,
                 // REQ-PLAT-039: 48dp minimum tap target (icon stays visually
@@ -458,8 +461,8 @@ class BCReplyBar extends StatelessWidget {
     width: 32,
     height: 32,
     color: theme.colorScheme.surfaceContainerHigh,
-    child: Icon(
-      Icons.auto_stories,
+    child: BCIcon(
+      BCIcons.book,
       size: 18,
       color: theme.colorScheme.onSurfaceVariant,
     ),
@@ -539,7 +542,7 @@ class BCSelfDestructBar extends StatelessWidget {
           Tooltip(
             message: l10n?.selfDestructTurnOffTooltip ?? 'Turn off self-destruct',
             child: IconButton(
-              icon: const Icon(Icons.close, size: 18),
+              icon: const BCIcon(BCIcons.x, size: 18),
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               onPressed: onCancel,
             ),
@@ -1013,8 +1016,8 @@ class _BCInputBarState extends State<BCInputBar> {
                               // onSticker it stays a plain emoji button.
                               child: widget.onSticker == null
                                   ? IconButton(
-                                      icon: const Icon(
-                                        Icons.emoji_emotions_outlined,
+                                      icon: const BCIcon(
+                                        BCIcons.smile,
                                       ),
                                       onPressed: widget.onEmoji,
                                     )
@@ -1023,8 +1026,8 @@ class _BCInputBarState extends State<BCInputBar> {
                                       tooltip:
                                           l10n?.chatInputEmojiStickersTooltip ??
                                           'Emoji and stickers',
-                                      icon: const Icon(
-                                        Icons.emoji_emotions_outlined,
+                                      icon: const BCIcon(
+                                        BCIcons.smile,
                                       ),
                                       onSelected: (sticker) => sticker
                                           ? widget.onSticker?.call()
@@ -1036,8 +1039,8 @@ class _BCInputBarState extends State<BCInputBar> {
                                           enabled: widget.onEmoji != null,
                                           child: Semantics(identifier: ChatIds.chatComposerEmojiEntry, child: Row(
                                             children: [
-                                              const Icon(
-                                                Icons.emoji_emotions_outlined,
+                                              const BCIcon(
+                                                BCIcons.smile,
                                                 size: 18,
                                               ),
                                               const SizedBox(width: 12),
@@ -1050,8 +1053,8 @@ class _BCInputBarState extends State<BCInputBar> {
                                           value: true,
                                           child: Semantics(identifier: ChatIds.chatComposerStickerEntry, child: Row(
                                             children: [
-                                              const Icon(
-                                                Icons.sticky_note_2_outlined,
+                                              const BCIcon(
+                                                BCIcons.sticker,
                                                 size: 18,
                                               ),
                                               const SizedBox(width: 12),
@@ -1083,7 +1086,7 @@ class _BCInputBarState extends State<BCInputBar> {
                               height: 48,
                               child: IconButton(
                                 key: ChatKeys.chatComposerAttachFile,
-                                icon: const Icon(Icons.attach_file_outlined),
+                                icon: const BCIcon(BCIcons.clip),
                                 onPressed: widget.onPickMedia,
                               ),
                             ),
@@ -1397,7 +1400,7 @@ class _BCInputBarState extends State<BCInputBar> {
         child: PopupMenuButton<_FmtAction>(
           key: _formatMenuKey,
           tooltip: l10n?.chatInputFormatMenuTooltip ?? 'Formatting',
-          icon: const Icon(Icons.text_fields, size: 20),
+          icon: const Icon(Icons.text_fields_outlined, size: 20),
           onSelected: (action) => _wrapSelection(action.left, action.right),
           itemBuilder: (context) => [
             for (final action in _fmtActions(l10n))
@@ -1417,11 +1420,9 @@ class _BCInputBarState extends State<BCInputBar> {
                 onTap: _pickSelfDestructTimer,
                 child: Row(
                   children: [
-                    Icon(
-                      widget.selfDestructTimer == null
-                          ? Icons.timer_outlined
-                          : Icons.timer,
-                      size: 18,
+                    BCStateIcon(
+                      on: widget.selfDestructTimer != null,
+                      child: const Icon(Icons.timer_outlined, size: 18),
                     ),
                     const SizedBox(width: 12),
                     // Flexible: the label grows with the armed duration and

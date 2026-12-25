@@ -25,6 +25,8 @@ import 'package:barechat/barechat/ui/widgets/bubble/format.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/inputs.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/sender.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/video_parts.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// Filename shown under the sender name when a file/video/audio original is
 /// quoted: the original's body when it is a real name, or empty (icon-only
@@ -388,8 +390,8 @@ extension BubbleReplyQuote on BCMessageBubbleInputs {
                                   height: 24,
                                   color:
                                       theme.colorScheme.surfaceContainerHighest,
-                                  child: Icon(
-                                    Icons.broken_image,
+                                  child: BCIcon(
+                                    BCIcons.imageOff,
                                     size: 14,
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),

@@ -17,6 +17,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -146,7 +148,7 @@ void main() {
         tester,
         Exception('SocketException: Connection refused'),
       );
-      expect(find.byIcon(Icons.error_outline), findsWidgets);
+      expect(findGlyph(BCIcons.alert), findsWidgets);
       expect(find.textContaining('Verified:'), findsNothing);
     });
 

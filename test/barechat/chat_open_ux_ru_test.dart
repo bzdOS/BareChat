@@ -11,6 +11,8 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 BCEvent _msg(String id, String sender, String body) => BCEvent(
   id,
@@ -92,8 +94,8 @@ void main() {
       expect(
         find.byWidgetPredicate(
           (w) =>
-              w is Icon &&
-              w.icon == Icons.lock_outline &&
+              w is BCIcon &&
+              w.glyph == BCIcons.lock &&
               w.semanticLabel == 'Зашифровано',
         ),
         c.$1.redacted ? findsNothing : findsOneWidget,

@@ -25,6 +25,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'b3_chat_view_harness.dart';
 import 'support/semantics_update_spy.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 const _room = '!r:localhost';
 
@@ -335,7 +337,7 @@ void main() {
       }
     }
 
-    await tester.tap(find.byIcon(Icons.emoji_emotions_outlined));
+    await tester.tap(findGlyph(BCIcons.smile));
     await frames(5);
     await tester.tap(find.byKey(ChatKeys.chatComposerStickerEntry));
     await frames(10);

@@ -14,6 +14,8 @@ import 'package:barechat/barechat/ui/generated/keys.g.dart'
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:barechat/barechat/ui/utils.dart' show withContainerSemanticsId, withSemanticsId;
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 enum _RowAction { rename, delete }
 
@@ -154,13 +156,13 @@ class _AgentListEntryState extends State<AgentListEntry>
           children: [
             withSemanticsId(AgentListEntryIds.agentListRename, ListTile(
               key: AgentListEntryKeys.agentListRename,
-              leading: const Icon(Icons.edit_outlined),
+              leading: const BCIcon(BCIcons.pencil),
               title: Text(l10n.agentRenameChat),
               onTap: () => Navigator.of(ctx).pop(_RowAction.rename),
             )),
             withSemanticsId(AgentListEntryIds.agentListDelete, ListTile(
               key: AgentListEntryKeys.agentListDelete,
-              leading: const Icon(Icons.delete_outline),
+              leading: const BCIcon(BCIcons.trash),
               title: Text(l10n.delete),
               onTap: () => Navigator.of(ctx).pop(_RowAction.delete),
             )),

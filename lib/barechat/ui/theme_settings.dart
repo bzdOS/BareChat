@@ -25,6 +25,8 @@ import 'package:barechat/barechat/ui/widgets/settings_shell.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 class BCThemeSettings extends StatefulWidget {
   final ValueChanged<ThemeMode>? onChanged;
@@ -471,7 +473,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
               ),
               child: selected
                   // Fixed on purpose: white check on the arbitrary swatch.
-                  ? Icon(Icons.check, size: 20, color: BCTokens.light.accInk)
+                  ? BCIcon(BCIcons.check, size: 20, color: BCTokens.light.accInk)
                   : null,
             ),
           ),
@@ -505,7 +507,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
                   width: 3,
                 ),
               ),
-              child: const Icon(Icons.block, size: 22),
+              child: const BCIcon(BCIcons.block, size: 22),
             ),
           ),
         ),
@@ -665,7 +667,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
               ),
               child: selected
                   // Fixed on purpose: white check on the arbitrary swatch.
-                  ? Icon(Icons.check, size: 20, color: BCTokens.light.accInk)
+                  ? BCIcon(BCIcons.check, size: 20, color: BCTokens.light.accInk)
                   : null,
             ),
           ),
@@ -701,7 +703,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
                   width: 3,
                 ),
               ),
-              child: const Icon(Icons.block, size: 22),
+              child: const BCIcon(BCIcons.block, size: 22),
             ),
           ),
         ),
@@ -768,7 +770,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
                     fit: BoxFit.cover,
                   ),
                 )
-              : const CircleAvatar(child: Icon(Icons.wallpaper)),
+              : const CircleAvatar(child: BCIcon(BCIcons.wallpaper)),
           title: Text(l10n.chatWallpaperTitle),
           subtitle: Text(
             path != null
@@ -790,7 +792,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.image_outlined),
+                    : const BCIcon(BCIcons.image),
                 label: Text(
                   path != null
                       ? l10n.changeWallpaper
@@ -800,7 +802,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
               if (path != null)
                 OutlinedButton.icon(
                   onPressed: _wallpaperBusy ? null : _removeWallpaper,
-                  icon: const Icon(Icons.delete_outline),
+                  icon: const BCIcon(BCIcons.trash),
                   label: Text(l10n.removeWallpaperLabel),
                 ),
             ],
@@ -929,9 +931,9 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
                 child: ListTile(
                   title: Text(l10n.lightTheme),
                   subtitle: Text(l10n.alwaysLightTheme),
-                  leading: const BCSettingsPlate(Icon(Icons.light_mode)),
+                  leading: const BCSettingsPlate(BCIcon(BCIcons.sun)),
                   trailing: _mode == ThemeMode.light
-                      ? const Icon(Icons.check)
+                      ? const BCIcon(BCIcons.check)
                       : null,
                   onTap: () => _setMode(ThemeMode.light),
                 ),
@@ -941,9 +943,9 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
                 child: ListTile(
                   title: Text(l10n.darkTheme),
                   subtitle: Text(l10n.alwaysDarkTheme),
-                  leading: const BCSettingsPlate(Icon(Icons.dark_mode)),
+                  leading: const BCSettingsPlate(BCIcon(BCIcons.moon)),
                   trailing: _mode == ThemeMode.dark
-                      ? const Icon(Icons.check)
+                      ? const BCIcon(BCIcons.check)
                       : null,
                   onTap: () => _setMode(ThemeMode.dark),
                 ),
@@ -953,9 +955,9 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
                 child: ListTile(
                   title: Text(l10n.systemTheme),
                   subtitle: Text(l10n.followOSSetting),
-                  leading: const BCSettingsPlate(Icon(Icons.brightness_auto)),
+                  leading: const BCSettingsPlate(Icon(Icons.brightness_auto_outlined)),
                   trailing: _mode == ThemeMode.system
-                      ? const Icon(Icons.check)
+                      ? const BCIcon(BCIcons.check)
                       : null,
                   onTap: () => _setMode(ThemeMode.system),
                 ),
@@ -987,7 +989,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
                 subtitle: Text(l10n.oledDarkModeDescription),
                 value: _oled,
                 onChanged: _setOled,
-                secondary: const BCSettingsPlate(Icon(Icons.circle)),
+                secondary: const BCSettingsPlate(BCIcon(BCIcons.circle)),
               ),
               Padding(
                 padding: const EdgeInsets.only(bottom: BCTokens.space8),
@@ -1005,7 +1007,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
                   subtitle: Text(l10n.tighterSpacingTooltip),
                   value: _compact,
                   onChanged: _setCompact,
-                  secondary: const BCSettingsPlate(Icon(Icons.space_bar)),
+                  secondary: const BCSettingsPlate(Icon(Icons.space_bar_outlined)),
                 ),
               ),
             ],
@@ -1020,7 +1022,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
                   subtitle: Text(l10n.lessMotionInUI),
                   value: _reduceAnimations,
                   onChanged: _setReduceAnimations,
-                  secondary: const BCSettingsPlate(Icon(Icons.motion_photos_off)),
+                  secondary: const BCSettingsPlate(BCIcon(BCIcons.motionOff)),
                 ),
               ),
               Padding(
@@ -1048,7 +1050,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
             tooltip: l10n.adjustMessageTextSizeTooltip,
             children: [
               ListTile(
-                leading: const BCSettingsPlate(Icon(Icons.format_size)),
+                leading: const BCSettingsPlate(BCIcon(BCIcons.textSize)),
                 title: Text(l10n.messageFontSize),
                 subtitle: Tooltip(
                   message: l10n.messageFontSizeInPixelsTooltip,
@@ -1141,7 +1143,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
                 padding: EdgeInsets.zero,
                 child: OutlinedButton.icon(
                   onPressed: _resetToDefault,
-                  icon: const Icon(Icons.restart_alt),
+                  icon: const Icon(Icons.restart_alt_outlined),
                   label: Text(l10n.resetToDefaultButton),
                 ),
               ),
@@ -1166,7 +1168,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
                       message: l10n.saveCurrentThemeToJsonTooltip,
                       child: OutlinedButton.icon(
                         onPressed: _exportThemeBusy ? null : _exportTheme,
-                        icon: const Icon(Icons.upload_file),
+                        icon: const BCIcon(BCIcons.upload),
                         label: Text(l10n.exportThemeToFile),
                       ),
                     ),
@@ -1175,7 +1177,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
                       message: l10n.loadThemeFromJsonTooltip,
                       child: OutlinedButton.icon(
                         onPressed: _importThemeBusy ? null : _importTheme,
-                        icon: const Icon(Icons.file_open),
+                        icon: const BCIcon(BCIcons.file),
                         label: Text(l10n.importThemeFromFile),
                       ),
                     ),

@@ -44,6 +44,8 @@ import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 import 'support/semantics.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 /// Same fake as message_bubble_test.dart's REQ-CHAT-037 group — real
 /// platform channels don't exist in a `flutter test` sandbox.
@@ -598,7 +600,7 @@ void main() {
           bubbleOf(event('1', body: 'hi'), onHoverSelect: () => calls++),
         );
         await tester.pump();
-        expect(find.byIcon(Icons.radio_button_unchecked), findsNothing);
+        expect(findGlyph(BCIcons.circle), findsNothing);
 
         final gesture = await tester.createGesture(
           kind: PointerDeviceKind.mouse,
@@ -608,7 +610,7 @@ void main() {
         await tester.pump();
         await gesture.moveTo(tester.getCenter(find.text('hi')));
         await tester.pump();
-        expect(find.byIcon(Icons.radio_button_unchecked), findsOneWidget);
+        expect(findGlyph(BCIcons.circle), findsOneWidget);
 
         final checkbox = find.bySemanticsLabel('Select this message');
         expect(checkbox, findsOneWidget);

@@ -36,6 +36,8 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// Tile width below which the language picker moves under its title.
 const double _kLanguageNarrowWidth = 360;
@@ -483,10 +485,10 @@ class BCUserSettingsState extends State<BCUserSettings> {
                             : am.accounts[i].userId[0],
                       ),
                       title: Text(am.accounts[i].userId),
-                      trailing: Icon(
+                      trailing: BCIcon(
                         am.activeIndex == i
-                            ? Icons.check_circle
-                            : Icons.circle_outlined,
+                            ? BCIcons.checkCircle
+                            : BCIcons.circle,
                       ),
                       onTap: () => Navigator.pop(ctx, i),
                     ),
@@ -498,7 +500,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
               AccountSwitchIds.accountSwitchLogout,
               ListTile(
                 key: AccountSwitchKeys.accountSwitchLogout,
-                leading: const BCSettingsPlate(Icon(Icons.logout)),
+                leading: const BCSettingsPlate(BCIcon(BCIcons.logout)),
                 title: Text(l10n.logout),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -1171,7 +1173,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
             child: ExcludeSemantics(
               child: IconButton(
                 tooltip: l10n.close,
-                icon: const Icon(Icons.close),
+                icon: const BCIcon(BCIcons.x),
                 onPressed: () => Navigator.of(context).maybePop(),
               ),
             ),
@@ -1239,8 +1241,8 @@ class BCUserSettingsState extends State<BCUserSettings> {
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(
-                                Icons.cloud_off,
+                              BCIcon(
+                                BCIcons.cloudOff,
                                 size: 18,
                                 color: theme.colorScheme.onErrorContainer,
                               ),
@@ -1332,8 +1334,8 @@ class BCUserSettingsState extends State<BCUserSettings> {
                                         color: theme.colorScheme.primary,
                                         shape: BoxShape.circle,
                                       ),
-                                      child: Icon(
-                                        Icons.camera_alt,
+                                      child: BCIcon(
+                                        BCIcons.camera,
                                         size: 18,
                                         color: theme.colorScheme.onPrimary,
                                       ),
@@ -1386,7 +1388,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                           constraints: const BoxConstraints(minHeight: 48),
                           child: TextButton.icon(
                             onPressed: _removeAvatar,
-                            icon: const Icon(Icons.remove_circle_outline),
+                            icon: const BCIcon(BCIcons.minusCircle),
                             label: Text(l10n.userSettingsRemoveAvatar),
                             style: TextButton.styleFrom(
                               foregroundColor: theme.colorScheme.error,
@@ -1459,8 +1461,8 @@ class BCUserSettingsState extends State<BCUserSettings> {
                                         ),
                                       ),
                                       const SizedBox(width: 4),
-                                      Icon(
-                                        Icons.copy,
+                                      BCIcon(
+                                        BCIcons.copy,
                                         size: 14,
                                         color:
                                             theme.colorScheme.onSurfaceVariant,
@@ -1600,8 +1602,8 @@ class BCUserSettingsState extends State<BCUserSettings> {
                               )
                             : null,
                         prefixIcon: _displayNameFetchFailed
-                            ? Icon(
-                                Icons.error_outline,
+                            ? BCIcon(
+                                BCIcons.alert,
                                 color: theme.colorScheme.onSurfaceVariant,
                               )
                             : null,
@@ -1747,7 +1749,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 IconButton(
-                                  icon: const Icon(Icons.edit, size: 18),
+                                  icon: const BCIcon(BCIcons.pencil, size: 18),
                                   tooltip: l10n.edit,
                                   onPressed: () => _editCustomField(
                                     existingKey: field['key'],
@@ -1755,8 +1757,8 @@ class BCUserSettingsState extends State<BCUserSettings> {
                                   ),
                                 ),
                                 IconButton(
-                                  icon: const Icon(
-                                    Icons.delete_outline,
+                                  icon: const BCIcon(
+                                    BCIcons.trash,
                                     size: 18,
                                   ),
                                   tooltip: l10n.remove,
@@ -1775,7 +1777,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                           height: 48,
                           child: TextButton.icon(
                             onPressed: _editCustomField,
-                            icon: const Icon(Icons.add),
+                            icon: const BCIcon(BCIcons.plus),
                             label: Text(l10n.userSettingsAddCustomField),
                             style: TextButton.styleFrom(
                               minimumSize: const Size(0, 48),
@@ -1789,7 +1791,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       constraints: const BoxConstraints(minHeight: 48),
                       child: OutlinedButton.icon(
                         onPressed: () => context.push('/bc/settings/devices'),
-                        icon: const Icon(Icons.devices),
+                        icon: const BCIcon(BCIcons.devices),
                         label: Text(l10n.devices),
                       ),
                     ),
@@ -1799,7 +1801,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       child: OutlinedButton.icon(
                         onPressed: () =>
                             context.push('/bc/settings/notifications'),
-                        icon: const Icon(Icons.notifications_outlined),
+                        icon: const BCIcon(BCIcons.bell),
                         label: Text(l10n.notifications),
                       ),
                     ),
@@ -1808,7 +1810,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       constraints: const BoxConstraints(minHeight: 48),
                       child: OutlinedButton.icon(
                         onPressed: () => context.push('/bc/settings/backup'),
-                        icon: const Icon(Icons.cloud_outlined),
+                        icon: const BCIcon(BCIcons.cloud),
                         label: Text(l10n.chatBackup),
                       ),
                     ),
@@ -1817,7 +1819,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       constraints: const BoxConstraints(minHeight: 48),
                       child: OutlinedButton.icon(
                         onPressed: () => context.push('/bc/settings/platform'),
-                        icon: const Icon(Icons.desktop_windows),
+                        icon: const BCIcon(BCIcons.monitor),
                         label: Text(l10n.desktopSettings),
                       ),
                     ),
@@ -1826,7 +1828,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       constraints: const BoxConstraints(minHeight: 48),
                       child: OutlinedButton.icon(
                         onPressed: () => context.push('/bc/settings/downloads'),
-                        icon: const Icon(Icons.download_outlined),
+                        icon: const BCIcon(BCIcons.download),
                         label: Text(l10n.downloads),
                       ),
                     ),
@@ -1839,7 +1841,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       constraints: const BoxConstraints(minHeight: 48),
                       child: OutlinedButton.icon(
                         onPressed: () => context.push('/bc/settings/media'),
-                        icon: const Icon(Icons.perm_media_outlined),
+                        icon: const BCIcon(BCIcons.album),
                         label: Text(l10n.mediaAndDisplay),
                       ),
                     ),
@@ -1859,7 +1861,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         OutlinedButton.icon(
                           key: UserSettingsKeys.appSettings,
                           onPressed: () => context.push('/bc/settings/app'),
-                          icon: const Icon(Icons.tune),
+                          icon: const BCIcon(BCIcons.sliders),
                           label: Text(l10n.appSettingsTitle),
                         ),
                       ),
@@ -1898,7 +1900,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       constraints: const BoxConstraints(minHeight: 48),
                       child: OutlinedButton.icon(
                         onPressed: () => context.push('/bc/settings/theme'),
-                        icon: const Icon(Icons.palette),
+                        icon: const BCIcon(BCIcons.palette),
                         label: Text(l10n.themeTitle),
                       ),
                     ),
@@ -1908,6 +1910,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                     LayoutBuilder(
                       builder: (context, box) {
                         final languagePicker = DropdownButton<String>(
+                          icon: const BCIcon(BCIcons.chevD),
                           isExpanded: true,
                           value: AppState().locale.isEmpty
                               ? 'system'
@@ -1966,7 +1969,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                           // buttons; the default 16 px inset put this row
                           // 16 px right of everything around it.
                           contentPadding: EdgeInsets.zero,
-                          leading: const BCSettingsPlate(Icon(Icons.language)),
+                          leading: const BCSettingsPlate(BCIcon(BCIcons.globe)),
                           title: Text(l10n.userSettingsLanguage),
                           subtitle: narrow ? languagePicker : null,
                           // ListTile throws in layout (blanking the whole screen
@@ -1990,14 +1993,14 @@ class BCUserSettingsState extends State<BCUserSettings> {
                     ),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: const BCSettingsPlate(Icon(Icons.password)),
+                      leading: const BCSettingsPlate(BCIcon(BCIcons.key)),
                       title: Text(l10n.changePassword),
                       subtitle: Text(l10n.userSettingsChangeYourMatrixPassword),
                       onTap: _showChangePasswordDialog,
                     ),
                     if (PlatformInfos.supportsAppLock) ...[
                       SwitchListTile(
-                        secondary: const BCSettingsPlate(Icon(Icons.lock_outline)),
+                        secondary: const BCSettingsPlate(BCIcon(BCIcons.lock)),
                         title: Text(l10n.appLock),
                         subtitle: Text(l10n.userSettingsRequirePinSubtitle),
                         value: AppState().appLockEnabled,
@@ -2006,7 +2009,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       if (AppState().appLockEnabled) ...[
                         if (_biometricAvailable)
                           SwitchListTile(
-                            secondary: const BCSettingsPlate(Icon(Icons.fingerprint)),
+                            secondary: const BCSettingsPlate(BCIcon(BCIcons.fingerprint)),
                             title: Text(l10n.appLockUnlockWithBiometrics),
                             subtitle: Text(
                               l10n.userSettingsUseFingerprintSubtitle,
@@ -2038,7 +2041,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       child: OutlinedButton.icon(
                         // FC #169: second account. Pushed, so Back returns here.
                         onPressed: () => context.push(addAccountRoute),
-                        icon: const Icon(Icons.person_add),
+                        icon: const BCIcon(BCIcons.userPlus),
                         label: Text(l10n.addAccount),
                       ),
                     ),
@@ -2062,7 +2065,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                             identifier: UserSettingsIds.switchAccount,
                             child: OutlinedButton.icon(
                               onPressed: _switchAccount,
-                              icon: const Icon(Icons.swap_horiz),
+                              icon: const BCIcon(BCIcons.swapH),
                               label: Text(l10n.userSettingsSwitchAccount),
                             ),
                           ),
@@ -2111,7 +2114,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                                     strokeWidth: 2,
                                   ),
                                 )
-                              : const Icon(Icons.file_upload_outlined),
+                              : const BCIcon(BCIcons.upload),
                           label: Text(l10n.userSettingsExportSessionTitle),
                         ),
                       ),
@@ -2132,7 +2135,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       constraints: const BoxConstraints(minHeight: 48),
                       child: OutlinedButton.icon(
                         onPressed: _logout,
-                        icon: const Icon(Icons.logout),
+                        icon: const BCIcon(BCIcons.logout),
                         label: Text(l10n.logout),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: theme.colorScheme.error,
@@ -2170,7 +2173,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         message: l10n.userSettingsPermanentlyDeleteTooltip,
                         child: OutlinedButton.icon(
                           onPressed: _showDeleteAccountDialog,
-                          icon: const Icon(Icons.delete_forever),
+                          icon: const BCIcon(BCIcons.trash),
                           label: Text(l10n.deleteAccount),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: theme.colorScheme.error,

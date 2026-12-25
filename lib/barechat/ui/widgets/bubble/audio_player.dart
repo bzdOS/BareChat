@@ -20,6 +20,8 @@ import 'package:flutter/material.dart';
 // collide with dart:ui/material's TextDirection (already used unqualified
 // throughout this file for RTL/LTR text rendering).
 import 'package:url_launcher/url_launcher.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// purpose: Location bubble (FC #2018): shows coordinates and a map link.
 /// In-app voice message player (FC #3125): play/pause + progress bar.
@@ -406,7 +408,7 @@ class _AudioMessagePlayerState extends State<AudioMessagePlayer> {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.error_outline, size: 16, color: muted),
+              BCIcon(BCIcons.alert, size: 16, color: muted),
               const SizedBox(width: 6),
               Text(
                 l10n?.chatViewAudioLoadFailedLabel ?? 'Could not load audio',
@@ -428,7 +430,7 @@ class _AudioMessagePlayerState extends State<AudioMessagePlayer> {
                 message: l10n?.retry ?? 'Retry',
                 child: IconButton(
                   visualDensity: VisualDensity.compact,
-                  icon: Icon(Icons.refresh, size: 18, color: muted),
+                  icon: BCIcon(BCIcons.refresh, size: 18, color: muted),
                   onPressed: _retry,
                 ),
               ),
@@ -467,8 +469,8 @@ class _AudioMessagePlayerState extends State<AudioMessagePlayer> {
               // first play): show play, not a spinner that would animate for as
               // long as the bubble is on screen.
               icon: _ready || _player == null
-                  ? Icon(
-                      _playing ? Icons.pause : Icons.play_arrow,
+                  ? BCIcon(
+                      _playing ? BCIcons.pause : BCIcons.play,
                       color: color,
                     )
                   : SizedBox(
@@ -487,7 +489,7 @@ class _AudioMessagePlayerState extends State<AudioMessagePlayer> {
             child: IconButton(
               visualDensity: VisualDensity.compact,
               icon: Icon(
-                Icons.replay_10,
+                Icons.replay_10_outlined,
                 size: 18,
                 color: color.withValues(alpha: 0.8),
               ),
@@ -500,7 +502,7 @@ class _AudioMessagePlayerState extends State<AudioMessagePlayer> {
             child: IconButton(
               visualDensity: VisualDensity.compact,
               icon: Icon(
-                Icons.forward_10,
+                Icons.forward_10_outlined,
                 size: 18,
                 color: color.withValues(alpha: 0.8),
               ),
@@ -513,8 +515,8 @@ class _AudioMessagePlayerState extends State<AudioMessagePlayer> {
                 : (maybeL10n(context)?.messageAudioMute ?? 'Mute'),
             child: IconButton(
               visualDensity: VisualDensity.compact,
-              icon: Icon(
-                _muted ? Icons.volume_off : Icons.volume_up,
+              icon: BCIcon(
+                _muted ? BCIcons.volumeOff : BCIcons.volume,
                 size: 18,
                 color: color.withValues(alpha: _muted ? 0.6 : 1.0),
               ),
@@ -559,8 +561,8 @@ class _AudioMessagePlayerState extends State<AudioMessagePlayer> {
               icon: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.speed,
+                  BCIcon(
+                    BCIcons.gauge,
                     size: 16,
                     color: color.withValues(alpha: _rate == 1.0 ? 0.6 : 1.0),
                   ),
@@ -582,7 +584,7 @@ class _AudioMessagePlayerState extends State<AudioMessagePlayer> {
             child: IconButton(
               visualDensity: VisualDensity.compact,
               icon: Icon(
-                Icons.repeat,
+                Icons.repeat_outlined,
                 size: 18,
                 color: color.withValues(alpha: _loop ? 1.0 : 0.6),
               ),
@@ -595,8 +597,8 @@ class _AudioMessagePlayerState extends State<AudioMessagePlayer> {
                 : (maybeL10n(context)?.messageDownloadAudioSizeTooltip(widget.sizeText) ?? 'Download audio (${widget.sizeText})'),
             child: IconButton(
               visualDensity: VisualDensity.compact,
-              icon: Icon(
-                Icons.download,
+              icon: BCIcon(
+                BCIcons.download,
                 size: 18,
                 color: color.withValues(alpha: 0.8),
               ),

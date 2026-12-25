@@ -20,6 +20,8 @@ import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/ui/widgets/pin_pad.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// Shown on launch/resume while app lock is enabled. Unlocks via PIN or,
 /// when enabled and available on this device, biometrics.
@@ -119,8 +121,8 @@ class _AppLockScreenState extends State<AppLockScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Icons.lock_outline,
+                BCIcon(
+                  BCIcons.lock,
                   size: 48,
                   color: theme.colorScheme.primary,
                 ),
@@ -163,7 +165,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
                     message: L10n.of(context).appLockUnlockWithBiometrics,
                     child: IconButton.filledTonal(
                       onPressed: _tryBiometric,
-                      icon: const Icon(Icons.fingerprint),
+                      icon: const BCIcon(BCIcons.fingerprint),
                     ),
                   ),
                 ],
@@ -254,7 +256,7 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
         // REQ-PLAT-025: a bare icon-only close button with no Tooltip — a
         // VoiceOver user landing on it would hear only "button".
         leading: IconButton(
-          icon: const Icon(Icons.close),
+          icon: const BCIcon(BCIcons.x),
           tooltip: L10n.of(context).close,
           onPressed: () => widget.onDone(false),
         ),
@@ -266,8 +268,8 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Icons.lock_outline,
+                BCIcon(
+                  BCIcons.lock,
                   size: 40,
                   color: theme.colorScheme.primary,
                 ),
@@ -406,7 +408,7 @@ class _ForgotPinScreenState extends State<ForgotPinScreen> {
         ),
         // REQ-PLAT-025: same bare-icon-close gap as PinSetupScreen above.
         leading: IconButton(
-          icon: const Icon(Icons.close),
+          icon: const BCIcon(BCIcons.x),
           tooltip: L10n.of(context).close,
           onPressed: widget.onCancel,
         ),
@@ -447,10 +449,10 @@ class _ForgotPinScreenState extends State<ForgotPinScreen> {
                       // password'` — this identical control (same icons,
                       // same behavior, just a different screen) had none.
                       suffixIcon: IconButton(
-                        icon: Icon(
+                        icon: BCIcon(
                           _obscure
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
+                              ? BCIcons.eye
+                              : BCIcons.eyeOff,
                         ),
                         tooltip: L10n.of(context).showHidePassword,
                         onPressed: () => setState(() => _obscure = !_obscure),

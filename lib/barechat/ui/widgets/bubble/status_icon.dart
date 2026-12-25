@@ -13,6 +13,8 @@ import 'package:flutter/material.dart';
 // collide with dart:ui/material's TextDirection (already used unqualified
 // throughout this file for RTL/LTR text rendering).
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatIds, ChatKeys;
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 class StatusIcon extends StatelessWidget {
   final BCEventStatus status;
@@ -38,8 +40,8 @@ class StatusIcon extends StatelessWidget {
       final label =
           l10n?.chatViewDeletedBySenderLabel ??
           'The sender deleted this on their side';
-      return withSemanticsId(ChatIds.xTickDeleted, Icon(
-        Icons.close,
+      return withSemanticsId(ChatIds.xTickDeleted, BCIcon(
+        BCIcons.x,
         key: ChatKeys.xTickDeleted,
         size: 12,
         semanticLabel: label,
@@ -51,21 +53,21 @@ class StatusIcon extends StatelessWidget {
       // as long as the network is away (an upload offline stays `sending`),
       // and an endless spinner keeps the app drawing frames all that time.
       case BCEventStatus.sending:
-        return Icon(
-          Icons.arrow_upward,
+        return BCIcon(
+          BCIcons.arrowU,
           size: 12,
           color: color ?? theme.colorScheme.onSurfaceVariant,
         );
       case BCEventStatus.error:
-        return Icon(
-          Icons.error_outline,
+        return BCIcon(
+          BCIcons.alert,
           size: 12,
           color: theme.colorScheme.error,
         );
       case BCEventStatus.sent:
         if (delivery == BCDeliveryState.sent) {
-          return withSemanticsId(ChatIds.xTickSent, Icon(
-            Icons.check,
+          return withSemanticsId(ChatIds.xTickSent, BCIcon(
+            BCIcons.check,
             key: ChatKeys.xTickSent,
             size: 12,
             semanticLabel: l10n?.chatViewTickSentLabel ?? 'Sent',
@@ -73,8 +75,8 @@ class StatusIcon extends StatelessWidget {
           ));
         }
         final read = delivery == BCDeliveryState.read;
-        return withSemanticsId(read ? ChatIds.xTickRead : ChatIds.xTickDelivered, Icon(
-          Icons.done_all,
+        return withSemanticsId(read ? ChatIds.xTickRead : ChatIds.xTickDelivered, BCIcon(
+          BCIcons.checks,
           key: read ? ChatKeys.xTickRead : ChatKeys.xTickDelivered,
           size: 12,
           semanticLabel: read
@@ -90,8 +92,8 @@ class StatusIcon extends StatelessWidget {
       // is deliberately NOT the error icon (that would say "gave up", which
       // isn't true here).
       case BCEventStatus.queued:
-        return Icon(
-          Icons.schedule,
+        return BCIcon(
+          BCIcons.clock,
           size: 12,
           color: color ?? theme.colorScheme.onSurfaceVariant,
         );

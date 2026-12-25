@@ -14,6 +14,8 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 void main() {
   setUp(() async {
@@ -107,7 +109,7 @@ void main() {
     await pumpDialog(tester);
 
     await tester.tap(
-      find.widgetWithIcon(IconButton, Icons.delete_outline).first,
+      find.ancestor(of: findGlyph(BCIcons.trash), matching: find.byType(IconButton)).first,
     );
     await tester.pumpAndSettle();
     // confirmDialog's confirmation dialog.
@@ -134,7 +136,7 @@ void main() {
     await pumpDialog(tester);
 
     await tester.tap(
-      find.widgetWithIcon(IconButton, Icons.delete_outline).first,
+      find.ancestor(of: findGlyph(BCIcons.trash), matching: find.byType(IconButton)).first,
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel'));
@@ -180,7 +182,7 @@ void main() {
 
       // Drag the drag-handle of the first tile ("Dogs") down past the other
       // two tiles, mirroring how a real long-press-drag reorder works.
-      final handle = find.byIcon(Icons.drag_handle).first;
+      final handle = findGlyph(BCIcons.grip).first;
       await tester.drag(handle, const Offset(0, 200));
       await tester.pumpAndSettle();
 

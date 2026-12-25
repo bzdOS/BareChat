@@ -41,6 +41,8 @@ import 'package:barechat/barechat/ui/widgets/chat_input.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -173,7 +175,7 @@ void main() {
         await tester.pump();
         expect(tester.takeException(), isNull);
         expect(
-          find.descendant(of: sendFinder, matching: find.byIcon(Icons.send)),
+          find.descendant(of: sendFinder, matching: findGlyph(BCIcons.send)),
           findsOneWidget,
           reason: 'with text in the field the control must be Send, not mic',
         );

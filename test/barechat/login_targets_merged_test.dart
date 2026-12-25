@@ -11,6 +11,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -45,7 +47,7 @@ void main() {
 
       final targets = <String, Finder>{
         'show/hide password': find.ancestor(
-          of: find.byIcon(Icons.visibility_outlined),
+          of: findGlyph(BCIcons.eye),
           matching: find.byType(IconButton),
         ),
         'Forgot password?': find.ancestor(

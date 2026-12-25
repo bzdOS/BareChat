@@ -36,6 +36,8 @@ import 'package:barechat/barechat/ui/widgets/stories_bar.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// One entry of `getStoryItems(roomId)`'s `items` array.
 class StoryItem {
@@ -635,8 +637,8 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                       withSemanticsIdAndTooltip(StoryViewerIds.storyDeleteButton, L10n.of(context).deleteStoryTooltip, IconButton(
                         key: StoryViewerKeys.storyDeleteButton,
                         tooltip: L10n.of(context).deleteStoryTooltip,
-                        icon: const Icon(
-                          Icons.delete_outline,
+                        icon: const BCIcon(
+                          BCIcons.trash,
                           color: Color(0xFFFFFFFF),
                         ),
                         onPressed: () =>
@@ -644,7 +646,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                       )),
                     IconButton(
                       tooltip: L10n.of(context).close,
-                      icon: const Icon(Icons.close, color: Color(0xFFFFFFFF)),
+                      icon: const BCIcon(BCIcons.x, color: Color(0xFFFFFFFF)),
                       onPressed: _close,
                     ),
                   ],
@@ -690,7 +692,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     final file = item.file;
     if (file == null) {
       return const Center(
-        child: Icon(Icons.broken_image, color: Color(0x62FFFFFF), size: 48),
+        child: BCIcon(BCIcons.imageOff, color: Color(0x62FFFFFF), size: 48),
       );
     }
     if (item.isVideo) return _buildVideo();
@@ -701,7 +703,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
       width: double.infinity,
       height: double.infinity,
       errorBuilder: (context, error, stack) => const Center(
-        child: Icon(Icons.broken_image, color: Color(0x62FFFFFF), size: 48),
+        child: BCIcon(BCIcons.imageOff, color: Color(0x62FFFFFF), size: 48),
       ),
     );
   }
@@ -709,7 +711,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   Widget _buildVideo() {
     if (_videoErrored) {
       return const Center(
-        child: Icon(Icons.broken_image, color: Color(0x62FFFFFF), size: 48),
+        child: BCIcon(BCIcons.imageOff, color: Color(0x62FFFFFF), size: 48),
       );
     }
     final controller = _video;

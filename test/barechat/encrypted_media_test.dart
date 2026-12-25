@@ -16,6 +16,9 @@
 import 'package:barechat/barechat/features/encrypted_media.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
+import 'support/glyph_finder.dart';
 
 void main() {
   group('BCMediaImage', () {
@@ -89,7 +92,7 @@ void main() {
             jobId: 'test-job-2',
             errorBuilder: (context, error, stack) {
               errorSeen = true;
-              return const Icon(Icons.broken_image);
+              return const BCIcon(BCIcons.imageOff);
             },
           ),
         ),
@@ -100,7 +103,7 @@ void main() {
       await tester.pumpAndSettle(const Duration(seconds: 1));
 
       expect(errorSeen, isTrue);
-      expect(find.byIcon(Icons.broken_image), findsOneWidget);
+      expect(findGlyph(BCIcons.imageOff), findsOneWidget);
     });
 
     test(

@@ -17,6 +17,8 @@ import 'package:go_router/go_router.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/format.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/image_content.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/inputs.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// Best-effort count of image attachments on this message.
 ///
@@ -57,7 +59,7 @@ extension BubbleImageParts on BCMessageBubbleInputs {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.broken_image, size: 16, color: color),
+        BCIcon(BCIcons.imageOff, size: 16, color: color),
         const SizedBox(width: 6),
         Flexible(
           child: Text(

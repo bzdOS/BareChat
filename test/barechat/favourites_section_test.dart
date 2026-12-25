@@ -36,6 +36,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatlistKeys;
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
+import 'support/glyph_finder.dart';
 
 /// Faithful reproduction of chat_list.dart's `_chatListItems()` favourites-
 /// grouping loop (chat_list.dart:1046-1074) for a fixed "all filter, no
@@ -67,10 +70,10 @@ class _FavouritesHarnessState extends State<_FavouritesHarness> {
           ListTile(
             key: ChatlistKeys.favouritesSectionHeader,
             title: Text('Favourites ($favCount)'),
-            trailing: Icon(
+            trailing: BCIcon(
               _app.favouritesSectionCollapsed
-                  ? Icons.expand_more
-                  : Icons.expand_less,
+                  ? BCIcons.chevD
+                  : BCIcons.chevU,
             ),
             onTap: () => setState(() {
               _app.setFavouritesSectionCollapsed(
@@ -120,7 +123,7 @@ void main() {
 
     expect(AppState().favouritesSectionCollapsed, isFalse);
     expect(find.text('Favourites (2)'), findsOneWidget);
-    expect(find.byIcon(Icons.expand_less), findsOneWidget);
+    expect(findGlyph(BCIcons.chevU), findsOneWidget);
     expect(find.text('Fav One'), findsOneWidget);
     expect(find.text('Fav Two'), findsOneWidget);
     expect(find.text('Plain One'), findsOneWidget);
@@ -143,7 +146,7 @@ void main() {
       isTrue,
       reason: 'tapping the header must call the real AppState setter',
     );
-    expect(find.byIcon(Icons.expand_more), findsOneWidget);
+    expect(findGlyph(BCIcons.chevD), findsOneWidget);
     expect(find.text('Fav One'), findsNothing);
     expect(find.text('Fav Two'), findsNothing);
     // The rest of the room list is unaffected — this is what makes it a

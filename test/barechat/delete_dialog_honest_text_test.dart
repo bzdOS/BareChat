@@ -16,6 +16,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 class _ThinBackend implements MatrixBackend {
   @override
@@ -103,7 +105,7 @@ void main() {
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 120));
     }
-    await tester.tap(find.byIcon(Icons.checklist).first);
+    await tester.tap(findGlyph(BCIcons.checklist).first);
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byTooltip('Выбрать все сообщения'));
     await tester.pump(const Duration(milliseconds: 300));

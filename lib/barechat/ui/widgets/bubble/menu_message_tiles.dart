@@ -16,12 +16,14 @@ import 'package:flutter/services.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatIds, ChatKeys;
 import 'package:barechat/barechat/ui/widgets/bubble/inputs.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/system_bodies.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 extension BubbleMenuMessageTiles on BCMessageBubbleInputs {
   /// Sender, report and the message actions.
   List<Widget> senderTiles(BuildContext context, {required BuildContext ctx, required L10n? l10n}) => [
       ListTile(
-        leading: const Icon(Icons.person),
+        leading: const BCIcon(BCIcons.user),
         title: Text(
           l10n?.chatViewViewProfileAction ?? 'View profile',
         ),
@@ -38,7 +40,7 @@ extension BubbleMenuMessageTiles on BCMessageBubbleInputs {
             ? (l10n?.messageCopyQuoteTooltip ?? 'Copies the message as a quote')
             : (l10n?.messageCopyMediaQuoteTooltip ?? 'Copies the media as a quoted link'),
         child: ListTile(
-          leading: const Icon(Icons.format_quote),
+          leading: const BCIcon(BCIcons.quote),
           title: Text(
             l10n?.chatViewCopyAsQuoteAction ?? 'Copy as quote',
           ),
@@ -73,7 +75,7 @@ extension BubbleMenuMessageTiles on BCMessageBubbleInputs {
               l10n?.chatViewCopyMentionTooltip ??
               'Copy a mention of the sender',
           child: ListTile(
-            leading: const Icon(Icons.alternate_email),
+            leading: const BCIcon(BCIcons.at),
             title: Text(
               l10n?.memberListCopyMention ?? 'Copy mention',
             ),
@@ -99,7 +101,7 @@ extension BubbleMenuMessageTiles on BCMessageBubbleInputs {
               l10n?.chatViewCopySenderNameTooltip ??
               "Copy the sender's display name",
           child: ListTile(
-            leading: const Icon(Icons.person),
+            leading: const BCIcon(BCIcons.user),
             title: Text(
               l10n?.chatViewCopySenderNameAction ??
                   'Copy sender name',
@@ -129,7 +131,7 @@ extension BubbleMenuMessageTiles on BCMessageBubbleInputs {
               l10n?.chatViewCopySenderIdTooltip ??
               "Copy the sender's Matrix ID",
           child: ListTile(
-            leading: const Icon(Icons.alternate_email_outlined),
+            leading: const BCIcon(BCIcons.at),
             title: Text(
               l10n?.chatViewCopySenderIdAction ?? 'Copy sender ID',
             ),
@@ -152,7 +154,7 @@ extension BubbleMenuMessageTiles on BCMessageBubbleInputs {
         ),
       if (event.senderId != null)
         ListTile(
-          leading: const Icon(Icons.dns),
+          leading: const BCIcon(BCIcons.server),
           title: Text(
             l10n?.chatViewCopySenderServerAction ??
                 'Copy sender server',
@@ -180,7 +182,7 @@ extension BubbleMenuMessageTiles on BCMessageBubbleInputs {
             ? (l10n?.messageTranslateTooltip ?? 'Translate the message into your preferred language')
             : (l10n?.messageTranslateUnavailableTooltip ?? 'Translate — not available for this message'),
         child: ListTile(
-          leading: const Icon(Icons.translate),
+          leading: const Icon(Icons.translate_outlined),
           title: Text(l10n?.chatViewTranslateAction ?? 'Translate'),
           onTap: () {
             Navigator.pop(ctx);
@@ -193,7 +195,7 @@ extension BubbleMenuMessageTiles on BCMessageBubbleInputs {
             ? (l10n?.messageReplyPrivatelyTooltip ?? 'Reply to this message privately — opens a direct message with the sender')
             : (l10n?.messageReplyPrivatelyUnavailableTooltip ?? 'Reply privately — not available in this room'),
         child: ListTile(
-          leading: const Icon(Icons.lock_outline),
+          leading: const BCIcon(BCIcons.lock),
           title: Text(
             l10n?.chatViewReplyPrivatelyTooltip ?? 'Reply privately',
           ),
@@ -211,7 +213,7 @@ extension BubbleMenuMessageTiles on BCMessageBubbleInputs {
           ChatIds.chatMenuReport,
           ListTile(
             key: ChatKeys.chatMenuReport,
-            leading: const Icon(Icons.flag),
+            leading: const BCIcon(BCIcons.flag),
             title: Text(l10n?.chatViewReportAction ?? 'Report'),
             onTap: () {
               Navigator.pop(ctx);
@@ -225,7 +227,7 @@ extension BubbleMenuMessageTiles on BCMessageBubbleInputs {
             l10n?.chatViewViewSourceTooltip ??
             'View source — shows the raw event JSON with the full body',
         child: ListTile(
-          leading: const Icon(Icons.code),
+          leading: const BCIcon(BCIcons.code),
           title: Text(
             l10n?.chatViewViewSourceAction ?? 'View source',
           ),
@@ -238,7 +240,7 @@ extension BubbleMenuMessageTiles on BCMessageBubbleInputs {
       Tooltip(
         message: l10n?.pin ?? 'Pin',
         child: ListTile(
-          leading: const Icon(Icons.push_pin),
+          leading: const BCIcon(BCIcons.pin),
           title: Text(l10n?.chatViewPinUnpinItem ?? 'Pin/Unpin'),
           onTap: () {
             Navigator.pop(ctx);
@@ -254,7 +256,7 @@ extension BubbleMenuMessageTiles on BCMessageBubbleInputs {
         message:
             l10n?.chatViewForwardTooltip ?? 'Forward this message',
         child: ListTile(
-          leading: const Icon(Icons.forward),
+          leading: const BCIcon(BCIcons.forward),
           title: Text(l10n?.forward ?? 'Forward'),
           onTap: () {
             Navigator.pop(ctx);
@@ -277,7 +279,7 @@ extension BubbleMenuMessageTiles on BCMessageBubbleInputs {
             ChatIds.chatMenuEdit,
             ListTile(
               key: ChatKeys.chatMenuEdit,
-              leading: const Icon(Icons.edit),
+              leading: const BCIcon(BCIcons.pencil),
               title: Text(
                 kMediaEditMsgTypes.contains(event.messageType)
                     ? l10n?.chatViewEditCaptionAction ?? 'Edit caption'
@@ -292,7 +294,7 @@ extension BubbleMenuMessageTiles on BCMessageBubbleInputs {
         ),
       if (onHideForMe != null)
         ListTile(
-          leading: const Icon(Icons.visibility_off_outlined),
+          leading: const BCIcon(BCIcons.eyeOff),
           title: Text(l10n?.chatViewHideForMeAction ?? 'Delete for me'),
           onTap: () {
             Navigator.pop(ctx);
@@ -308,7 +310,7 @@ extension BubbleMenuMessageTiles on BCMessageBubbleInputs {
             ChatIds.chatMenuDelete,
             ListTile(
               key: ChatKeys.chatMenuDelete,
-              leading: const Icon(Icons.delete_outline),
+              leading: const BCIcon(BCIcons.trash),
               title: Text(l10n?.delete ?? 'Delete'),
               onTap: () {
                 Navigator.pop(ctx);

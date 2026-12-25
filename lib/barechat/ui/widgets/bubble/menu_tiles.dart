@@ -17,6 +17,8 @@ import 'package:barechat/barechat/ui/widgets/bubble/info_sheet.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/inputs.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/permalink.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/reactions.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 extension BubbleMenuTiles on BCMessageBubbleInputs {
   /// React, reply, thread, select, quote, forward.
@@ -26,7 +28,7 @@ extension BubbleMenuTiles on BCMessageBubbleInputs {
             l10n?.chatViewReactPickerTooltip ??
             'Opens the reaction picker — pick an emoji to add or remove a reaction',
         child: ListTile(
-          leading: const Icon(Icons.emoji_emotions),
+          leading: const BCIcon(BCIcons.smile),
           title: Text(l10n?.chatViewReactAction ?? 'React'),
           onTap: () {
             Navigator.pop(ctx);
@@ -39,7 +41,7 @@ extension BubbleMenuTiles on BCMessageBubbleInputs {
             ? (l10n?.messageReplyTooltip ?? 'Reply to this message')
             : (l10n?.messageReplyUnavailableTooltip ?? 'Reply to this message — not available in this room'),
         child: ListTile(
-          leading: const Icon(Icons.reply),
+          leading: const BCIcon(BCIcons.reply),
           title: Text(l10n?.reply ?? 'Reply'),
           onTap: () {
             Navigator.pop(ctx);
@@ -55,7 +57,7 @@ extension BubbleMenuTiles on BCMessageBubbleInputs {
               : l10n?.chatViewStartThreadTooltip ??
                     'Start a Matrix thread from this message',
           child: ListTile(
-            leading: const Icon(Icons.forum_outlined),
+            leading: const BCIcon(BCIcons.thread),
             title: Text(
               threadReplyCount > 0
                   ? l10n?.chatViewViewThreadAction(
@@ -79,7 +81,7 @@ extension BubbleMenuTiles on BCMessageBubbleInputs {
       // preview, a test) does not show an action that does nothing.
       if (onStartSelection != null)
         ListTile(
-          leading: const Icon(Icons.checklist),
+          leading: const BCIcon(BCIcons.checklist),
           title: Text(
             l10n?.chatViewSelectMessagesTooltip ?? 'Select messages',
           ),
@@ -93,7 +95,7 @@ extension BubbleMenuTiles on BCMessageBubbleInputs {
             l10n?.chatViewCopyReplyTooltip ??
             'Copies this message as a quoted reply — paste it into the composer to answer',
         child: ListTile(
-          leading: const Icon(Icons.reply),
+          leading: const BCIcon(BCIcons.reply),
           title: Text(l10n?.chatViewCopyReplyAction ?? 'Copy reply'),
           onTap: () {
             final quoted = event.threadRoot != null
@@ -130,7 +132,7 @@ extension BubbleMenuTiles on BCMessageBubbleInputs {
             l10n?.chatViewCopyMessageLinkTooltip ??
             'Copy a link to this message',
         child: ListTile(
-          leading: const Icon(Icons.link),
+          leading: const BCIcon(BCIcons.link),
           title: Text(l10n?.chatViewPermalinkAction ?? 'Permalink'),
           onTap: () {
             final url = permalinkFor(roomId, event.id);
@@ -148,7 +150,7 @@ extension BubbleMenuTiles on BCMessageBubbleInputs {
         ),
       ),
       ListTile(
-        leading: const Icon(Icons.tag),
+        leading: const BCIcon(BCIcons.hash),
         title: Text(
           l10n?.chatViewCopyMessageIdAction ?? 'Copy message ID',
         ),
@@ -167,7 +169,7 @@ extension BubbleMenuTiles on BCMessageBubbleInputs {
         },
       ),
       ListTile(
-        leading: const Icon(Icons.schedule),
+        leading: const BCIcon(BCIcons.clock),
         title: Text(
           l10n?.chatViewCopyTimestampAction ?? 'Copy timestamp',
         ),
@@ -205,7 +207,7 @@ extension BubbleMenuTiles on BCMessageBubbleInputs {
             l10n?.chatViewMessageInfoTooltip ??
             'When this message was sent and who has read it',
         child: ListTile(
-          leading: const Icon(Icons.info_outline),
+          leading: const BCIcon(BCIcons.info),
           title: Text(l10n?.messageInfo ?? 'Message Info'),
           onTap: () {
             Navigator.pop(ctx);
@@ -219,7 +221,7 @@ extension BubbleMenuTiles on BCMessageBubbleInputs {
         ),
       ),
       ListTile(
-        leading: const Icon(Icons.copy),
+        leading: const BCIcon(BCIcons.copy),
         title: Text(l10n?.copy ?? 'Copy'),
         onTap: () {
           Clipboard.setData(ClipboardData(text: event.body ?? ''));
@@ -227,7 +229,7 @@ extension BubbleMenuTiles on BCMessageBubbleInputs {
         },
       ),
       ListTile(
-        leading: const Icon(Icons.copy),
+        leading: const BCIcon(BCIcons.copy),
         title: Text(l10n?.chatViewCopyTextAction ?? 'Copy text'),
         onTap: () {
           Clipboard.setData(ClipboardData(text: event.body ?? ''));
@@ -247,7 +249,7 @@ extension BubbleMenuTiles on BCMessageBubbleInputs {
             l10n?.chatViewCopyFormattedTextTooltip ??
             'Copies the formatted text',
         child: ListTile(
-          leading: const Icon(Icons.text_fields),
+          leading: const Icon(Icons.text_fields_outlined),
           title: Text(
             l10n?.chatViewCopyFormattedTextAction ??
                 'Copy formatted text',
@@ -277,7 +279,7 @@ extension BubbleMenuTiles on BCMessageBubbleInputs {
             l10n?.chatViewCopyAsPlainTextTooltip ??
             'Copies the message as plain text',
         child: ListTile(
-          leading: const Icon(Icons.copy_all),
+          leading: const BCIcon(BCIcons.copy),
           title: Text(
             l10n?.chatViewCopyAsPlainTextAction ??
                 'Copy as plain text',
@@ -292,7 +294,7 @@ extension BubbleMenuTiles on BCMessageBubbleInputs {
         message:
             l10n?.chatViewCopyBodyTooltip ?? 'Copy the message body',
         child: ListTile(
-          leading: const Icon(Icons.text_snippet),
+          leading: const Icon(Icons.text_snippet_outlined),
           title: Text(l10n?.chatViewCopyBodyAction ?? 'Copy body'),
           onTap: () {
             Clipboard.setData(ClipboardData(text: event.body ?? ''));
@@ -314,7 +316,7 @@ extension BubbleMenuTiles on BCMessageBubbleInputs {
               l10n?.chatViewCopyAsCodeTooltip ??
               'Copies the body as a code block',
           child: ListTile(
-            leading: const Icon(Icons.code),
+            leading: const BCIcon(BCIcons.code),
             title: Text(
               l10n?.chatViewCopyAsCodeAction ?? 'Copy as code',
             ),
@@ -334,7 +336,7 @@ extension BubbleMenuTiles on BCMessageBubbleInputs {
             ? (l10n?.messageCopyQuoteMarkdownTooltip ?? 'Copies the message as a markdown blockquote')
             : (l10n?.messageCopyMediaMarkdownTooltip ?? 'Copies the media as a markdown link'),
         child: ListTile(
-          leading: const Icon(Icons.code),
+          leading: const BCIcon(BCIcons.code),
           title: Text(
             l10n?.chatViewCopyAsMarkdownAction ?? 'Copy as markdown',
           ),
@@ -368,7 +370,7 @@ extension BubbleMenuTiles on BCMessageBubbleInputs {
       Tooltip(
         message: l10n?.chatViewCopyAsHtmlTooltip ?? 'Copies as HTML',
         child: ListTile(
-          leading: const Icon(Icons.code),
+          leading: const BCIcon(BCIcons.code),
           title: Text(
             l10n?.chatViewCopyAsHtmlAction ?? 'Copy as HTML',
           ),
@@ -398,7 +400,7 @@ extension BubbleMenuTiles on BCMessageBubbleInputs {
             l10n?.chatViewCopyJsonTooltip ??
             'Copy the raw event JSON',
         child: ListTile(
-          leading: const Icon(Icons.code),
+          leading: const BCIcon(BCIcons.code),
           title: Text(l10n?.chatViewCopyJsonAction ?? 'Copy JSON'),
           onTap: () {
             Clipboard.setData(

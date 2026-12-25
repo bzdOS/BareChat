@@ -8,6 +8,8 @@ import 'package:barechat/barechat/features/motion_prefs.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 // Prefixed: intl exports its own TextDirection, which would otherwise
 // collide with dart:ui/material's TextDirection (already used unqualified
 // throughout this file for RTL/LTR text rendering).
@@ -122,8 +124,8 @@ class _SwipeToReplyGestureState extends State<SwipeToReplyGesture> {
               padding: const EdgeInsets.only(right: BCTokens.space12),
               child: Opacity(
                 opacity: progress,
-                child: Icon(
-                  Icons.reply,
+                child: BCIcon(
+                  BCIcons.reply,
                   size: 16 + 6 * progress,
                   color: Theme.of(context).colorScheme.primary,
                 ),
@@ -236,8 +238,8 @@ class _HoverSelectRegionState extends State<HoverSelectRegion> {
                             ],
                           ),
                           padding: const EdgeInsets.all(BCTokens.space2),
-                          child: Icon(
-                            Icons.radio_button_unchecked,
+                          child: BCIcon(
+                            BCIcons.circle,
                             size: 14,
                             color: theme.colorScheme.onSurfaceVariant,
                           ),

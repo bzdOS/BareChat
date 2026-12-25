@@ -16,6 +16,8 @@ import 'package:flutter/material.dart';
 // collide with dart:ui/material's TextDirection (already used unqualified
 // throughout this file for RTL/LTR text rendering).
 import 'package:barechat/barechat/ui/widgets/bubble/format.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// purpose: Image content with optional lazy-loading (#1747): when the
 /// user disabled auto-load, show a placeholder that loads on tap.
@@ -199,8 +201,8 @@ class _ImageContentState extends State<ImageContent> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.image_outlined,
+                  BCIcon(
+                    BCIcons.image,
                     size: 28,
                     color: Theme.of(context).colorScheme.primary,
                   ),
@@ -248,7 +250,7 @@ class _ImageContentState extends State<ImageContent> {
                 message:
                     l10n?.chatViewSaveImageTooltip ?? 'Save the image to disk',
                 child: ListTile(
-                  leading: const Icon(Icons.download),
+                  leading: const BCIcon(BCIcons.download),
                   title: Text(l10n?.imagePreviewSaveImage ?? 'Save image'),
                   onTap: () async {
                     Navigator.pop(ctx);
@@ -386,10 +388,10 @@ class _ImageContentState extends State<ImageContent> {
                                 ),
                                 child: LayoutBuilder(
                                   builder: (context, box) {
-                                    final errIcon = Icon(
+                                    final errIcon = BCIcon(
                                       isHeic
-                                          ? Icons.image_not_supported_outlined
-                                          : Icons.refresh,
+                                          ? BCIcons.imageOff
+                                          : BCIcons.refresh,
                                       size: 24,
                                       color: muted,
                                     );

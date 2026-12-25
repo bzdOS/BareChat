@@ -23,6 +23,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 class _FakeBackend implements MatrixBackend {
   final List<Map<String, dynamic>> sentEvents = [];
@@ -95,8 +97,8 @@ void main() {
         expect(find.text('Incoming call...'), findsOneWidget);
         expect(find.text('Voice call'), findsOneWidget);
         // Accept (green, phone icon) and Decline/End (red, phone_disabled icon).
-        expect(find.byIcon(Icons.phone), findsOneWidget);
-        expect(find.byIcon(Icons.phone_disabled), findsOneWidget);
+        expect(findGlyph(BCIcons.handset), findsOneWidget);
+        expect(find.byIcon(Icons.phone_disabled_outlined), findsOneWidget);
         // Never auto-starts an outgoing call for an incoming-call screen.
         expect(callUseCase.lifecycle.value, isNot(CallLifecycle.connecting));
       },
@@ -170,7 +172,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(BCCallScreen), findsOneWidget);
 
-        await tester.tap(find.byIcon(Icons.phone_disabled));
+        await tester.tap(find.byIcon(Icons.phone_disabled_outlined));
         await tester.pumpAndSettle();
 
         expect(backend.sentEvents, hasLength(1));
@@ -249,8 +251,8 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.byIcon(Icons.volume_off), findsOneWidget);
-      expect(find.byIcon(Icons.volume_up), findsNothing);
+      expect(findGlyph(BCIcons.volumeOff), findsOneWidget);
+      expect(findGlyph(BCIcons.volume), findsNothing);
     });
 
     testWidgets('defaults the icon to speaker (on) for a video call', (
@@ -265,8 +267,8 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.byIcon(Icons.volume_up), findsOneWidget);
-      expect(find.byIcon(Icons.volume_off), findsNothing);
+      expect(findGlyph(BCIcons.volume), findsOneWidget);
+      expect(findGlyph(BCIcons.volumeOff), findsNothing);
     });
 
     testWidgets(
@@ -515,7 +517,7 @@ void main() {
 
           // Voice call defaults to earpiece (volume_off icon) — tap it to
           // switch to speakerphone.
-          await tester.tap(find.byIcon(Icons.volume_off));
+          await tester.tap(findGlyph(BCIcons.volumeOff));
           await tester.pump();
           expect(
             calls.where((c) => c.method == 'releaseProximityWakeLock'),
@@ -525,7 +527,7 @@ void main() {
           );
 
           // Tap again to switch back to the earpiece while still connected.
-          await tester.tap(find.byIcon(Icons.volume_up));
+          await tester.tap(findGlyph(BCIcons.volume));
           await tester.pump();
           expect(
             calls.where((c) => c.method == 'acquireProximityWakeLock'),

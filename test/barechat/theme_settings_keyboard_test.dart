@@ -45,6 +45,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
+import 'support/glyph_finder.dart';
 
 /// Faithful reproduction of the FIXED `_accentSwatch`/`_chatBackgroundSwatch`
 /// (lib/barechat/ui/theme_settings.dart) — same widget nesting order
@@ -90,7 +93,7 @@ class _SwatchHarnessState extends State<_SwatchHarness> {
                 ),
               ),
               child: selected
-                  ? const Icon(Icons.check, size: 20, color: Colors.white)
+                  ? const BCIcon(BCIcons.check, size: 20, color: Colors.white)
                   : null,
             ),
           ),
@@ -124,7 +127,7 @@ class _SwatchHarnessState extends State<_SwatchHarness> {
                 ),
               ),
               child: selected
-                  ? const Icon(Icons.check, size: 20, color: Colors.white)
+                  ? const BCIcon(BCIcons.check, size: 20, color: Colors.white)
                   : null,
             ),
           ),
@@ -192,7 +195,7 @@ void main() {
       final purpleSwatch = find.byTooltip('Accent color: Purple');
       expect(purpleSwatch, findsOneWidget);
       expect(
-        find.descendant(of: purpleSwatch, matching: find.byIcon(Icons.check)),
+        find.descendant(of: purpleSwatch, matching: findGlyph(BCIcons.check)),
         findsNothing,
       );
 
@@ -210,7 +213,7 @@ void main() {
       await tester.pump();
 
       expect(
-        find.descendant(of: purpleSwatch, matching: find.byIcon(Icons.check)),
+        find.descendant(of: purpleSwatch, matching: findGlyph(BCIcons.check)),
         findsOneWidget,
         reason:
             'pressing Enter on the focused swatch must select it, '
@@ -233,7 +236,7 @@ void main() {
       final bgSwatch = find.byTooltip('Chat background: #FF121212');
       expect(bgSwatch, findsOneWidget);
       expect(
-        find.descendant(of: bgSwatch, matching: find.byIcon(Icons.check)),
+        find.descendant(of: bgSwatch, matching: findGlyph(BCIcons.check)),
         findsNothing,
       );
 
@@ -250,7 +253,7 @@ void main() {
       await tester.pump();
 
       expect(
-        find.descendant(of: bgSwatch, matching: find.byIcon(Icons.check)),
+        find.descendant(of: bgSwatch, matching: findGlyph(BCIcons.check)),
         findsOneWidget,
         reason:
             'pressing Space on the focused swatch must select it, '

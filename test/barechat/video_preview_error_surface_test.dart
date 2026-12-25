@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 import 'package:barechat/barechat/ui/video_preview.dart';
 import 'package:barechat/l10n/l10n.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 class _FailingVideoPlayerPlatform extends VideoPlayerPlatform {
   @override
@@ -76,7 +78,7 @@ void main() {
     );
     await tester.pump(const Duration(seconds: 2));
     await tester.pump(const Duration(seconds: 2));
-    expect(find.byIcon(Icons.error_outline), findsOneWidget);
+    expect(findGlyph(BCIcons.alert), findsOneWidget);
     debugPrint = orig;
     expect(
       logs.any((m) => m.contains('BCVideoPreview: initialize failed')),

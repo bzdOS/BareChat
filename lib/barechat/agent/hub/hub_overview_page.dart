@@ -28,6 +28,8 @@ import 'package:barechat/render/hub_view.dart';
 import 'package:barechat/widgets/hub/hub_widgets.dart'
     show HubMachinesPlate, HubResourceMap, HubResources, hubTextColor;
 import 'package:flutter/material.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// Identity the app writes under in the hub.
 const hubAppAgent = 'barechat-app';
@@ -494,17 +496,17 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
         button: true,
         child: IconButton(
           tooltip: l10n.hubConnectTitle,
-          icon: Icon(
+          icon: BCIcon(
             !linked
-                ? Icons.link
+                ? BCIcons.link
                 : _sync.revoked ||
                       _sync.refusal != null ||
                       _sync.waiting ||
                       _sync.state == 'offline'
-                ? Icons.cloud_off_outlined
+                ? BCIcons.cloudOff
                 : _loading || _sync.state == 'syncing'
-                ? Icons.cloud_sync_outlined
-                : Icons.cloud_done_outlined,
+                ? BCIcons.cloudSync
+                : BCIcons.cloudDone,
           ),
           onPressed: _openConnection,
         ),
@@ -641,7 +643,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
             button: true,
             child: TextButton.icon(
               onPressed: _openConnection,
-              icon: const Icon(Icons.link, size: 18),
+              icon: const BCIcon(BCIcons.link, size: 18),
               label: Text(l10n.hubConnect),
             ),
           ),
@@ -684,7 +686,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
                   ),
                 ),
               ),
-              if (pick) const Icon(Icons.arrow_drop_down),
+              if (pick) const BCIcon(BCIcons.chevD),
             ],
           ),
           if ((total, room.open) case (final all?, final open?) when all > 0)
@@ -977,7 +979,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
             button: true,
             child: TextButton.icon(
               onPressed: _retryLoad,
-              icon: const Icon(Icons.refresh, size: 18),
+              icon: const BCIcon(BCIcons.refresh, size: 18),
               label: Text(l10n.hubLoadRetry),
             ),
           ),
@@ -1023,7 +1025,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
           button: true,
           child: IconButton(
             tooltip: l10n.hubAddTask,
-            icon: const Icon(Icons.add_task),
+            icon: const Icon(Icons.add_task_outlined),
             onPressed: _addTask,
           ),
         ),

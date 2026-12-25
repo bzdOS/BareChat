@@ -18,13 +18,15 @@ import 'package:barechat/barechat/ui/widgets/bubble/facts.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/format.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/inputs.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/location_content.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 extension BubbleMenuMediaTiles on BCMessageBubbleInputs {
   /// Image, sticker, voice, video and location actions.
   List<Widget> mediaTiles(BuildContext context, {required BuildContext ctx, required L10n? l10n, required String locationLabel, required String menuGeoUri}) => [
       if (event.messageType == 'm.image')
         ListTile(
-          leading: const Icon(Icons.link),
+          leading: const BCIcon(BCIcons.link),
           title: Text(
             l10n?.chatViewCopyImageUrlAction ?? 'Copy image URL',
           ),
@@ -57,7 +59,7 @@ extension BubbleMenuMediaTiles on BCMessageBubbleInputs {
               l10n?.chatViewCopyAltTextTooltip ??
               'Copy the image description',
           child: ListTile(
-            leading: const Icon(Icons.notes),
+            leading: const Icon(Icons.notes_outlined),
             title: Text(
               l10n?.chatViewCopyAltTextAction ?? 'Copy alt text',
             ),
@@ -82,7 +84,7 @@ extension BubbleMenuMediaTiles on BCMessageBubbleInputs {
               l10n?.chatViewCopyStickerUrlTooltip ??
               'Copy the sticker image URL',
           child: ListTile(
-            leading: const Icon(Icons.image),
+            leading: const BCIcon(BCIcons.image),
             title: Text(
               l10n?.chatViewCopyStickerUrlAction ??
                   'Copy sticker URL',
@@ -114,7 +116,7 @@ extension BubbleMenuMediaTiles on BCMessageBubbleInputs {
               l10n?.chatViewSaveStickerTooltip ??
               'Save this sticker to your personal collection for quick reuse',
           child: ListTile(
-            leading: const Icon(Icons.bookmark_add_outlined),
+            leading: const BCIcon(BCIcons.bookmark),
             title: Text(
               l10n?.chatViewSaveStickerAction ?? 'Save sticker',
             ),
@@ -147,7 +149,7 @@ extension BubbleMenuMediaTiles on BCMessageBubbleInputs {
           event.body!.isNotEmpty &&
           !isUrl(event.body!))
         ListTile(
-          leading: const Icon(Icons.notes),
+          leading: const Icon(Icons.notes_outlined),
           title: Text(
             l10n?.chatViewCopyStickerAltAction ?? 'Copy sticker alt',
           ),
@@ -167,7 +169,7 @@ extension BubbleMenuMediaTiles on BCMessageBubbleInputs {
         ),
       if (event.messageType == 'm.audio')
         ListTile(
-          leading: const Icon(Icons.link),
+          leading: const BCIcon(BCIcons.link),
           title: Text(
             l10n?.chatViewCopyAudioUrlAction ?? 'Copy audio URL',
           ),
@@ -193,7 +195,7 @@ extension BubbleMenuMediaTiles on BCMessageBubbleInputs {
         ),
       if (event.messageType == 'm.video')
         ListTile(
-          leading: const Icon(Icons.link),
+          leading: const BCIcon(BCIcons.link),
           title: Text(
             l10n?.chatViewCopyVideoUrlAction ?? 'Copy video URL',
           ),
@@ -223,7 +225,7 @@ extension BubbleMenuMediaTiles on BCMessageBubbleInputs {
               l10n?.chatViewDownloadVideoTooltip ??
               'Downloads and saves the video to your device — the saved path is shown in the confirmation',
           child: ListTile(
-            leading: const Icon(Icons.download),
+            leading: const BCIcon(BCIcons.download),
             title: Text(
               l10n?.chatViewDownloadVideoAction ?? 'Download video',
             ),
@@ -282,7 +284,7 @@ extension BubbleMenuMediaTiles on BCMessageBubbleInputs {
           message:
               l10n?.chatViewCopyGeoUriTooltip ?? 'Copy the geo link',
           child: ListTile(
-            leading: const Icon(Icons.my_location),
+            leading: const Icon(Icons.my_location_outlined),
             title: Text(
               l10n?.chatViewCopyGeoUriAction ?? 'Copy geo URI',
             ),
@@ -302,7 +304,7 @@ extension BubbleMenuMediaTiles on BCMessageBubbleInputs {
           ),
         ),
         ListTile(
-          leading: const Icon(Icons.my_location),
+          leading: const Icon(Icons.my_location_outlined),
           title: Text(
             l10n?.chatViewCopyCoordinatesAction ?? 'Copy coordinates',
           ),
@@ -346,7 +348,7 @@ extension BubbleMenuMediaTiles on BCMessageBubbleInputs {
               l10n?.chatViewCopyLocationUrlTooltip ??
               'Copy the map link',
           child: ListTile(
-            leading: const Icon(Icons.link),
+            leading: const BCIcon(BCIcons.link),
             title: Text(
               l10n?.chatViewCopyLocationUrlAction ??
                   'Copy location URL',
@@ -375,7 +377,7 @@ extension BubbleMenuMediaTiles on BCMessageBubbleInputs {
         // as this app already offers for other media (e.g. a
         // video's fallback external-player launch).
         ListTile(
-          leading: const Icon(Icons.map),
+          leading: const Icon(Icons.map_outlined),
           title: Text(l10n?.openInMaps ?? 'Open in Maps'),
           onTap: () {
             Navigator.pop(ctx);
@@ -391,7 +393,7 @@ extension BubbleMenuMediaTiles on BCMessageBubbleInputs {
         // Visible ListTile title already states this, so no Tooltip
         // on top of it (would just repeat the same words).
         ListTile(
-          leading: const Icon(Icons.link),
+          leading: const BCIcon(BCIcons.link),
           title: Text(
             l10n?.chatViewCopyFileUrlAction ?? 'Copy file URL',
           ),
@@ -415,7 +417,7 @@ extension BubbleMenuMediaTiles on BCMessageBubbleInputs {
           },
         ),
         ListTile(
-          leading: const Icon(Icons.open_in_new),
+          leading: const BCIcon(BCIcons.external),
           title: Text(l10n?.open ?? 'Open'),
           onTap: () async {
             Navigator.pop(ctx);
@@ -440,7 +442,7 @@ extension BubbleMenuMediaTiles on BCMessageBubbleInputs {
               l10n?.chatViewSaveFileTooltip ??
               'Downloads and saves the file to your device — the saved path is shown in the confirmation',
           child: ListTile(
-            leading: const Icon(Icons.download),
+            leading: const BCIcon(BCIcons.download),
             title: Text(l10n?.saveFile ?? 'Save file'),
             onTap: () async {
               Navigator.pop(ctx);
@@ -482,7 +484,7 @@ extension BubbleMenuMediaTiles on BCMessageBubbleInputs {
         ),
         if (mimeType.isNotEmpty)
           ListTile(
-            leading: const Icon(Icons.info),
+            leading: const BCIcon(BCIcons.info),
             title: Text(
               l10n?.chatViewCopyMimeTypeAction ?? 'Copy MIME type',
             ),

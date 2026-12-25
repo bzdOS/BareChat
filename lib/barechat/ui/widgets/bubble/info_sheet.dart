@@ -17,6 +17,8 @@ import 'package:flutter/material.dart';
 // collide with dart:ui/material's TextDirection (already used unqualified
 // throughout this file for RTL/LTR text rendering).
 import 'package:barechat/barechat/ui/widgets/bubble/format.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// REQ-CHAT-013: "Message Info" — sent time plus per-recipient public read
 /// receipts, fetched via `BareChatBackend.getReceipts`. Matrix has no
@@ -93,7 +95,7 @@ class _MessageInfoSheetState extends State<MessageInfoSheet> {
             const SizedBox(height: 12),
             Row(
               children: [
-                Icon(Icons.send, size: 16, color: theme.colorScheme.primary),
+                BCIcon(BCIcons.send, size: 16, color: theme.colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
                   l10n?.chatViewMessageInfoSentAt(
@@ -146,8 +148,8 @@ class _MessageInfoSheetState extends State<MessageInfoSheet> {
                   padding: const EdgeInsets.symmetric(vertical: BCTokens.space2),
                   child: Row(
                     children: [
-                      Icon(
-                        Icons.done_all,
+                      BCIcon(
+                        BCIcons.checks,
                         size: 14,
                         color: theme.colorScheme.primary,
                       ),

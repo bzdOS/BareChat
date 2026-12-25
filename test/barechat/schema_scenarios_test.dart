@@ -96,6 +96,9 @@ import 'package:barechat/barechat/features/sent_file_history.dart';
 
 import '../mocks/fake_hub_core.dart';
 import 'support/memory_records.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 const _stepsDir = 'tool/scenario/generated';
 const _enArb = 'lib/l10n/intl_en.arb';
@@ -3062,12 +3065,12 @@ void _expectMedia(WidgetTester tester, Step s, Map<String, String> english) {
       expect(inBubble(tipOf(english['chatViewStickerTapToViewTooltip']!)), findsOneWidget);
     case 'video':
       pictureIs();
-      expect(inBubble(find.byIcon(Icons.play_circle_fill)), findsOneWidget);
+      expect(inBubble(findGlyph(BCIcons.playCircle)), findsOneWidget);
     case 'file':
-      expect(inBubble(find.byIcon(Icons.insert_drive_file)), findsOneWidget);
+      expect(inBubble(findGlyph(BCIcons.file)), findsOneWidget);
       expect(inBubble(tipOf(english['openFile']!)), findsWidgets);
     case 'audio':
-      expect(inBubble(find.byIcon(Icons.mic)), findsOneWidget);
+      expect(inBubble(findGlyph(BCIcons.mic)), findsOneWidget);
       expect(inBubble(find.byTooltip(english['voiceMessage']!)), findsWidgets);
       expect(inBubble(find.byTooltip(RegExp(r'^Play/pause voice message'))), findsOneWidget);
     default:
@@ -3234,7 +3237,7 @@ Future<void> runStep(
           shown = find.descendant(
             of: _find(s, sid),
             matching: find.byWidgetPredicate(
-              (w) => w is Icon && w.semanticLabel == word,
+              (w) => w is BCIcon && w.semanticLabel == word,
             ),
           );
         }

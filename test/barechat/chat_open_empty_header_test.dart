@@ -15,6 +15,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 const _roomId = '!r:localhost';
 const _roomName = 'scn-21-room-name';
@@ -137,7 +139,7 @@ void main() {
       tester,
     ) async {
       await pumpChat(tester);
-      final mic = tester.getRect(find.byIcon(Icons.mic));
+      final mic = tester.getRect(findGlyph(BCIcons.mic));
       final frames = <Rect>[
         for (final e in tester.elementList(
           find.ancestor(

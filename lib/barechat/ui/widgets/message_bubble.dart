@@ -39,6 +39,8 @@ import 'package:barechat/barechat/ui/widgets/bubble/time_hit.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/video_parts.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/video_platform.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/wrappers.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 export 'package:barechat/barechat/ui/widgets/bubble/permalink.dart';
 export 'package:barechat/barechat/ui/widgets/bubble/audio_player.dart' show AudioSeekTimeoutException;
@@ -453,8 +455,8 @@ class BCMessageBubble extends BCMessageBubbleInputs {
                               ],
                             ),
                             padding: const EdgeInsets.all(BCTokens.space2),
-                            child: Icon(
-                              Icons.check_circle,
+                            child: BCIcon(
+                              BCIcons.checkCircle,
                               size: 14,
                               color: theme.colorScheme.primary,
                             ),

@@ -7,6 +7,8 @@ import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/utils/platform_infos.dart';
 import 'package:flutter/material.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// Release notes of [version]; empty when that version has none.
 List<BcReleaseNote> releaseNotesFor(String version) =>
@@ -41,7 +43,7 @@ class _WhatsNewButtonState extends State<WhatsNewButton> {
             UserSettingsIds.whatsNew,
             OutlinedButton.icon(
               onPressed: widget.onPressed,
-              icon: const Icon(Icons.new_releases),
+              icon: const Icon(Icons.new_releases_outlined),
               label: Text(L10n.of(context).userSettingsWhatsNew),
             ),
           ),
@@ -111,7 +113,7 @@ class _WhatsNewSheetState extends State<WhatsNewSheet> {
               child: Tooltip(
                 message: l10n.whatsNewDismissTooltip,
                 child: IconButton(
-                  icon: const Icon(Icons.close),
+                  icon: const BCIcon(BCIcons.x),
                   onPressed: () => Navigator.pop(context),
                 ),
               ),
@@ -135,8 +137,8 @@ class _WhatsNewSheetState extends State<WhatsNewSheet> {
               withSemanticsId(
                 WhatsNewIds.note,
                 ListTile(
-                  leading: Icon(
-                    Icons.check_circle_outline,
+                  leading: BCIcon(
+                    BCIcons.checkCircle,
                     color: theme.colorScheme.primary,
                   ),
                   title: Text(russian ? note.ru : note.en),

@@ -9,6 +9,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/domain/translate.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
+import 'support/glyph_finder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -61,12 +64,12 @@ void main() {
             colorScheme: ColorScheme.fromSeed(seedColor: testColor),
           ),
           home: Scaffold(
-            body: Column(children: [Icon(Icons.lock), Text('Enter PIN')]),
+            body: Column(children: [BCIcon(BCIcons.lock), Text('Enter PIN')]),
           ),
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.lock), findsOneWidget);
+      expect(findGlyph(BCIcons.lock), findsOneWidget);
       expect(find.text('Enter PIN'), findsOneWidget);
     });
   });
@@ -101,7 +104,7 @@ void main() {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.chat_bubble_outline, size: 64, color: Colors.grey),
+                  BCIcon(BCIcons.chat, size: 64, color: Colors.grey),
                   const SizedBox(height: 16),
                   Text(
                     'No rooms yet',
@@ -121,7 +124,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('No rooms yet'), findsOneWidget);
       expect(find.text('Join one from the directory'), findsOneWidget);
-      expect(find.byIcon(Icons.chat_bubble_outline), findsOneWidget);
+      expect(findGlyph(BCIcons.chat), findsOneWidget);
     });
 
     testWidgets('Empty search shows clear action', (tester) async {

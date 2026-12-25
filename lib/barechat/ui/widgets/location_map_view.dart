@@ -57,6 +57,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:url_launcher/url_launcher.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// One point in space, parsed from a Matrix `geo:` URI —
 /// `geo:<lat>,<lon>[;u=<accuracy-meters>]` (RFC 5870), the format both the
@@ -320,7 +322,7 @@ class _BCLocationMapViewState extends State<BCLocationMapView> {
           if (position != null)
             IconButton(
               tooltip: (maybeL10n(context)?.chatViewCopyCoordinatesAction ?? 'Copy coordinates'),
-              icon: const Icon(Icons.copy),
+              icon: const BCIcon(BCIcons.copy),
               onPressed: _copyCoordinates,
             ),
           // Explicit "still open externally too" affordance (task's own
@@ -328,7 +330,7 @@ class _BCLocationMapViewState extends State<BCLocationMapView> {
           // hand-off to a full maps app/site.
           IconButton(
             tooltip: (maybeL10n(context)?.openInMaps ?? 'Open in Maps'),
-            icon: const Icon(Icons.open_in_new),
+            icon: const BCIcon(BCIcons.external),
             onPressed: _openExternally,
           ),
         ],
@@ -352,8 +354,8 @@ class _BCLocationMapViewState extends State<BCLocationMapView> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.location_off_outlined,
+            BCIcon(
+              BCIcons.mapPinOff,
               size: 48,
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -370,7 +372,7 @@ class _BCLocationMapViewState extends State<BCLocationMapView> {
             const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: _openExternally,
-              icon: const Icon(Icons.open_in_new),
+              icon: const BCIcon(BCIcons.external),
               label: Text((maybeL10n(context)?.openInMaps ?? 'Open in Maps')),
             ),
           ],
@@ -411,8 +413,8 @@ class _BCLocationMapViewState extends State<BCLocationMapView> {
                   // visual tip on the real coordinate instead of floating
                   // above it.
                   alignment: Alignment.topCenter,
-                  child: Icon(
-                    Icons.location_on,
+                  child: BCIcon(
+                    BCIcons.mapPin,
                     size: 40,
                     color: widget.live
                         ? BCPalette.of(context).red
@@ -485,7 +487,7 @@ class _BCLocationMapViewState extends State<BCLocationMapView> {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: Row(
             children: [
-              const Icon(Icons.cloud_off, color: Color(0xFFFFFFFF), size: 18),
+              const BCIcon(BCIcons.cloudOff, color: Color(0xFFFFFFFF), size: 18),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(

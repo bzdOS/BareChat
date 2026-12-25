@@ -41,6 +41,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// Records calls and returns null (as if the user dismissed the picker
 /// without choosing anything) — enough to prove the avatar's onTap actually
@@ -189,7 +191,7 @@ void main() {
           home: Scaffold(
             body: ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.tag),
+              leading: const BCIcon(BCIcons.hash),
               title: const Text('Room ID: !abc:example.org'),
               subtitle: Semantics(
                 button: true,
@@ -203,14 +205,14 @@ void main() {
                         children: [
                           Flexible(child: Text('Alias: $alias')),
                           const SizedBox(width: 4),
-                          const Icon(Icons.copy, size: 12),
+                          const BCIcon(BCIcons.copy, size: 12),
                         ],
                       ),
                     ),
                   ),
                 ),
               ),
-              trailing: const Icon(Icons.copy, size: 18),
+              trailing: const BCIcon(BCIcons.copy, size: 18),
               onTap: () => roomIdCopied++,
             ),
           ),
@@ -254,7 +256,7 @@ void main() {
             home: Scaffold(
               body: ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.tag),
+                leading: const BCIcon(BCIcons.hash),
                 title: const Text('Room ID: !abc:example.org'),
                 subtitle: Semantics(
                   button: true,
@@ -268,14 +270,14 @@ void main() {
                           children: [
                             Flexible(child: Text('Alias: $alias')),
                             const SizedBox(width: 4),
-                            const Icon(Icons.copy, size: 12),
+                            const BCIcon(BCIcons.copy, size: 12),
                           ],
                         ),
                       ),
                     ),
                   ),
                 ),
-                trailing: const Icon(Icons.copy, size: 18),
+                trailing: const BCIcon(BCIcons.copy, size: 18),
                 onTap: () => roomIdCopied++,
               ),
             ),
@@ -313,11 +315,11 @@ void main() {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: const [
-                            Icon(Icons.people_outline, size: 16),
+                            BCIcon(BCIcons.users, size: 16),
                             SizedBox(width: 6),
                             Text('3 members'),
                             SizedBox(width: 2),
-                            Icon(Icons.chevron_right, size: 16),
+                            BCIcon(BCIcons.chevR, size: 16),
                           ],
                         ),
                       ),

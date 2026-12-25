@@ -33,6 +33,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../mocks/mock_matrix_backend.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -121,7 +123,7 @@ void main() {
       findsNothing,
       reason: 'a request that has not come back yet has not failed',
     );
-    expect(find.byIcon(Icons.error_outline), findsNothing);
+    expect(findGlyph(BCIcons.alert), findsNothing);
 
     // The screen's own guard is a 25-second timeout on each profile field, so
     // leaving the test here leaves that timer alive: the harness then fails the

@@ -59,8 +59,8 @@ extension BubbleFooter on BCMessageBubbleInputs {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Icons.alternate_email,
+                BCIcon(
+                  BCIcons.at,
                   size: 10,
                   color:
                       theme.colorScheme.primary,
@@ -106,8 +106,8 @@ extension BubbleFooter on BCMessageBubbleInputs {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Icons.push_pin,
+                BCIcon(
+                  BCIcons.pin,
                   size: 10,
                   color:
                       theme.colorScheme.primary,
@@ -333,8 +333,8 @@ extension BubbleFooter on BCMessageBubbleInputs {
           message:
               l10n?.chatViewEncryptedTooltip ??
               'This message is encrypted end-to-end',
-          child: Icon(
-            Icons.lock_outline,
+          child: BCIcon(
+            BCIcons.lock,
             size: 10,
             semanticLabel:
                 l10n?.encrypted ?? 'Encrypted',
@@ -476,8 +476,8 @@ extension BubbleFooter on BCMessageBubbleInputs {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.search,
+              BCIcon(
+                BCIcons.search,
                 size: 10,
                 color: theme
                     .colorScheme
@@ -508,8 +508,8 @@ extension BubbleFooter on BCMessageBubbleInputs {
           message:
               l10n?.chatViewDeletedBySenderLabel ??
               'The sender deleted this on their side',
-          child: Icon(
-            Icons.close,
+          child: BCIcon(
+            BCIcons.x,
             size: 12,
             semanticLabel:
                 l10n?.chatViewDeletedBySenderLabel ??

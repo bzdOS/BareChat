@@ -33,6 +33,8 @@ import 'agent_fake_core.dart';
 import 'pump_until.dart';
 import 'support/finders.g.dart';
 import 'support/memory_records.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 const _mark = 'ZZ-HUB-MARK';
 
@@ -78,14 +80,14 @@ String _allText(WidgetTester t) => [
       w.controller.text,
 ].join('\n');
 
-IconData? _outcome(WidgetTester t, int step) => t
-    .widget<Icon>(
+BCGlyph? _outcome(WidgetTester t, int step) => t
+    .widget<BCIcon>(
       find.descendant(
         of: AgentChatFinders.agentToolOutcomeByKey(step),
-        matching: find.byType(Icon),
+        matching: find.byType(BCIcon),
       ),
     )
-    .icon;
+    .glyph;
 
 Future<String> _prefsDump() async {
   final p = await SharedPreferences.getInstance();
@@ -184,9 +186,9 @@ void main() {
     expect(AgentChatFinders.agentToolRow, findsNWidgets(3));
     expect(_allText(t), isNot(contains(_mark)));
     for (final (step, name, object, icon) in [
-      (0, HubToolNames.taskList, null, Icons.check_circle_outline),
-      (1, HubToolNames.taskAdd, 't2', Icons.check_circle_outline),
-      (2, HubToolNames.taskSet, 't1', Icons.error_outline),
+      (0, HubToolNames.taskList, null, BCIcons.checkCircle),
+      (1, HubToolNames.taskAdd, 't2', BCIcons.checkCircle),
+      (2, HubToolNames.taskSet, 't1', BCIcons.alert),
     ]) {
       expect(_textsIn(t, AgentChatFinders.agentToolNameByKey(step)), [name]);
       if (object == null) {

@@ -32,6 +32,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../mocks/mock_matrix_backend.dart';
 import 'support/semantics.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 class _Backend implements MatrixBackend {
   @override
@@ -289,23 +291,25 @@ void main() {
       print('  $e');
     }
 
-    final icons = <IconData>[
-      Icons.devices,
-      Icons.notifications_outlined,
-      Icons.cloud_outlined,
-      Icons.desktop_windows,
-      Icons.palette,
-      Icons.download_outlined,
-      Icons.perm_media_outlined,
-      Icons.tune,
-      Icons.new_releases,
-      Icons.person_add,
-      Icons.file_upload_outlined,
-      Icons.logout,
-      Icons.delete_forever,
+    final icons = <Object>[
+      BCIcons.devices,
+      BCIcons.bell,
+      BCIcons.cloud,
+      BCIcons.monitor,
+      BCIcons.palette,
+      BCIcons.download,
+      BCIcons.album,
+      BCIcons.sliders,
+      Icons.new_releases_outlined,
+      BCIcons.userPlus,
+      BCIcons.upload,
+      BCIcons.logout,
+      BCIcons.trash,
     ];
     for (final icon in icons) {
-      final iconFinder = find.byIcon(icon);
+      final iconFinder = icon is BCGlyph
+          ? findGlyph(icon)
+          : find.byIcon(icon as IconData);
       expect(iconFinder, findsOneWidget, reason: 'icon $icon present');
       final btnFinder = find.ancestor(
         of: iconFinder,

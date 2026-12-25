@@ -11,6 +11,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -90,7 +92,7 @@ void main() {
     await tester.drag(scrollable, const Offset(0, -400));
     await tester.pumpAndSettle();
 
-    final fab = find.byIcon(Icons.keyboard_arrow_up);
+    final fab = findGlyph(BCIcons.chevU);
     expect(fab, findsOneWidget);
     final semantics = find.ancestor(of: fab, matching: find.byType(Semantics));
     // The outer Semantics node carries the tap target.

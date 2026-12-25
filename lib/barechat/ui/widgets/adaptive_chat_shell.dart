@@ -320,7 +320,7 @@ class _AdaptiveChatShellState extends State<AdaptiveChatShell> {
               key: AdaptiveShellKeys.sidebarCollapseButton,
               tooltip: (maybeL10n(context)?.hideRoomListSidebarTooltip ?? 'Hide room list sidebar'),
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              icon: const Icon(Icons.first_page, size: 18),
+              icon: const Icon(Icons.first_page_outlined, size: 18),
               onPressed: () {
                 AppState().setBool(SettingKeys.roomListSidebar, false);
                 setState(() => _foldOverrideDismissed = true);

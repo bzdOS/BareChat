@@ -15,6 +15,8 @@ import 'package:barechat/barechat/domain/call_usecase.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 class BCCallScreen extends StatefulWidget {
   final String roomId;
@@ -257,8 +259,8 @@ class _BCCallScreenState extends State<BCCallScreen> {
                   CircleAvatar(
                     radius: 48,
                     backgroundColor: theme.colorScheme.primaryContainer,
-                    child: Icon(
-                      Icons.person,
+                    child: BCIcon(
+                      BCIcons.user,
                       size: 48,
                       color: theme.colorScheme.onPrimaryContainer,
                     ),
@@ -306,8 +308,8 @@ class _BCCallScreenState extends State<BCCallScreen> {
                     Tooltip(
                       message: l10n.callScreenMuteMicrophone,
                       child: IconButton(
-                        icon: Icon(
-                          _muted ? Icons.mic_off : Icons.mic,
+                        icon: BCIcon(
+                          _muted ? BCIcons.micOff : BCIcons.mic,
                           color: Color(0xFFFFFFFF),
                         ),
                         onPressed: () => setState(() {
@@ -319,8 +321,8 @@ class _BCCallScreenState extends State<BCCallScreen> {
                     Tooltip(
                       message: l10n.callScreenToggleCamera,
                       child: IconButton(
-                        icon: Icon(
-                          _cameraOn ? Icons.videocam : Icons.videocam_off,
+                        icon: BCIcon(
+                          _cameraOn ? BCIcons.video : BCIcons.videoOff,
                           color: Color(0xFFFFFFFF),
                         ),
                         onPressed: () => setState(() {
@@ -332,8 +334,8 @@ class _BCCallScreenState extends State<BCCallScreen> {
                     Tooltip(
                       message: l10n.callScreenSpeakerMode,
                       child: IconButton(
-                        icon: Icon(
-                          _speakerOn ? Icons.volume_up : Icons.volume_off,
+                        icon: BCIcon(
+                          _speakerOn ? BCIcons.volume : BCIcons.volumeOff,
                           color: Color(0xFFFFFFFF),
                         ),
                         onPressed: () {
@@ -379,8 +381,8 @@ class _BCCallScreenState extends State<BCCallScreen> {
                               Navigator.of(context).pop();
                             }
                           },
-                          child: Icon(
-                            Icons.phone,
+                          child: BCIcon(
+                            BCIcons.handset,
                             color: BCPalette.of(context).accInk,
                           ),
                         ),
@@ -392,7 +394,7 @@ class _BCCallScreenState extends State<BCCallScreen> {
                         backgroundColor: BCPalette.of(context).red,
                         onPressed: _onEndPressed,
                         child: Icon(
-                          Icons.phone_disabled,
+                          Icons.phone_disabled_outlined,
                           color: Theme.of(context).colorScheme.onError,
                         ),
                       ),

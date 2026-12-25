@@ -12,6 +12,8 @@ import 'package:flutter/material.dart';
 // throughout this file for RTL/LTR text rendering).
 import 'package:barechat/barechat/ui/widgets/bubble/format.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/inputs.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 extension BubbleThreadSummary on BCMessageBubbleInputs {
   /// Thread summary under a root message.
@@ -39,8 +41,8 @@ extension BubbleThreadSummary on BCMessageBubbleInputs {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.forum_outlined,
+                  BCIcon(
+                    BCIcons.thread,
                     size: 13,
                     color: outgoing
                         ? theme.colorScheme.onPrimary

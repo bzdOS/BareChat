@@ -40,6 +40,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -254,7 +256,7 @@ void main() {
           find.text('No rooms yet — join one from the directory'),
           findsOneWidget,
         );
-        expect(find.byIcon(Icons.chat_bubble_outline), findsOneWidget);
+        expect(findGlyph(BCIcons.chat), findsOneWidget);
         expect(
           find.widgetWithText(FilledButton, 'Join a Room'),
           findsOneWidget,

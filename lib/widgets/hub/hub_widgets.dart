@@ -13,6 +13,8 @@ import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/utils.dart' show formatTimestamp;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 part 'hub_report_widgets.dart';
 part 'hub_resource_map.dart';
@@ -179,8 +181,8 @@ class HubTaskCard extends StatelessWidget {
                     Tooltip(
                       message: text,
                       excludeFromSemantics: true,
-                      child: Icon(
-                        Icons.flag_outlined,
+                      child: BCIcon(
+                        BCIcons.flag,
                         size: 14,
                         color: flag,
                         semanticLabel: text,
@@ -647,7 +649,7 @@ class HubSyncChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.sync, size: 12, color: c),
+            BCIcon(BCIcons.refresh, size: 12, color: c),
             const SizedBox(width: 4),
             Text(label, style: BCTokens.chip.copyWith(color: c)),
           ],
@@ -688,7 +690,7 @@ class HubLawsCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.balance_outlined, size: 16, color: p.acc),
+                BCIcon(BCIcons.scale, size: 16, color: p.acc),
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
@@ -872,7 +874,7 @@ class _StepDot extends StatelessWidget {
             shape: BoxShape.circle,
           ),
           child: done
-              ? Icon(Icons.check, size: 9, color: palette.accInk)
+              ? BCIcon(BCIcons.check, size: 9, color: palette.accInk)
               : null,
         ),
         const SizedBox(height: 4),

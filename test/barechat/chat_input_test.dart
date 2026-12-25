@@ -7,6 +7,8 @@ import 'package:barechat/barechat/ui/widgets/chat_input.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 // Smallest valid 1x1 transparent PNG, used so Image.memory in
 // BCPendingAttachmentBar decodes without erroring in the test harness.
@@ -227,7 +229,7 @@ void main() {
       expect(find.text('Pasted image'), findsOneWidget);
       expect(find.text('pasted.png'), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.close));
+      await tester.tap(findGlyph(BCIcons.x));
       expect(cancelled, isTrue);
     });
 
@@ -245,7 +247,7 @@ void main() {
           ),
         ),
       );
-      expect(find.byIcon(Icons.tune), findsNothing);
+      expect(findGlyph(BCIcons.sliders), findsNothing);
     });
 
     // covers: REQ-MEDIA-047
@@ -265,8 +267,8 @@ void main() {
             ),
           ),
         );
-        expect(find.byIcon(Icons.tune), findsOneWidget);
-        await tester.tap(find.byIcon(Icons.tune));
+        expect(findGlyph(BCIcons.sliders), findsOneWidget);
+        await tester.tap(findGlyph(BCIcons.sliders));
         expect(edited, isTrue);
       },
     );
@@ -395,7 +397,7 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.byIcon(Icons.auto_stories), findsOneWidget);
+        expect(findGlyph(BCIcons.book), findsOneWidget);
         expect(find.byType(BCMediaImage), findsNothing);
       },
     );
@@ -426,7 +428,7 @@ void main() {
 
         expect(find.text('hey there'), findsOneWidget);
         expect(find.text('Replying to'), findsOneWidget);
-        expect(find.byIcon(Icons.auto_stories), findsNothing);
+        expect(findGlyph(BCIcons.book), findsNothing);
         expect(find.byType(BCMediaImage), findsNothing);
       },
     );
@@ -569,7 +571,7 @@ void main() {
       );
 
       expect(find.textContaining('1 hour'), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.close));
+      await tester.tap(findGlyph(BCIcons.x));
       expect(cancelled, isTrue);
     });
 
@@ -588,7 +590,7 @@ void main() {
       );
       final size = tester.getSize(
         find.ancestor(
-          of: find.byIcon(Icons.close),
+          of: findGlyph(BCIcons.x),
           matching: find.byType(IconButton),
         ),
       );

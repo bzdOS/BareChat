@@ -24,6 +24,8 @@ import 'package:barechat/barechat/ui/widgets/bubble/system_bodies.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/text_body.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/text_spans.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/video_parts.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 extension BubbleBody on BCMessageBubbleInputs {
   /// Forwarded tag, quote and the body of the kind this event is.
@@ -38,8 +40,8 @@ extension BubbleBody on BCMessageBubbleInputs {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Icons.forward,
+                BCIcon(
+                  BCIcons.forward,
                   size: BCTokens.sizeMeta,
                   color: forwardedTagColor(theme),
                 ),

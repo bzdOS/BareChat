@@ -26,6 +26,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
 import 'support/semantics.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -203,14 +205,14 @@ void main() {
     // its Semantics label and actually toggles the obscuring.
     final toggle = find.bySemanticsLabel('Show/hide password');
     expect(toggle, findsOneWidget);
-    expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
+    expect(findGlyph(BCIcons.eye), findsOneWidget);
     // At the 1280x800 ledger geometry the password section is below the
     // fold (a11y-fix: the field sat at y≈956 in the old capture).
     await tester.ensureVisible(toggle);
     await tester.pumpAndSettle();
     await tester.tap(toggle);
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
+    expect(findGlyph(BCIcons.eyeOff), findsOneWidget);
     semantics.dispose();
   });
 
@@ -342,7 +344,7 @@ void main() {
     expect(find.text('Advanced sign-in options'), findsOneWidget);
     expect(find.text('Sign in with an access token'), findsNothing);
     expect(find.text('Import session file'), findsNothing);
-    expect(find.byIcon(Icons.expand_more), findsOneWidget);
+    expect(findGlyph(BCIcons.chevD), findsOneWidget);
 
     // The disclosure sits below the fold at 1280x800 — scroll to it first.
     await tester.ensureVisible(find.text('Advanced sign-in options'));
@@ -355,7 +357,7 @@ void main() {
       find.text('SSO opens in your browser to authenticate.'),
       findsOneWidget,
     );
-    expect(find.byIcon(Icons.expand_less), findsOneWidget);
+    expect(findGlyph(BCIcons.chevU), findsOneWidget);
     // The primary credential path never moved.
     expect(find.byKey(LoginKeys.signIn), findsOneWidget);
   });

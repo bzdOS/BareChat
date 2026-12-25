@@ -9,6 +9,8 @@ import 'package:barechat/barechat/ui/generated/keys.g.dart' show AgentChatIds, A
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// One tool call in the agent chat, as the design 0.9 agent steps card shows a
 /// step: a mark of the outcome (none recorded: [refused] null), the tool name in monospace, a one-line result, a
@@ -124,8 +126,8 @@ class _AgentStepRowState extends State<AgentStepRow> {
                       else
                         const Spacer(),
                       if (widget.text.isNotEmpty)
-                        Icon(
-                          _open ? Icons.expand_less : Icons.expand_more,
+                        BCIcon(
+                          _open ? BCIcons.chevU : BCIcons.chevD,
                           size: 16,
                           color: p.ink3,
                         ),

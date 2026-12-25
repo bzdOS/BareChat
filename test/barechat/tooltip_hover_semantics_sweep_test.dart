@@ -67,6 +67,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../mocks/mock_matrix_backend.dart';
 import 'b3_chat_view_harness.dart';
 import 'support/semantics_update_spy.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 /// Everything the sweep hovers: Material tooltips and the bubble timestamp's
 /// own hover tip (BCHoverTip, no OverlayPortal).
@@ -1466,7 +1468,7 @@ void main() {
     await sizeWindow(tester);
     await mount(tester, '/bc/settings');
     await tester.scrollUntilVisible(
-      find.byIcon(Icons.tune),
+      findGlyph(BCIcons.sliders),
       300,
       scrollable: find.byType(Scrollable).first,
     );
@@ -1474,7 +1476,7 @@ void main() {
     final viol = await clickResting(
       tester,
       'account -> app settings',
-      find.byIcon(Icons.tune),
+      findGlyph(BCIcons.sliders),
       find.byType(BCAppSettings),
     );
     await finish(tester);

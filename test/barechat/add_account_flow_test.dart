@@ -23,6 +23,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../mocks/mock_matrix_backend.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 const _note =
     'Your current account stays signed in. Close this screen to go back to it.';
@@ -135,7 +137,7 @@ void main() {
         ['alice'],
       );
       // One account: the header icon goes straight to add-account.
-      await tester.tap(find.byIcon(Icons.swap_horiz));
+      await tester.tap(findGlyph(BCIcons.swapH));
       await tester.pumpAndSettle();
       await expectAddModeThenClose(tester, BCChatList);
     });
@@ -162,7 +164,7 @@ void main() {
       const BCChatList(rooms: [], isLoggedIn: true),
       ['alice', 'bob'],
     );
-    await tester.tap(find.byIcon(Icons.swap_horiz));
+    await tester.tap(findGlyph(BCIcons.swapH));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
     expect(find.byType(Dialog), findsOneWidget);
@@ -176,7 +178,7 @@ void main() {
       const BCChatList(rooms: [], isLoggedIn: true),
       ['alice', 'bob'],
     );
-    await tester.tap(find.byIcon(Icons.swap_horiz));
+    await tester.tap(findGlyph(BCIcons.swapH));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
     expect(find.byType(Dialog), findsNothing);
@@ -194,7 +196,7 @@ void main() {
     SharedPreferences.setMockInitialValues({
       'barechat_last_homeserver': 'https://example.org//',
     });
-    await tester.tap(find.byIcon(Icons.swap_horiz));
+    await tester.tap(findGlyph(BCIcons.swapH));
     await tester.pumpAndSettle();
     final field = tester.widget<TextField>(find.byKey(LoginKeys.homeserver));
     expect(field.controller!.text, 'https://example.org');

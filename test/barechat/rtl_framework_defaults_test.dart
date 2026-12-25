@@ -21,7 +21,7 @@
 // which is exactly why a real test, not another code-reading pass, is
 // what's missing.
 //
-// (1) AppBar back button: PROVEN correct. `Icons.arrow_back` carries
+// (1) AppBar back button: PROVEN correct. `the back arrow` carries
 // `matchTextDirection: true` (flutter/src/material/icons.dart) and
 // `Icon.build` (flutter/src/widgets/icon.dart) wraps it in a horizontal-flip
 // `Transform` precisely when ambient `Directionality` is rtl — verified
@@ -93,6 +93,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -226,7 +228,7 @@ void main() {
         // of the Icon widget, not an ancestor of it.
         final ltrFlipTransforms = tester.widgetList<Transform>(
           find.descendant(
-            of: find.byIcon(Icons.arrow_back),
+            of: find.byType(BackButtonIcon),
             matching: find.byType(Transform),
           ),
         );
@@ -240,7 +242,7 @@ void main() {
         final rtlFlipTransform = tester.widget<Transform>(
           find
               .descendant(
-                of: find.byIcon(Icons.arrow_back),
+                of: find.byType(BackButtonIcon),
                 matching: find.byType(Transform),
               )
               .first,

@@ -6,6 +6,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 Widget _bar({
   required Locale locale,
@@ -57,7 +59,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // The user taps the emoji/stickers button, then the Stickers entry.
-    await tester.tap(find.byIcon(Icons.emoji_emotions_outlined));
+    await tester.tap(findGlyph(BCIcons.smile));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(ChatKeys.chatComposerStickerEntry));
     await tester.pumpAndSettle();
@@ -65,7 +67,7 @@ void main() {
     expect(emojis, 0);
 
     // The emoji entry of the same menu still reaches the emoji picker.
-    await tester.tap(find.byIcon(Icons.emoji_emotions_outlined));
+    await tester.tap(findGlyph(BCIcons.smile));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(ChatKeys.chatComposerEmojiEntry));
     await tester.pumpAndSettle();
@@ -81,7 +83,7 @@ void main() {
       _bar(locale: const Locale('en'), onEmoji: () => emojis++),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.emoji_emotions_outlined));
+    await tester.tap(findGlyph(BCIcons.smile));
     await tester.pumpAndSettle();
     expect(emojis, 1);
     expect(

@@ -32,6 +32,8 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 /// Mirrors message_bubble_test.dart's own `_FakeUrlLauncher` — real
 /// platform channels don't exist in a `flutter test` sandbox.
@@ -319,7 +321,7 @@ void main() {
         await tester.pump();
 
         expect(find.text('Location'), findsOneWidget);
-        expect(find.byIcon(Icons.location_on), findsOneWidget);
+        expect(findGlyph(BCIcons.mapPin), findsOneWidget);
         expect(find.textContaining('51.5'), findsOneWidget);
         expect(find.textContaining('±20 m'), findsOneWidget);
         expect(find.text('LIVE'), findsNothing);
@@ -384,7 +386,7 @@ void main() {
       // what matters here is the button's own callback behavior, not the
       // synthetic pointer-gesture plumbing getting it there.
       final button = tester.widget<IconButton>(
-        find.widgetWithIcon(IconButton, Icons.copy),
+        find.ancestor(of: findGlyph(BCIcons.copy), matching: find.byType(IconButton)),
       );
       button.onPressed!();
       await tester.pump();
@@ -406,7 +408,7 @@ void main() {
         await tester.pump();
 
         final button = tester.widget<IconButton>(
-          find.widgetWithIcon(IconButton, Icons.open_in_new),
+          find.ancestor(of: findGlyph(BCIcons.external), matching: find.byType(IconButton)),
         );
         button.onPressed!();
         await tester.pump();

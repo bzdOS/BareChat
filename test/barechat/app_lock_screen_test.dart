@@ -20,7 +20,7 @@
 //
 // REQ-PLAT-025 (VoiceOver/screen-reader support): app_lock_screen.dart had
 // three bare icon-only controls with no Tooltip at all —
-// PinSetupScreen's and ForgotPinScreen's AppBar "close" (Icons.close)
+// PinSetupScreen's and ForgotPinScreen's AppBar "close" (BCIcons.x)
 // buttons, and ForgotPinScreen's password-visibility toggle (the latter
 // inconsistent with login.dart's own near-identical toggle, which already
 // carried `tooltip: 'Show/hide password'`). Those tests only ever build the

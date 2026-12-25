@@ -25,6 +25,8 @@ import 'package:barechat/utils/platform_infos.dart';
 import 'package:barechat/barechat/ui/widgets/settings_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 class BCAppSettings extends StatefulWidget {
   const BCAppSettings({super.key});
@@ -74,7 +76,7 @@ class _BCAppSettingsState extends State<BCAppSettings> {
           onTap: () => Navigator.of(context).maybePop(),
           excludeSemantics: true,
           child: IconButton(
-            icon: const Icon(Icons.arrow_back),
+            icon: const BCIcon(BCIcons.arrowL),
             tooltip: l10n.back,
             onPressed: () => Navigator.of(context).maybePop(),
           ),
@@ -86,7 +88,7 @@ class _BCAppSettingsState extends State<BCAppSettings> {
           BCSettingsCard(separated: true, children: [
             withSemanticsId(AppSettingsIds.agentSettingsTile, ListTile(
               key: AppSettingsKeys.agentSettingsTile,
-              leading: const BCSettingsPlate(Icon(Icons.smart_toy_outlined)),
+              leading: const BCSettingsPlate(BCIcon(BCIcons.bot)),
               title: Text(l10n.agentSettingsTitle),
               subtitle: Text(l10n.agentSettingsSubtitle),
               onTap: () => Navigator.of(
@@ -110,7 +112,7 @@ class _BCAppSettingsState extends State<BCAppSettings> {
                     title: Text(settingLabel(l10n, row)),
                     value: _app.boolOf(row.key),
                     onChanged: (v) => storeChoice(context, () => _app.setBool(row.key, v)),
-                    secondary: BCSettingsPlate(Icon(bcIcon(row.icon))),
+                    secondary: BCSettingsPlate(BCIcon(bcIcon(row.icon))),
                   ),
                   'string' => withSemanticsId(AppSettingsIds.stringRow, ListTile(
                     title: Text(settingLabel(l10n, row)),
@@ -119,14 +121,14 @@ class _BCAppSettingsState extends State<BCAppSettings> {
                           ? l10n.settingNotSet
                           : _app.stringOf(row.key),
                     ),
-                    leading: BCSettingsPlate(Icon(bcIcon(row.icon))),
-                    trailing: const Icon(Icons.edit),
+                    leading: BCSettingsPlate(BCIcon(bcIcon(row.icon))),
+                    trailing: const BCIcon(BCIcons.pencil),
                     onTap: () =>
                         _editStringSetting(row.key, settingLabel(l10n, row)),
                   )),
                   _ => BCSettingsSliderRow(
                     title: Text(settingLabel(l10n, row)),
-                    leading: BCSettingsPlate(Icon(bcIcon(row.icon))),
+                    leading: BCSettingsPlate(BCIcon(bcIcon(row.icon))),
                     slider: BCSlider(
                         value: _app.doubleOf(row.key),
                         min: row.min,
@@ -140,7 +142,7 @@ class _BCAppSettingsState extends State<BCAppSettings> {
           ]),
           BCSettingsCard(title: l10n.about, separated: true, children: [
             withSemanticsId(AppSettingsIds.clearRecentEmoji, ListTile(
-              leading: const BCSettingsPlate(Icon(Icons.delete_sweep)),
+              leading: const BCSettingsPlate(BCIcon(BCIcons.trashSweep)),
               title: Text(l10n.clearRecentEmoji),
               onTap: () async {
                 await _app.clearRecentEmoji();
@@ -151,7 +153,7 @@ class _BCAppSettingsState extends State<BCAppSettings> {
               },
             )),
             withSemanticsId(AppSettingsIds.clearRecentStickers, ListTile(
-              leading: const BCSettingsPlate(Icon(Icons.auto_awesome)),
+              leading: const BCSettingsPlate(BCIcon(BCIcons.spark)),
               title: Text(l10n.clearRecentStickers),
               onTap: () async {
                 await _app.clearRecentStickers();
@@ -164,19 +166,19 @@ class _BCAppSettingsState extends State<BCAppSettings> {
             withSemanticsId(AppSettingsIds.about, ListTile(
               title: Text(l10n.appVersionLabel(_version ?? '…')),
               subtitle: Text(l10n.basedOnFluffyChat),
-              leading: const BCSettingsPlate(Icon(Icons.info)),
+              leading: const BCSettingsPlate(BCIcon(BCIcons.info)),
               // REQ-SMALL-005: wires up PlatformInfos.showDialog — a correct,
               // already-existing dynamic-version About dialog that no settings
               // screen had ever actually called.
               onTap: () => PlatformInfos.showDialog(context),
             )),
             withSemanticsId(AppSettingsIds.sourceCode, ListTile(
-              leading: const BCSettingsPlate(Icon(Icons.source)),
+              leading: const BCSettingsPlate(Icon(Icons.source_outlined)),
               title: Text(l10n.sourceCode),
               onTap: () => _openUrl(AppConfig.sourceCodeUrl),
             )),
             withSemanticsId(AppSettingsIds.bugReport, ListTile(
-              leading: const BCSettingsPlate(Icon(Icons.bug_report)),
+              leading: const BCSettingsPlate(Icon(Icons.bug_report_outlined)),
               title: Text(l10n.bugReportPageTitle),
               subtitle: Text(l10n.reportIssueDescription),
               onTap: () => Navigator.of(
@@ -185,7 +187,7 @@ class _BCAppSettingsState extends State<BCAppSettings> {
             )),
             if (AppConfig.websiteUrl.isNotEmpty)
               withSemanticsId(AppSettingsIds.website, ListTile(
-                leading: const BCSettingsPlate(Icon(Icons.public)),
+                leading: const BCSettingsPlate(BCIcon(BCIcons.globe)),
                 title: Text(l10n.website),
                 onTap: () => _openUrl(AppConfig.websiteUrl),
               )),

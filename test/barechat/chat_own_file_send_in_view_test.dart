@@ -22,6 +22,9 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'b3_chat_view_harness.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
+import 'support/finders.g.dart';
 
 class _Backend extends B3ChatBackend {
   @override
@@ -132,7 +135,7 @@ void main() {
   }
 
   Future<void> sendStaged(WidgetTester tester) async {
-    await tester.tap(find.widgetWithIcon(IconButton, Icons.send));
+    await tester.tap(ChatFinders.chatSendButtonByKey);
     for (var i = 0; i < 20; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)),
@@ -176,7 +179,7 @@ void main() {
           if (textFirst) {
             await tester.enterText(find.byType(TextField).last, 'offline text');
             await tester.pump(const Duration(milliseconds: 100));
-            await tester.tap(find.widgetWithIcon(IconButton, Icons.send));
+            await tester.tap(ChatFinders.chatSendButtonByKey);
             for (var i = 0; i < 20; i++) {
               await tester.runAsync(
                 () => Future<void>.delayed(const Duration(milliseconds: 20)),

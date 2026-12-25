@@ -7,6 +7,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
+import 'support/glyph_finder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -34,13 +37,13 @@ void main() {
 
   // covers: REQ-THEME-032
   group('REQ-THEME-032: leave room icon', () {
-    testWidgets('Icons.exit_to_app exists for leave action', (tester) async {
+    testWidgets('the leave action has its icon', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
             body: ElevatedButton.icon(
               onPressed: () {},
-              icon: const Icon(Icons.exit_to_app),
+              icon: const BCIcon(BCIcons.logout),
               style: ElevatedButton.styleFrom(foregroundColor: Colors.red),
               label: const Text('Leave Room'),
             ),
@@ -48,7 +51,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.exit_to_app), findsOneWidget);
+      expect(findGlyph(BCIcons.logout), findsOneWidget);
       expect(find.text('Leave Room'), findsOneWidget);
     });
   });

@@ -17,6 +17,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../mocks/mock_matrix_backend.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -99,7 +100,7 @@ void main() {
     expect(field.enabled, isFalse);
     expect(field.decoration!.errorText, isNull);
     expect(field.decoration!.error, isNull);
-    final icon = field.decoration!.prefixIcon as Icon?;
+    final icon = field.decoration!.prefixIcon as BCIcon?;
     expect(
       icon?.color,
       isNot(

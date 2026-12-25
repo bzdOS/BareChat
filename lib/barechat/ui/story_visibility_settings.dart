@@ -30,6 +30,8 @@ import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
 import 'package:barechat/barechat/ui/widgets/dialogs.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// One entry from `BareChatBackend.listStoryViewers()`'s list.
 class BCStoryViewer {
@@ -300,7 +302,7 @@ class _BCStoryVisibilitySettingsState extends State<BCStoryVisibilitySettings>
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _addViewer,
-        icon: const Icon(Icons.person_add_alt_1),
+        icon: const BCIcon(BCIcons.userPlus),
         label: Text(l10n.addViewer),
       ),
       body: _loading
@@ -321,8 +323,8 @@ class _BCStoryVisibilitySettingsState extends State<BCStoryVisibilitySettings>
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        Icons.privacy_tip_outlined,
+                      BCIcon(
+                        BCIcons.shieldPrivacy,
                         color: theme.colorScheme.primary,
                       ),
                       const SizedBox(width: 12),
@@ -357,8 +359,8 @@ class _BCStoryVisibilitySettingsState extends State<BCStoryVisibilitySettings>
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        Icon(
-                          Icons.smart_toy_outlined,
+                        BCIcon(
+                          BCIcons.bot,
                           color: theme.colorScheme.onErrorContainer,
                         ),
                         const SizedBox(width: 12),
@@ -418,14 +420,14 @@ class _BCStoryVisibilitySettingsState extends State<BCStoryVisibilitySettings>
                                 message: l10n.bridgeNameBridgedAccount(
                                   v.bridgeName ?? '',
                                 ),
-                                child: Icon(
-                                  Icons.smart_toy_outlined,
+                                child: BCIcon(
+                                  BCIcons.bot,
                                   color: theme.colorScheme.error,
                                   size: 20,
                                 ),
                               ),
                             IconButton(
-                              icon: const Icon(Icons.person_remove_outlined),
+                              icon: const BCIcon(BCIcons.userMinus),
                               tooltip: v.isBridged
                                   ? l10n.excludeBridgedAccountTooltip
                                   : l10n.removeViewer,

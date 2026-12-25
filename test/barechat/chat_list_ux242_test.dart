@@ -15,6 +15,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -121,7 +123,7 @@ void main() {
     expect(
       find.descendant(
         of: row.first,
-        matching: find.byIcon(Icons.lock_outline),
+        matching: findGlyph(BCIcons.lock),
       ),
       findsOneWidget,
     );

@@ -13,6 +13,8 @@ import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 abstract class FluffyThemes {
   static const double columnWidth = 380.0;
@@ -231,6 +233,11 @@ abstract class FluffyThemes {
           borderRadius: BorderRadius.circular(BCTokens.radiusInput),
         ),
         contentPadding: const EdgeInsets.all(12),
+      ),
+      // the back and close buttons Flutter adds by itself draw the design's icons
+      actionIconTheme: ActionIconThemeData(
+        backButtonIconBuilder: (_) => const BCIcon(BCIcons.arrowL),
+        closeButtonIconBuilder: (_) => const BCIcon(BCIcons.x),
       ),
       chipTheme: ChipThemeData(
         showCheckmark: false,

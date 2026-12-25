@@ -14,6 +14,8 @@ import 'package:flutter/services.dart';
 // throughout this file for RTL/LTR text rendering).
 import 'package:barechat/barechat/ui/widgets/bubble/body_style.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/inputs.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 extension BubbleSystemBodies on BCMessageBubbleInputs {
   Widget unsupportedBody(ThemeData theme, BuildContext context) {
@@ -33,7 +35,7 @@ extension BubbleSystemBodies on BCMessageBubbleInputs {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.help_outline, size: 16, color: color),
+            BCIcon(BCIcons.help, size: 16, color: color),
             const SizedBox(width: 6),
             Text(
               l10n?.chatViewUnsupportedMessageType ??
@@ -105,7 +107,7 @@ extension BubbleSystemBodies on BCMessageBubbleInputs {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.lock, size: 14, color: color),
+            BCIcon(BCIcons.lock, size: 14, color: color),
             const SizedBox(width: 6),
             Text(
               l10n?.chatViewUnableToDecrypt ?? 'Unable to decrypt',
@@ -176,7 +178,7 @@ extension BubbleSystemBodies on BCMessageBubbleInputs {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.delete_outline, size: 16, color: color),
+          BCIcon(BCIcons.trash, size: 16, color: color),
           const SizedBox(width: 6),
           Text(
             l10n?.chatViewMessageRemovedLabel ?? 'Message removed',
@@ -211,7 +213,7 @@ extension BubbleSystemBodies on BCMessageBubbleInputs {
           children: [
             Tooltip(
               message: l10n?.chatViewRawEventJsonTooltip ?? 'Raw event JSON',
-              child: Icon(Icons.code, size: 20),
+              child: BCIcon(BCIcons.code, size: 20),
             ),
             SizedBox(width: 8),
             Text(l10n?.chatViewEventSourceLabel ?? 'Event source'),

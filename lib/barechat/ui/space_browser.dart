@@ -23,6 +23,8 @@ import 'package:barechat/barechat/ui/widgets/dialogs.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// How long the page waits on the network reads before it gives up and shows
 /// an error with a retry button. Just above the core's own 60 s job bound.
@@ -522,7 +524,7 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
                   child: Badge(
                     label: unreadTotal > 0 ? Text('$unreadTotal') : null,
                     isLabelVisible: unreadTotal > 0,
-                    child: const Icon(Icons.mark_email_unread, size: 16),
+                    child: const BCIcon(BCIcons.envelopeDot, size: 16),
                   ),
                 ),
               ],
@@ -537,7 +539,7 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
               onPressed: _addRoom,
             ),
             IconButton(
-              icon: const Icon(Icons.add_circle_outline),
+              icon: const BCIcon(BCIcons.plusCircle),
               tooltip: l10n.createNewRoomInSpaceTooltip,
               onPressed: _createRoomInSpace,
             ),
@@ -548,12 +550,12 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
             ),
           ],
           IconButton(
-            icon: const Icon(Icons.playlist_add_check),
+            icon: const Icon(Icons.playlist_add_check_outlined),
             tooltip: l10n.joinAllTooltip,
             onPressed: _joinAll,
           ),
           IconButton(
-            icon: const Icon(Icons.refresh),
+            icon: const BCIcon(BCIcons.refresh),
             tooltip: l10n.reloadSpaceRoomsTooltip,
             onPressed: _load,
           ),
@@ -605,7 +607,7 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
                 onChanged: (value) => setState(() => _query = value),
                 decoration: InputDecoration(
                   hintText: l10n.filterRoomsHint,
-                  prefixIcon: const Icon(Icons.search),
+                  prefixIcon: const BCIcon(BCIcons.search),
                   isDense: true,
                 ),
               ),
@@ -635,7 +637,7 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.folder_open, size: 48),
+                        const Icon(Icons.folder_open_outlined, size: 48),
                         const SizedBox(height: 12),
                         Text(
                           l10n.spaceIsEmpty,
@@ -680,10 +682,10 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
                             padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                             child: Row(
                               children: [
-                                Icon(
+                                BCIcon(
                                   _collapsedJoined
-                                      ? Icons.expand_more
-                                      : Icons.expand_less,
+                                      ? BCIcons.chevD
+                                      : BCIcons.chevU,
                                   size: 16,
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
@@ -732,8 +734,8 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
                                       const SizedBox(width: 6),
                                       Tooltip(
                                         message: l10n.suggestedByAdminTooltip,
-                                        child: Icon(
-                                          Icons.star,
+                                        child: BCIcon(
+                                          BCIcons.starFill,
                                           size: 14,
                                           color: BCPalette.of(context).amberHi,
                                         ),
@@ -744,8 +746,8 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
                                       Tooltip(
                                         message:
                                             l10n.requiresSpaceMembershipTooltip,
-                                        child: Icon(
-                                          Icons.shield_outlined,
+                                        child: BCIcon(
+                                          BCIcons.shield,
                                           size: 14,
                                           color: theme
                                               .colorScheme
@@ -785,10 +787,10 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
                                             ? l10n.unsuggestTooltip
                                             : l10n.markAsSuggestedTooltip,
                                         child: IconButton(
-                                          icon: Icon(
+                                          icon: BCIcon(
                                             child.suggested
-                                                ? Icons.star
-                                                : Icons.star_border,
+                                                ? BCIcons.starFill
+                                                : BCIcons.star,
                                             size: 18,
                                           ),
                                           onPressed: () =>
@@ -798,8 +800,8 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
                                       Tooltip(
                                         message: l10n.removeFromSpace,
                                         child: IconButton(
-                                          icon: const Icon(
-                                            Icons.remove_circle_outline,
+                                          icon: const BCIcon(
+                                            BCIcons.minusCircle,
                                             size: 18,
                                           ),
                                           onPressed: () => _removeChild(
@@ -809,7 +811,7 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
                                         ),
                                       ),
                                     ],
-                                    const Icon(Icons.chevron_right),
+                                    const BCIcon(BCIcons.chevR),
                                   ],
                                 ),
                                 onTap: () => r.isSpace
@@ -830,10 +832,10 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
                             padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                             child: Row(
                               children: [
-                                Icon(
+                                BCIcon(
                                   _collapsedUnjoined
-                                      ? Icons.expand_more
-                                      : Icons.expand_less,
+                                      ? BCIcons.chevD
+                                      : BCIcons.chevU,
                                   size: 16,
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
@@ -855,7 +857,7 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
                             final child = childById[id]!;
                             return ListTile(
                               leading: const CircleAvatar(
-                                child: Icon(Icons.lock_outline, size: 18),
+                                child: BCIcon(BCIcons.lock, size: 18),
                               ),
                               title: Row(
                                 children: [
@@ -870,8 +872,8 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
                                     const SizedBox(width: 6),
                                     Tooltip(
                                       message: l10n.suggestedByAdminTooltip,
-                                      child: Icon(
-                                        Icons.star,
+                                      child: BCIcon(
+                                        BCIcons.starFill,
                                         size: 14,
                                         color: BCPalette.of(context).amberHi,
                                       ),
@@ -895,8 +897,8 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
                                     Tooltip(
                                       message: l10n.removeFromSpace,
                                       child: IconButton(
-                                        icon: const Icon(
-                                          Icons.remove_circle_outline,
+                                        icon: const BCIcon(
+                                          BCIcons.minusCircle,
                                           size: 18,
                                         ),
                                         onPressed: () =>
@@ -904,7 +906,7 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser>
                                       ),
                                     ),
                                   IconButton(
-                                    icon: const Icon(Icons.add_circle_outline),
+                                    icon: const BCIcon(BCIcons.plusCircle),
                                     tooltip: l10n.join,
                                     onPressed: () async {
                                       try {

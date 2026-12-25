@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // REQ-PLAT-025 (VoiceOver/screen-reader support): the login form's inline
-// error banner had a bare icon-only dismiss (Icons.close) IconButton with no
+// error banner had a bare icon-only dismiss (the close icon) IconButton with no
 // Tooltip at all — a VoiceOver user would hear only "button" for it, with no
 // indication of what it does. This test reaches that banner the same
 // hermetic way login_display_name_test.dart reaches the registration form:
@@ -17,6 +17,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show LoginKeys;
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -78,7 +80,7 @@ void main() {
       await tester.enterText(passField, 'some-password');
       await tester.pump();
 
-      await tapAfterScroll(tester, find.byIcon(Icons.login));
+      await tapAfterScroll(tester, findGlyph(BCIcons.login));
 
       expect(find.text("Username can't contain spaces"), findsOneWidget);
       expect(find.byTooltip('Dismiss error'), findsOneWidget);
@@ -111,7 +113,7 @@ void main() {
     await tester.enterText(passField, 'some-password');
     await tester.pump();
 
-    await tapAfterScroll(tester, find.byIcon(Icons.login));
+    await tapAfterScroll(tester, findGlyph(BCIcons.login));
     expect(find.text("Username can't contain spaces"), findsOneWidget);
 
     await tapAfterScroll(tester, find.byTooltip('Dismiss error'));

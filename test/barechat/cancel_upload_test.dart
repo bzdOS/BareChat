@@ -25,6 +25,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'b3_chat_view_harness.dart';
 import 'support/finders.g.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 const _roomId = '!r:localhost';
 
@@ -323,7 +325,7 @@ void main() {
           )
           .onPressed!();
       await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.widgetWithIcon(IconButton, Icons.send));
+      await tester.tap(ChatFinders.chatSendButtonByKey);
       for (var i = 0; i < 20; i++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 20)),

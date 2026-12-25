@@ -15,6 +15,8 @@ import 'package:flutter/material.dart';
 // collide with dart:ui/material's TextDirection (already used unqualified
 // throughout this file for RTL/LTR text rendering).
 import 'package:url_launcher/url_launcher.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// Collapsed link-preview toggle: when the room 'linkPreviews' setting is off,
 /// a message with a URL shows a small muted hint row ('Show preview') instead
@@ -85,7 +87,7 @@ class _CollapsedLinkHintState extends State<CollapsedLinkHint> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.link, size: 13, color: color),
+                BCIcon(BCIcons.link, size: 13, color: color),
                 const SizedBox(width: 4),
                 Text(
                   l10n?.messageBubbleShowPreview(widget.domain) ??
@@ -166,7 +168,7 @@ class _MinimalLinkCard extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.open_in_new, size: 14, color: theme.colorScheme.primary),
+            BCIcon(BCIcons.external, size: 14, color: theme.colorScheme.primary),
             const SizedBox(width: 6),
             Flexible(
               child: Column(

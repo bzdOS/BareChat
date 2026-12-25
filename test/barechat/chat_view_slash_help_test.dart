@@ -21,6 +21,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:record_platform_interface/record_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
+import 'support/finders.g.dart';
 
 /// BCChatView eagerly constructs a VoiceUseCase/AudioRecorder (unrelated to
 /// slash commands) whose constructor calls RecordPlatform.instance.create()
@@ -113,7 +116,7 @@ void main() {
   Future<void> sendComposerText(WidgetTester tester, String text) async {
     await tester.enterText(find.byType(TextField).first, text);
     await tester.pump();
-    await tester.tap(find.byIcon(Icons.send));
+    await tester.tap(ChatFinders.chatSendButtonByKey);
     await pumpSettledAndDrain(tester);
   }
 
@@ -217,7 +220,7 @@ void main() {
       // Clear the confirmation SnackBar before sending the next command —
       // the same idiom the '/unalias' test below already uses. A Material
       // SnackBar floats at the bottom of the screen, over body content, which
-      // is where the composer is, so a blind `tap(find.byIcon(Icons.send))`
+      // is where the composer is, so a blind tap on the send glyph
       // lands on the SnackBar instead of the button. That overlap used to be
       // invisible: with two permanent toolbar rows under the input the send
       // button sat above the SnackBar's band. With the composer one row
@@ -290,7 +293,7 @@ void main() {
       // settle. Two seconds of frames is far past the sheet's entrance.
       await tester.enterText(find.byType(TextField).first, '/h');
       await tester.pump();
-      await tester.tap(find.byIcon(Icons.send));
+      await tester.tap(ChatFinders.chatSendButtonByKey);
       for (var i = 0; i < 10; i++) {
         await pumpAndDrain(tester, const Duration(milliseconds: 200));
       }

@@ -26,6 +26,8 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:barechat/barechat/ui/widgets/shell_scope.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// REQ-MOD-001: the list of blocked server names from a room's parsed
 /// `m.room.server_acl` content [raw] (as returned by
@@ -1000,7 +1002,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
           onTap: () => Navigator.of(context).maybePop(),
           excludeSemantics: true,
           child: IconButton(
-            icon: const Icon(Icons.arrow_back),
+            icon: const BCIcon(BCIcons.arrowL),
             tooltip: l10n.back,
             onPressed: () => Navigator.of(context).maybePop(),
           ),
@@ -1082,8 +1084,8 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          Icons.person,
+                        BCIcon(
+                          BCIcons.user,
                           size: 14,
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -1133,7 +1135,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                 if (_alias != null && _alias!.isNotEmpty) ...[
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.alternate_email),
+                    leading: const BCIcon(BCIcons.at),
                     title: Text(l10n.roomSettingsCanonicalAddress),
                     subtitle: Text(
                       _alias!,
@@ -1142,7 +1144,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
-                    trailing: const Icon(Icons.copy, size: 18),
+                    trailing: const BCIcon(BCIcons.copy, size: 18),
                     onTap: () {
                       Clipboard.setData(ClipboardData(text: _alias!));
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -1173,7 +1175,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                 ],
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.tag),
+                  leading: const BCIcon(BCIcons.hash),
                   title: SelectableText(
                     l10n.roomSettingsRoomIdLabel(widget.roomId),
                     style: TextStyle(
@@ -1233,8 +1235,8 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                                       ),
                                     ),
                                     const SizedBox(width: 4),
-                                    Icon(
-                                      Icons.copy,
+                                    BCIcon(
+                                      BCIcons.copy,
                                       size: 12,
                                       color: theme.colorScheme.onSurfaceVariant,
                                     ),
@@ -1245,7 +1247,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                           ),
                         )
                       : null,
-                  trailing: const Icon(Icons.copy, size: 18),
+                  trailing: const BCIcon(BCIcons.copy, size: 18),
                   onTap: () {
                     Clipboard.setData(ClipboardData(text: widget.roomId));
                     ScaffoldMessenger.of(context).showSnackBar(
@@ -1258,7 +1260,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                 // the whole timeline looking for one.
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.perm_media_outlined),
+                  leading: const BCIcon(BCIcons.album),
                   title: Text(l10n.mediaLibraryTitle),
                   subtitle: Text(
                     l10n.roomSettingsPhotosAndVideosShared,
@@ -1267,7 +1269,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: const BCIcon(BCIcons.chevR),
                   onTap: () => context.push(
                     roomLocation(widget.roomId, suffix: '/media'),
                   ),
@@ -1286,12 +1288,12 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: const BCIcon(BCIcons.chevR),
                   onTap: _addToSpace,
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.copy),
+                  leading: const BCIcon(BCIcons.copy),
                   title: SelectableText(
                     l10n.roomSettingsRoomNameLabel(
                       _name?.isNotEmpty == true ? _name! : widget.roomId,
@@ -1301,7 +1303,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
-                  trailing: const Icon(Icons.copy, size: 18),
+                  trailing: const BCIcon(BCIcons.copy, size: 18),
                   onTap: () {
                     Clipboard.setData(
                       ClipboardData(
@@ -1370,10 +1372,10 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                     decoration: InputDecoration(
                       labelText: l10n.roomSettingsSearchMembers,
                       hintText: l10n.roomSettingsSearchMembersHint,
-                      prefixIcon: const Icon(Icons.search),
+                      prefixIcon: const BCIcon(BCIcons.search),
                       suffixIcon: _memberQuery.isNotEmpty
                           ? IconButton(
-                              icon: const Icon(Icons.clear),
+                              icon: const BCIcon(BCIcons.x),
                               tooltip: l10n.clearSearch,
                               onPressed: () {
                                 _memberSearchCtrl.clear();
@@ -1422,7 +1424,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.people_outline, size: 16),
+                              const BCIcon(BCIcons.users, size: 16),
                               const SizedBox(width: 6),
                               if (_memberQuery.trim().isNotEmpty)
                                 Builder(
@@ -1501,8 +1503,8 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                                 ),
                               ],
                               const SizedBox(width: 2),
-                              Icon(
-                                Icons.chevron_right,
+                              BCIcon(
+                                BCIcons.chevR,
                                 size: 16,
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -1598,7 +1600,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   message: l10n.roomSettingsInviteByUserId,
                   child: withSemanticsId(RoomSettingsIds.inviteMember, OutlinedButton.icon(
                     onPressed: _inviteMember,
-                    icon: const Icon(Icons.person_add),
+                    icon: const BCIcon(BCIcons.userPlus),
                     label: Text(l10n.memberListInviteMember),
                   )),
                 ),
@@ -1636,7 +1638,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                         ),
                       );
                     },
-                    icon: const Icon(Icons.link),
+                    icon: const BCIcon(BCIcons.link),
                     label: Text(l10n.roomSettingsCopyInviteLink),
                   ),
                 ),
@@ -1713,6 +1715,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   title: Text(l10n.notificationSound),
                   subtitle: Text(l10n.roomSettingsOverridesAppWideDefault),
                   trailing: DropdownButton<String>(
+                    icon: const BCIcon(BCIcons.chevD),
                     value: AppState().roomSound(widget.roomId).isEmpty
                         ? 'inherit'
                         : AppState().roomSound(widget.roomId),
@@ -1813,9 +1816,9 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.shield, color: BCPalette.of(context).acc),
+                          BCIcon(BCIcons.shield, color: BCPalette.of(context).acc),
                           const SizedBox(width: 6),
-                          Icon(Icons.lock, color: BCPalette.of(context).acc),
+                          BCIcon(BCIcons.lock, color: BCPalette.of(context).acc),
                         ],
                       ),
                     ),
@@ -1876,7 +1879,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                     message: l10n.roomSettingsEncryptionCannotBeTurnedOff,
                     child: withSemanticsId(RoomSettingsIds.enableEncryption, OutlinedButton.icon(
                       onPressed: _enableEncryption,
-                      icon: const Icon(Icons.lock_outline),
+                      icon: const BCIcon(BCIcons.lock),
                       label: Text(l10n.enableEncryption),
                     )),
                   ),
@@ -1895,7 +1898,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   const SizedBox(height: 8),
                   withSemanticsId(RoomSettingsIds.resetEncryptionKeys, OutlinedButton.icon(
                     onPressed: _resetEncryptionKeys,
-                    icon: const Icon(Icons.key_off_outlined),
+                    icon: const BCIcon(BCIcons.keyOff),
                     label: Text(l10n.roomSettingsResetEncryptionKeys),
                   )),
                 ],
@@ -1905,7 +1908,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                 // no FFI function sent/read m.room.server_acl anywhere).
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.dns_outlined),
+                  leading: const BCIcon(BCIcons.server),
                   title: Text(l10n.roomSettingsServerAcl),
                   subtitle: Text(
                     _aclDenyServers.isEmpty
@@ -1915,7 +1918,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                           ),
                   ),
                   trailing: withSemanticsIdAndTooltip(RoomSettingsIds.aclAdd, l10n.roomSettingsBlockAServer, IconButton(
-                    icon: const Icon(Icons.add),
+                    icon: const BCIcon(BCIcons.plus),
                     tooltip: l10n.roomSettingsBlockAServer,
                     onPressed: _aclSaving ? null : _addAclDenyServer,
                   )),
@@ -1924,10 +1927,10 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   ListTile(
                     contentPadding: const EdgeInsets.only(left: 16),
                     dense: true,
-                    leading: const Icon(Icons.block, size: 18),
+                    leading: const BCIcon(BCIcons.block, size: 18),
                     title: Text(server),
                     trailing: IconButton(
-                      icon: const Icon(Icons.close, size: 18),
+                      icon: const BCIcon(BCIcons.x, size: 18),
                       tooltip: l10n.roomSettingsUnblock,
                       onPressed: _aclSaving
                           ? null
@@ -1965,8 +1968,8 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                 // for a plain member.
                 withSemanticsId(RoomSettingsIds.clearAllMessages, ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    Icons.delete_sweep_outlined,
+                  leading: BCIcon(
+                    BCIcons.trashSweep,
                     color: theme.colorScheme.error,
                   ),
                   title: Text(
@@ -1990,7 +1993,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   message: l10n.commandHint_leave,
                   child: withSemanticsId(RoomSettingsIds.leaveRoom, OutlinedButton.icon(
                     onPressed: _leaveRoom,
-                    icon: const Icon(Icons.exit_to_app),
+                    icon: const BCIcon(BCIcons.logout),
                     label: Text(l10n.chatViewLeaveRoomTitle),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: theme.colorScheme.error,
@@ -2013,7 +2016,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                 const SizedBox(height: 8),
                 withSemanticsId(RoomSettingsIds.forgetRoom, OutlinedButton.icon(
                   onPressed: _forgetRoom,
-                  icon: const Icon(Icons.delete_forever_outlined),
+                  icon: const BCIcon(BCIcons.trash),
                   label: Text(l10n.roomSettingsForgetRoom),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: theme.colorScheme.error,
@@ -2176,7 +2179,7 @@ class RoomNameTopicFormState extends State<RoomNameTopicForm> {
                       SnackBar(content: Text(l10n.chatViewRoomNameCopied)),
                     );
                   },
-                  icon: const Icon(Icons.copy),
+                  icon: const BCIcon(BCIcons.copy),
                 ),
               )),
               const SizedBox(width: 4),
@@ -2193,7 +2196,7 @@ class RoomNameTopicFormState extends State<RoomNameTopicForm> {
                       SnackBar(content: Text(l10n.chatViewRoomIdCopied)),
                     );
                   },
-                  icon: const Icon(Icons.tag),
+                  icon: const BCIcon(BCIcons.hash),
                 ),
               )),
               const SizedBox(width: 4),
@@ -2210,7 +2213,7 @@ class RoomNameTopicFormState extends State<RoomNameTopicForm> {
                       SnackBar(content: Text(l10n.chatViewTopicCopied)),
                     );
                   },
-                  icon: const Icon(Icons.copy),
+                  icon: const BCIcon(BCIcons.copy),
                 ),
               )),
               const SizedBox(width: 4),

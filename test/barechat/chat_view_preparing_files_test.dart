@@ -21,6 +21,8 @@ import 'package:record_platform_interface/record_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/finders.g.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 class _SlowFilePicker extends FilePicker {
   // Created by the call itself, inside the test's fake-async zone: a completer
@@ -114,19 +116,19 @@ void main() {
     }
   }
 
-  IconData primaryIcon(WidgetTester tester) =>
-      (tester.widget<IconButton>(ChatFinders.chatSendButtonByKey).icon as Icon)
-          .icon!;
+  BCGlyph primaryIcon(WidgetTester tester) =>
+      (tester.widget<IconButton>(ChatFinders.chatSendButtonByKey).icon as BCIcon)
+          .glyph;
 
   testWidgets('a slow pick shows that files are being made ready, without '
       'the record button, and then stages them', (tester) async {
     await pumpChatView(tester);
-    expect(primaryIcon(tester), Icons.mic);
+    expect(primaryIcon(tester), BCIcons.mic);
     await startPick(tester);
     await tester.pump(const Duration(milliseconds: 400));
 
     expect(ChatFinders.preparingFiles, findsOneWidget);
-    expect(primaryIcon(tester), isNot(Icons.mic));
+    expect(primaryIcon(tester), isNot(BCIcons.mic));
 
     picker.deliver();
     await tester.pump();
@@ -145,7 +147,7 @@ void main() {
     await tester.tap(ChatFinders.cancelPreparingFilesByKey);
     await tester.pump();
     expect(ChatFinders.preparingFiles, findsNothing);
-    expect(primaryIcon(tester), Icons.mic);
+    expect(primaryIcon(tester), BCIcons.mic);
 
     picker.deliver();
     await tester.pump();
@@ -166,7 +168,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(ChatFinders.preparingFiles, findsNothing);
-      expect(primaryIcon(tester), Icons.mic);
+      expect(primaryIcon(tester), BCIcons.mic);
       expect(picker.askedForBytes, isFalse);
 
       picker.files.complete(

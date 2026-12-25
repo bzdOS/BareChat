@@ -25,6 +25,8 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/widgets/hub/hub_widget_library.dart';
 import 'package:barechat/widgets/hub/hub_widgets.dart'
     show HubTempoLine, hubTextColor;
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 const LibraryName _widgetsName = LibraryName(<String>['ui', 'widgets']);
 const LibraryName _viewName = LibraryName(<String>['hub', 'view']);
@@ -507,12 +509,12 @@ class _HubViewBoardState extends State<HubViewBoard> {
                   visualDensity: VisualDensity.compact,
                   iconSize: 18,
                   tooltip: Localizations.of<L10n>(context, L10n)?.hubAddTask,
-                  icon: Icon(_composing ? Icons.close : Icons.add),
+                  icon: BCIcon(_composing ? BCIcons.x : BCIcons.plus),
                   onPressed: () => setState(() => _composing = !_composing),
                 ),
               ),
             if (closed)
-              Icon(folded ? Icons.chevron_right : Icons.expand_more, size: 18),
+              BCIcon(folded ? BCIcons.chevR : BCIcons.chevD, size: 18),
           ],
         ),
       ),

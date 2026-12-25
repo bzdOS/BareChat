@@ -14,6 +14,8 @@ import 'package:barechat/barechat/ui/generated/keys.g.dart'
 import 'package:barechat/barechat/ui/maybe_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// Returned by [BCRecentFilesPicker] when the user taps "Browse files…"
 /// instead of picking a remembered recent file — distinct from `null`,
@@ -128,7 +130,7 @@ class _BCRecentFilesPickerState extends State<BCRecentFilesPicker> {
                   decoration: InputDecoration(
                     hintText: (maybeL10n(context)?.recentFilesSearchHint ?? 'Search recent files...'),
                     isDense: true,
-                    prefixIcon: const Icon(Icons.search, size: 20),
+                    prefixIcon: const BCIcon(BCIcons.search, size: 20),
                   ),
                 ),
               ),
@@ -186,7 +188,7 @@ class _BCRecentFilesPickerState extends State<BCRecentFilesPicker> {
                             onTap: () => Navigator.pop(context, entry),
                             trailing: IconButton(
                               tooltip: (maybeL10n(context)?.recentFilesRemove ?? 'Remove from recent files'),
-                              icon: const Icon(Icons.close, size: 18),
+                              icon: const BCIcon(BCIcons.x, size: 18),
                               onPressed: () => _remove(entry),
                             ),
                           ),

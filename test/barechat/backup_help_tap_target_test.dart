@@ -7,6 +7,8 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -27,7 +29,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final helpIcon = find.byIcon(Icons.help_outline);
+    final helpIcon = findGlyph(BCIcons.help);
     expect(helpIcon, findsWidgets);
 
     final iconButton = find.ancestor(

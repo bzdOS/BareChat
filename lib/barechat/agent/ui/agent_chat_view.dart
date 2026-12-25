@@ -30,6 +30,8 @@ import 'package:barechat/barechat/ui/generated/keys.g.dart' show AgentChatIds, A
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/bubble_shape.dart';
 import 'package:barechat/barechat/ui/widgets/chat_input.dart' show BCInputBar;
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// Small dedicated chat view for the on-device agent contact. It is not a
 /// Matrix room. Only the send_message_to_contact tool posts to a room, and
@@ -678,7 +680,7 @@ class _AgentChatViewState extends State<AgentChatView>
                 IconButton(
                   key: AgentChatKeys.agentBack,
                   tooltip: l10n.back,
-                  icon: const Icon(Icons.arrow_back),
+                  icon: const BCIcon(BCIcons.arrowL),
                   onPressed: widget.onClose,
                 ),
               ),
@@ -688,7 +690,7 @@ class _AgentChatViewState extends State<AgentChatView>
           children: [
             const CircleAvatar(
               radius: 18,
-              child: Icon(Icons.smart_toy_outlined, size: 18),
+              child: BCIcon(BCIcons.bot, size: 18),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -721,7 +723,7 @@ class _AgentChatViewState extends State<AgentChatView>
           withSemanticsIdAndTooltip(AgentChatIds.agentHubOverview, l10n.agentHubOverviewTitle, IconButton(
               key: AgentChatKeys.agentHubOverview,
               tooltip: l10n.agentHubOverviewTitle,
-              icon: const Icon(Icons.hub_outlined),
+              icon: const BCIcon(BCIcons.network),
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const HubOverviewPage()),
               ),
@@ -739,13 +741,13 @@ class _AgentChatViewState extends State<AgentChatView>
             withSemanticsIdAndTooltip(AgentChatIds.agentNewChat, l10n.agentNewChat, IconButton(
               key: AgentChatKeys.agentNewChat,
               tooltip: l10n.agentNewChat,
-              icon: const Icon(Icons.add_comment_outlined),
+              icon: const BCIcon(BCIcons.pencil),
               onPressed: _busy ? null : _newChat,
             )),
           withSemanticsIdAndTooltip(AgentChatIds.agentClear, l10n.agentClearChat, IconButton(
             key: AgentChatKeys.agentClear,
             tooltip: l10n.agentClearChat,
-            icon: const Icon(Icons.delete_outline),
+            icon: const BCIcon(BCIcons.trash),
             onPressed: _messages.isEmpty ? null : _clear,
           )),
         ],
@@ -839,7 +841,7 @@ class _AgentChatViewState extends State<AgentChatView>
                                         foregroundColor: p.accInk,
                                         textStyle: theme.textTheme.bodySmall,
                                       ),
-                                      icon: const Icon(Icons.add_task, size: 16),
+                                      icon: const Icon(Icons.add_task_outlined, size: 16),
                                       label: Text(l10n.agentHubTask),
                                       onPressed: () => _hubTaskFrom(m),
                                     )),

@@ -76,6 +76,9 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:record_platform_interface/record_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'support/semantics.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
+import 'support/glyph_finder.dart';
 
 /// BCChatView eagerly constructs a VoiceUseCase/AudioRecorder whose
 /// constructor calls RecordPlatform.instance.create() — same fake
@@ -168,7 +171,7 @@ void main() {
             home: Scaffold(
               body: Center(
                 child: IconButton(
-                  icon: const Icon(Icons.refresh),
+                  icon: const BCIcon(BCIcons.refresh),
                   tooltip: 'Refresh messages (Ctrl+R)',
                   onPressed: () {},
                 ),
@@ -207,7 +210,7 @@ void main() {
                 child: Tooltip(
                   message: 'Attach a file',
                   child: IconButton(
-                    icon: const Icon(Icons.attach_file_outlined),
+                    icon: const BCIcon(BCIcons.clip),
                     onPressed: () {},
                   ),
                 ),
@@ -696,10 +699,10 @@ void main() {
                     tooltip: 'Show/hide password',
                     icon: Semantics(
                       label: 'Show/hide password',
-                      child: Icon(
+                      child: BCIcon(
                         obscure
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
+                            ? BCIcons.eye
+                            : BCIcons.eyeOff,
                       ),
                     ),
                     onPressed: onToggle,
@@ -720,12 +723,12 @@ void main() {
       await tester.pump();
 
       expect(find.bySemanticsLabel('Show/hide password'), findsOneWidget);
-      expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
+      expect(findGlyph(BCIcons.eye), findsOneWidget);
 
       obscure = false;
       await tester.pumpWidget(repro(obscure: obscure, onToggle: () {}));
       await tester.pump();
-      expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
+      expect(findGlyph(BCIcons.eyeOff), findsOneWidget);
       expect(
         find.bySemanticsLabel('Show/hide password'),
         findsOneWidget,

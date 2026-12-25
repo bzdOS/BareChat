@@ -11,6 +11,7 @@
 /// or reply) are shown here as a snackbar.
 // END_CHAT_VIEW
 import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
+import 'package:barechat/barechat/ui/widgets/bc_state_icon.dart';
 import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'package:barechat/barechat/app/outgoing_files.dart';
 import 'package:barechat/barechat/app/unsent_reply.dart';
@@ -2811,8 +2812,8 @@ class BCChatViewController extends BCChatViewState
                     ),
                   ),
                   const SizedBox(width: 4),
-                  Icon(
-                    Icons.expand_more,
+                  BCIcon(
+                    BCIcons.chevD,
                     size: wide ? 14 : 12,
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
@@ -3622,7 +3623,7 @@ class BCChatViewController extends BCChatViewState
           itemBuilder: (itemCtx, i) {
             final r = results[i];
             return ListTile(
-              leading: const Icon(Icons.history),
+              leading: const BCIcon(BCIcons.history),
               title: Text(r.body, maxLines: 2, overflow: TextOverflow.ellipsis),
               subtitle: Text(
                 r.sender,
@@ -4115,7 +4116,7 @@ class BCChatViewController extends BCChatViewState
               SelectableText(topic, style: Theme.of(ctx).textTheme.bodyLarge),
               const SizedBox(height: 8),
               ListTile(
-                leading: const Icon(Icons.copy),
+                leading: const BCIcon(BCIcons.copy),
                 title: Text(L10n.of(ctx).chatViewCopyTopic),
                 onTap: () {
                   Clipboard.setData(ClipboardData(text: topic));
@@ -4250,7 +4251,7 @@ class BCChatViewController extends BCChatViewState
                   ),
                   ...items.map(
                     (item) => ListTile(
-                      leading: const Icon(Icons.push_pin, size: 18),
+                      leading: const BCIcon(BCIcons.pin, size: 18),
                       title: Text(
                         item.data['body'].toString(),
                         maxLines: 2,
@@ -4265,7 +4266,7 @@ class BCChatViewController extends BCChatViewState
                         _scrollToEvent(item.id);
                       },
                       trailing: IconButton(
-                        icon: const Icon(Icons.push_pin_outlined, size: 18),
+                        icon: const BCIcon(BCIcons.pin, size: 18),
                         tooltip: L10n.of(ctx).unpin,
                         onPressed: () {
                           Navigator.pop(ctx);
@@ -4788,7 +4789,7 @@ class BCChatViewController extends BCChatViewState
                             subtitle: _scheduledStatus(context, m),
                             trailing: withSemanticsId(ChatIds.scheduledCancel, IconButton(
                               key: ChatKeys.scheduledCancel(m.id),
-                              icon: const Icon(Icons.close),
+                              icon: const BCIcon(BCIcons.x),
                               tooltip: L10n.of(
                                 context,
                               ).chatViewCancelScheduledTooltip,
@@ -5063,7 +5064,7 @@ class BCChatViewController extends BCChatViewState
                           ),
                           if (answerCtrls.length > 2)
                             IconButton(
-                              icon: const Icon(Icons.remove_circle_outline),
+                              icon: const BCIcon(BCIcons.minusCircle),
                               tooltip: l10n.chatViewRemoveAnswerTooltip,
                               onPressed: () =>
                                   setDialogState(() => answerCtrls.removeAt(i)),
@@ -5072,7 +5073,7 @@ class BCChatViewController extends BCChatViewState
                       ),
                     ),
                   TextButton.icon(
-                    icon: const Icon(Icons.add),
+                    icon: const BCIcon(BCIcons.plus),
                     label: Text(l10n.chatViewAddAnswer),
                     onPressed: () => setDialogState(
                       () => answerCtrls.add(TextEditingController()),
@@ -5493,7 +5494,7 @@ class BCChatViewController extends BCChatViewState
           hintText: l10n.chatViewSearchMessagesHint,
           prefixIcon: Tooltip(
             message: l10n.chatViewSearchThisChatTooltip,
-            child: const Icon(Icons.search, size: 20),
+            child: const BCIcon(BCIcons.search, size: 20),
           ),
           helperText: l10n.chatViewSearchHelperText,
           helperStyle: TextStyle(
@@ -5509,7 +5510,7 @@ class BCChatViewController extends BCChatViewState
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                        icon: const Icon(Icons.clear, size: 18),
+                        icon: const BCIcon(BCIcons.x, size: 18),
                         tooltip: l10n.clearSearch,
                         onPressed: () {
                           setState(() {
@@ -5539,7 +5540,7 @@ class BCChatViewController extends BCChatViewState
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.keyboard_arrow_up, size: 20),
+                        icon: const BCIcon(BCIcons.chevU, size: 20),
                         tooltip: l10n.chatViewPreviousMatchTooltip,
                         visualDensity: VisualDensity.compact,
                         onPressed: matchEvents.isEmpty
@@ -5547,7 +5548,7 @@ class BCChatViewController extends BCChatViewState
                             : _jumpToPreviousSearchMatch,
                       ),
                       IconButton(
-                        icon: const Icon(Icons.keyboard_arrow_down, size: 20),
+                        icon: const BCIcon(BCIcons.chevD, size: 20),
                         tooltip: l10n.chatViewNextMatchTooltip,
                         visualDensity: VisualDensity.compact,
                         onPressed: matchEvents.isEmpty
@@ -5641,19 +5642,19 @@ class BCChatViewController extends BCChatViewState
       // actions step aside for the duration and come back when it ends.
       if (c.selectionMode)
         IconButton(
-          icon: const Icon(Icons.select_all),
+          icon: const Icon(Icons.select_all_outlined),
           tooltip: l10n.chatViewShortcutSelectAll,
           onPressed: _selectAll,
         ),
       if (c.selectionMode && c.selected.isNotEmpty)
         IconButton(
-          icon: const Icon(Icons.copy),
+          icon: const BCIcon(BCIcons.copy),
           tooltip: l10n.chatViewCopySelectedTextTooltip,
           onPressed: _copySelectedMessages,
         ),
       if (c.selectionMode && c.selected.isNotEmpty)
         IconButton(
-          icon: const Icon(Icons.tag),
+          icon: const BCIcon(BCIcons.hash),
           tooltip: l10n.chatViewCopyIdTooltip,
           onPressed: () async {
             final ev = c.events
@@ -5669,7 +5670,7 @@ class BCChatViewController extends BCChatViewState
         ),
       if (c.selectionMode && c.selected.isNotEmpty)
         IconButton(
-          icon: const Icon(Icons.person),
+          icon: const BCIcon(BCIcons.user),
           tooltip: l10n.chatViewCopySenderTooltip,
           onPressed: () async {
             final ev = c.events
@@ -5685,7 +5686,7 @@ class BCChatViewController extends BCChatViewState
         ),
       if (c.selectionMode && c.selected.isNotEmpty)
         IconButton(
-          icon: const Icon(Icons.alternate_email),
+          icon: const BCIcon(BCIcons.at),
           tooltip: l10n.chatViewCopySenderMentionTooltip,
           onPressed: () async {
             final ev = c.events
@@ -5701,7 +5702,7 @@ class BCChatViewController extends BCChatViewState
         ),
       if (c.selectionMode && c.selected.isNotEmpty)
         IconButton(
-          icon: const Icon(Icons.link),
+          icon: const BCIcon(BCIcons.link),
           tooltip: l10n.chatViewCopyLinkTooltip,
           onPressed: () async {
             final eventId = _firstSelectedEventId;
@@ -5717,7 +5718,7 @@ class BCChatViewController extends BCChatViewState
         ),
       if (c.selectionMode && c.selected.isNotEmpty)
         IconButton(
-          icon: const Icon(Icons.format_quote),
+          icon: const BCIcon(BCIcons.quote),
           tooltip: l10n.chatViewQuoteSelectedTooltip,
           onPressed: () {
             final ev = c.events
@@ -5734,7 +5735,7 @@ class BCChatViewController extends BCChatViewState
       if (c.selectionMode && c.selected.isNotEmpty)
         IconButton(
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          icon: const Icon(Icons.forward),
+          icon: const BCIcon(BCIcons.forward),
           tooltip: l10n.chatViewForwardSelectedTooltip,
           onPressed: () async {
             final messenger = ScaffoldMessenger.of(context);
@@ -5795,14 +5796,14 @@ class BCChatViewController extends BCChatViewState
       if (c.selectionMode && c.selected.isNotEmpty)
         IconButton(
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          icon: const Icon(Icons.delete),
+          icon: const BCIcon(BCIcons.trash),
           tooltip: l10n.chatViewDeleteSelectedTooltip,
           onPressed: _confirmDeleteSelection,
         ),
       if (c.selectionMode && c.selected.isNotEmpty)
         IconButton(
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          icon: const Icon(Icons.mark_chat_read),
+          icon: const BCIcon(BCIcons.chatCheck),
           tooltip: l10n.chatViewMarkAllReadTooltip,
           onPressed: _markSelectedRead,
         ),
@@ -5833,7 +5834,7 @@ class BCChatViewController extends BCChatViewState
             onTap: _toggleMessageSearch,
             child: IconButton(
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              icon: Icon(c.searchMode ? Icons.close : Icons.search),
+              icon: BCIcon(c.searchMode ? BCIcons.x : BCIcons.search),
               tooltip: l10n.chatViewSearchCtrlFTooltip,
               onPressed: _toggleMessageSearch,
             ),
@@ -5857,7 +5858,7 @@ class BCChatViewController extends BCChatViewState
               width: 48,
               height: 48,
               child: IconButton(
-                icon: const Icon(Icons.checklist),
+                icon: const BCIcon(BCIcons.checklist),
                 tooltip: l10n.chatViewSelectMessagesTooltip,
                 onPressed: _toggleSelectionMode,
               ),
@@ -5900,6 +5901,7 @@ class BCChatViewController extends BCChatViewState
                 minimumSize: WidgetStateProperty.all(const Size(48, 48)),
                 tapTargetSize: MaterialTapTargetSize.padded,
               ),
+              icon: const BCIcon(BCIcons.moreV),
               tooltip: l10n.chatViewRoomOptionsTooltip,
               onSelected: (v) {
                 switch (v) {
@@ -6115,14 +6117,14 @@ class BCChatViewController extends BCChatViewState
                 PopupMenuItem(
                   value: 'copy_room_name',
                   child: ListTile(
-                    leading: const Icon(Icons.copy),
+                    leading: const BCIcon(BCIcons.copy),
                     title: Text(l10n.chatViewShortcutCopyRoomName),
                   ),
                 ),
                 PopupMenuItem(
                   value: 'copy_room_link',
                   child: ListTile(
-                    leading: const Icon(Icons.link),
+                    leading: const BCIcon(BCIcons.link),
                     title: Text(l10n.roomDirectoryCopyLinkTooltip),
                   ),
                 ),
@@ -6130,7 +6132,7 @@ class BCChatViewController extends BCChatViewState
                   PopupMenuItem(
                     value: 'copy_room_alias',
                     child: ListTile(
-                      leading: const Icon(Icons.alternate_email),
+                      leading: const BCIcon(BCIcons.at),
                       title: Text(l10n.chatViewCopyRoomAliasItem),
                     ),
                   ),
@@ -6139,7 +6141,7 @@ class BCChatViewController extends BCChatViewState
                   child: Tooltip(
                     message: l10n.chatViewCopyRoomIdTooltip2,
                     child: ListTile(
-                      leading: const Icon(Icons.alternate_email),
+                      leading: const BCIcon(BCIcons.at),
                       title: Text(l10n.chatViewCopyRoomMentionItem),
                     ),
                   ),
@@ -6147,7 +6149,7 @@ class BCChatViewController extends BCChatViewState
                 PopupMenuItem(
                   value: 'copy_user_id',
                   child: ListTile(
-                    leading: const Icon(Icons.person),
+                    leading: const BCIcon(BCIcons.user),
                     title: Text(l10n.chatViewCopyMyUserIdTooltip),
                   ),
                 ),
@@ -6155,7 +6157,7 @@ class BCChatViewController extends BCChatViewState
                   PopupMenuItem(
                     value: 'copy_topic',
                     child: ListTile(
-                      leading: const Icon(Icons.topic),
+                      leading: const BCIcon(BCIcons.folderLines),
                       title: Text(l10n.chatViewCopyTopic),
                     ),
                   ),
@@ -6164,7 +6166,7 @@ class BCChatViewController extends BCChatViewState
                   child: Tooltip(
                     message: l10n.chatViewPeopleInRoomTooltip,
                     child: ListTile(
-                      leading: const Icon(Icons.people),
+                      leading: const BCIcon(BCIcons.users),
                       title: Text(l10n.chatViewMembersItem),
                     ),
                   ),
@@ -6173,7 +6175,7 @@ class BCChatViewController extends BCChatViewState
                   PopupMenuItem(
                     value: 'show_unencrypted',
                     child: ListTile(
-                      leading: const Icon(Icons.lock_open),
+                      leading: const BCIcon(BCIcons.lockOpen),
                       title: Text(l10n.chatViewShowUnencryptedWarningItem),
                     ),
                   ),
@@ -6184,7 +6186,7 @@ class BCChatViewController extends BCChatViewState
                     ChatIds.menuRoomSettings,
                     l10n.chatViewConfigureRoomTooltip,
                     ListTile(
-                      leading: const Icon(Icons.settings),
+                      leading: const BCIcon(BCIcons.gear),
                       title: Text(l10n.roomSettingsTitle),
                     ),
                   ),
@@ -6192,7 +6194,7 @@ class BCChatViewController extends BCChatViewState
                 PopupMenuItem(
                   value: 'user_settings',
                   child: ListTile(
-                    leading: const Icon(Icons.person),
+                    leading: const BCIcon(BCIcons.user),
                     title: Text(l10n.chatViewProfileItem),
                   ),
                 ),
@@ -6201,8 +6203,8 @@ class BCChatViewController extends BCChatViewState
                   child: Tooltip(
                     message: l10n.chatViewMuteRoomTooltip,
                     child: ListTile(
-                      leading: Icon(
-                        _muted ? Icons.notifications_off : Icons.notifications,
+                      leading: BCIcon(
+                        _muted ? BCIcons.bellOff : BCIcons.bell,
                       ),
                       title: Text(
                         _muted
@@ -6215,33 +6217,32 @@ class BCChatViewController extends BCChatViewState
                 PopupMenuItem(
                   value: 'mentions_only',
                   child: ListTile(
-                    leading: Icon(
-                      mentionsOnly
-                          ? Icons.alternate_email
-                          : Icons.alternate_email_outlined,
+                    leading: BCStateIcon(
+                      on: mentionsOnly,
+                      child: const BCIcon(BCIcons.at),
                     ),
                     title: Text(l10n.chatViewMentionsOnlyItem),
-                    trailing: mentionsOnly ? const Icon(Icons.check) : null,
+                    trailing: mentionsOnly ? const BCIcon(BCIcons.check) : null,
                   ),
                 ),
                 PopupMenuItem(
                   value: 'pin',
                   child: ListTile(
-                    leading: const Icon(Icons.push_pin),
+                    leading: const BCIcon(BCIcons.pin),
                     title: Text(l10n.chatViewPinUnpinItem),
                   ),
                 ),
                 PopupMenuItem(
                   value: 'markread',
                   child: ListTile(
-                    leading: const Icon(Icons.done_all),
+                    leading: const BCIcon(BCIcons.checks),
                     title: Text(l10n.markAsRead),
                   ),
                 ),
                 PopupMenuItem(
                   value: 'markunread',
                   child: ListTile(
-                    leading: const Icon(Icons.mark_email_unread),
+                    leading: const BCIcon(BCIcons.envelopeDot),
                     title: Text(l10n.chatViewMarkUnreadCtrlItem),
                   ),
                 ),
@@ -6256,7 +6257,7 @@ class BCChatViewController extends BCChatViewState
                     child: Tooltip(
                       message: l10n.chatViewExportTimelineTooltip,
                       child: ListTile(
-                        leading: const Icon(Icons.file_download),
+                        leading: const BCIcon(BCIcons.download),
                         title: Text(l10n.chatViewExportChatItem),
                       ),
                     ),
@@ -6265,50 +6266,52 @@ class BCChatViewController extends BCChatViewState
                 PopupMenuItem(
                   value: 'timestamps',
                   child: ListTile(
-                    leading: Icon(
-                      showTs ? Icons.schedule : Icons.schedule_outlined,
+                    leading: BCStateIcon(
+                      on: showTs,
+                      child: const BCIcon(BCIcons.clock),
                     ),
                     title: Text(
                       showTs
                           ? l10n.chatViewHideTimestampsItem
                           : l10n.chatViewShowTimestampsItem,
                     ),
+                    trailing: showTs ? const BCIcon(BCIcons.check) : null,
                   ),
                 ),
                 PopupMenuItem(
                   value: 'read_receipts',
                   child: ListTile(
-                    leading: Icon(
-                      readReceipts ? Icons.done_all : Icons.done_all_outlined,
+                    leading: BCStateIcon(
+                      on: readReceipts,
+                      child: const BCIcon(BCIcons.checks),
                     ),
                     title: Text(
                       readReceipts
                           ? l10n.chatViewDontSendReadReceiptsItem
                           : l10n.sendReadReceipts,
                     ),
-                    trailing: readReceipts ? const Icon(Icons.check) : null,
+                    trailing: readReceipts ? const BCIcon(BCIcons.check) : null,
                   ),
                 ),
                 PopupMenuItem(
                   value: 'compact_mode',
                   child: ListTile(
-                    leading: Icon(
-                      compactMode
-                          ? Icons.space_dashboard
-                          : Icons.space_dashboard_outlined,
+                    leading: BCStateIcon(
+                      on: compactMode,
+                      child: const BCIcon(BCIcons.dashboard),
                     ),
                     title: Text(
                       compactMode
                           ? l10n.chatViewNormalSpacingItem
                           : l10n.chatViewCompactSpacingItem,
                     ),
-                    trailing: compactMode ? const Icon(Icons.check) : null,
+                    trailing: compactMode ? const BCIcon(BCIcons.check) : null,
                   ),
                 ),
                 PopupMenuItem(
                   value: 'leave',
                   child: ListTile(
-                    leading: const Icon(Icons.exit_to_app),
+                    leading: const BCIcon(BCIcons.logout),
                     title: Text(l10n.chatViewLeaveRoomTitle),
                   ),
                 ),
@@ -6322,14 +6325,14 @@ class BCChatViewController extends BCChatViewState
                               height: 18,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Icon(Icons.login),
+                          : const BCIcon(BCIcons.login),
                       title: Text(l10n.chatViewRejoinRoomTooltip),
                     ),
                   ),
                 PopupMenuItem(
                   value: 'voice_call',
                   child: ListTile(
-                    leading: const Icon(Icons.phone),
+                    leading: const BCIcon(BCIcons.handset),
                     title: Text(l10n.voiceCall),
                   ),
                 ),
@@ -6337,7 +6340,7 @@ class BCChatViewController extends BCChatViewState
                   PopupMenuItem(
                     value: 'unmute',
                     child: ListTile(
-                      leading: const Icon(Icons.notifications),
+                      leading: const BCIcon(BCIcons.bell),
                       title: Text(l10n.chatViewRoomUnmuted),
                     ),
                   ),
@@ -6345,15 +6348,15 @@ class BCChatViewController extends BCChatViewState
                   PopupMenuItem(
                     value: 'clear_unread',
                     child: ListTile(
-                      leading: const Icon(Icons.mark_chat_read),
+                      leading: const BCIcon(BCIcons.chatCheck),
                       title: Text(l10n.chatViewMarkedUnread),
                     ),
                   ),
                 PopupMenuItem(
                   value: 'toggle_favourite',
                   child: ListTile(
-                    leading: Icon(
-                      _isFavourite ? Icons.favorite : Icons.favorite_border,
+                    leading: BCIcon(
+                      _isFavourite ? BCIcons.starFill : BCIcons.star,
                     ),
                     title: Text(
                       _isFavourite
@@ -6365,8 +6368,8 @@ class BCChatViewController extends BCChatViewState
                 PopupMenuItem(
                   value: 'toggle_header',
                   child: ListTile(
-                    leading: Icon(
-                      _headerExpanded ? Icons.unfold_less : Icons.unfold_more,
+                    leading: BCIcon(
+                      _headerExpanded ? BCIcons.unfoldLess : BCIcons.unfoldMore,
                     ),
                     title: Text(
                       _headerExpanded
@@ -6378,14 +6381,14 @@ class BCChatViewController extends BCChatViewState
                 PopupMenuItem(
                   value: 'select_messages',
                   child: ListTile(
-                    leading: const Icon(Icons.checklist),
+                    leading: const BCIcon(BCIcons.checklist),
                     title: Text(l10n.chatViewSelectMessagesTooltip),
                   ),
                 ),
                 PopupMenuItem(
                   value: 'video_call',
                   child: ListTile(
-                    leading: const Icon(Icons.videocam),
+                    leading: const BCIcon(BCIcons.video),
                     title: Text(l10n.videoCall),
                   ),
                 ),
@@ -6398,7 +6401,7 @@ class BCChatViewController extends BCChatViewState
                   PopupMenuItem(
                     value: 'jump_top_sender',
                     child: ListTile(
-                      leading: const Icon(Icons.trending_up),
+                      leading: const Icon(Icons.trending_up_outlined),
                       title: Text(l10n.chatViewShortcutMostActiveSender),
                       subtitle: Text(
                         _activeSendersSummary,
@@ -6411,7 +6414,7 @@ class BCChatViewController extends BCChatViewState
                 PopupMenuItem(
                   value: 'shortcuts',
                   child: ListTile(
-                    leading: const Icon(Icons.keyboard),
+                    leading: const BCIcon(BCIcons.keyboard),
                     title: Text(l10n.chatViewShortcutsTitle),
                     subtitle: const Text('Ctrl+Shift+?'),
                   ),
@@ -6423,7 +6426,7 @@ class BCChatViewController extends BCChatViewState
                   child: Tooltip(
                     message: l10n.chatViewCustomStateEventTooltip,
                     child: ListTile(
-                      leading: const Icon(Icons.developer_mode),
+                      leading: const Icon(Icons.developer_mode_outlined),
                       title: Text(l10n.chatViewSendCustomStateEventTitle),
                     ),
                   ),
@@ -6441,7 +6444,7 @@ class BCChatViewController extends BCChatViewState
                 PopupMenuItem(
                   value: 'threads',
                   child: ListTile(
-                    leading: const Icon(Icons.forum_outlined),
+                    leading: const BCIcon(BCIcons.thread),
                     title: Text(l10n.threadViewSheetTitle),
                   ),
                 ),
@@ -7489,7 +7492,7 @@ class BCChatViewController extends BCChatViewState
                         width: 48,
                         height: 48,
                         child: IconButton(
-                          icon: const Icon(Icons.arrow_back),
+                          icon: const BCIcon(BCIcons.arrowL),
                           tooltip: l10n.chatViewShortcutBackToRooms,
                           onPressed: () => closeChat(context),
                         ),
@@ -7622,8 +7625,8 @@ class BCChatViewController extends BCChatViewState
                                 ),
                                 child: Row(
                                   children: [
-                                    Icon(
-                                      Icons.lock_open,
+                                    BCIcon(
+                                      BCIcons.lockOpen,
                                       size: 14,
                                       color: theme.colorScheme.onSurfaceVariant,
                                     ),
@@ -7709,7 +7712,7 @@ class BCChatViewController extends BCChatViewState
                               child: Row(
                                 children: [
                                   Icon(
-                                    Icons.upgrade,
+                                    Icons.upgrade_outlined,
                                     size: 16,
                                     color: theme.colorScheme.onErrorContainer,
                                   ),
@@ -7779,8 +7782,8 @@ class BCChatViewController extends BCChatViewState
                             ),
                             child: Row(
                               children: [
-                                Icon(
-                                  Icons.cloud_off,
+                                BCIcon(
+                                  BCIcons.cloudOff,
                                   size: 16,
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
@@ -8011,8 +8014,8 @@ class BCChatViewController extends BCChatViewState
                                       child: Column(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Icon(
-                                            Icons.error_outline,
+                                          BCIcon(
+                                            BCIcons.alert,
                                             size: 48,
                                             color: theme.colorScheme.error,
                                           ),
@@ -8034,8 +8037,8 @@ class BCChatViewController extends BCChatViewState
                                           const SizedBox(height: 8),
                                           TextButton.icon(
                                             onPressed: c.loadMessages,
-                                            icon: const Icon(
-                                              Icons.refresh,
+                                            icon: const BCIcon(
+                                              BCIcons.refresh,
                                               size: 16,
                                             ),
                                             label: Text(l10n.retry),
@@ -8048,10 +8051,10 @@ class BCChatViewController extends BCChatViewState
                                       child: Column(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Icon(
+                                          BCIcon(
                                             c.searchQuery.isNotEmpty
-                                                ? Icons.search_off
-                                                : Icons.forum,
+                                                ? BCIcons.searchOff
+                                                : BCIcons.thread,
                                             size: 48,
                                             color: theme
                                                 .colorScheme
@@ -8209,8 +8212,8 @@ class BCChatViewController extends BCChatViewState
                                                           .chatViewLoadMoreHistoryTooltip,
                                                       child: TextButton.icon(
                                                         onPressed: c.loadMore,
-                                                        icon: const Icon(
-                                                          Icons.history,
+                                                        icon: const BCIcon(
+                                                          BCIcons.history,
                                                           size: 16,
                                                         ),
                                                         label: Text(
@@ -8673,9 +8676,8 @@ class BCChatViewController extends BCChatViewState
                                                                         MainAxisSize
                                                                             .min,
                                                                     children: [
-                                                                      Icon(
-                                                                        Icons
-                                                                            .arrow_downward,
+                                                                      BCIcon(
+                                                                        BCIcons.arrowD,
                                                                         size:
                                                                             14,
                                                                         color: theme
@@ -9113,8 +9115,8 @@ class BCChatViewController extends BCChatViewState
                             ),
                             child: Row(
                               children: [
-                                Icon(
-                                  Icons.location_on,
+                                BCIcon(
+                                  BCIcons.mapPin,
                                   size: 16,
                                   color: theme.colorScheme.onErrorContainer,
                                 ),
@@ -9208,8 +9210,8 @@ class BCChatViewController extends BCChatViewState
                                         child: Tooltip(
                                           message:
                                               l10n.chatViewDraftKeptTooltip,
-                                          child: Icon(
-                                            Icons.save_outlined,
+                                          child: BCIcon(
+                                            BCIcons.save,
                                             size: 13,
                                             color: theme
                                                 .colorScheme
@@ -9275,7 +9277,7 @@ class BCChatViewController extends BCChatViewState
                                                     ),
                                                 child: Icon(
                                                   Icons
-                                                      .keyboard_double_arrow_down,
+                                                      .keyboard_double_arrow_down_outlined,
                                                   size: 14,
                                                   color: theme
                                                       .colorScheme
@@ -9578,7 +9580,7 @@ class BCChatViewController extends BCChatViewState
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.push_pin, size: 16),
+                              const BCIcon(BCIcons.pin, size: 16),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
@@ -9588,7 +9590,7 @@ class BCChatViewController extends BCChatViewState
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
-                              const Icon(Icons.chevron_right, size: 16),
+                              const BCIcon(BCIcons.chevR, size: 16),
                             ],
                           ),
                         ),
@@ -9606,7 +9608,7 @@ class BCChatViewController extends BCChatViewState
                         heroTag: 'jump-unread',
                         tooltip: l10n.chatViewShortcutFirstUnread,
                         onPressed: _jumpToFirstUnread,
-                        child: const Icon(Icons.arrow_upward),
+                        child: const BCIcon(BCIcons.arrowU),
                       ),
                     if (mediaTotal > 0) ...[
                       const SizedBox(height: 8),
@@ -9616,7 +9618,7 @@ class BCChatViewController extends BCChatViewState
                           _mediaBreakdown(media),
                         ),
                         onPressed: _jumpToNewestMedia,
-                        child: const Icon(Icons.photo_outlined),
+                        child: const BCIcon(BCIcons.image),
                       ),
                     ],
                     const SizedBox(height: 8),
@@ -9627,7 +9629,7 @@ class BCChatViewController extends BCChatViewState
                           heroTag: 'scroll-bottom',
                           tooltip: _newestTooltip,
                           onPressed: _jumpToLatest,
-                          icon: const Icon(Icons.arrow_downward),
+                          icon: const BCIcon(BCIcons.arrowD),
                           label: Text(l10n.chatViewNewestCtrlEndLabel),
                         ),
                         if (_newBelow)
@@ -9795,7 +9797,7 @@ class _ProfileSheetState extends State<_ProfileSheet> {
             ),
             const SizedBox(height: 16),
             ListTile(
-              leading: const Icon(Icons.copy),
+              leading: const BCIcon(BCIcons.copy),
               title: Text(l10n.memberListCopyUserId),
               onTap: () {
                 Clipboard.setData(ClipboardData(text: widget.userId));
@@ -9803,7 +9805,7 @@ class _ProfileSheetState extends State<_ProfileSheet> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.forum),
+              leading: const BCIcon(BCIcons.thread),
               title: Text(l10n.chatViewDirectMessage),
               onTap: () async {
                 final dmId = await widget.backend.createRoom(
@@ -9846,7 +9848,7 @@ class _ProfileSheetState extends State<_ProfileSheet> {
               ),
             if (m?.membership == 'join' || m?.membership == null)
               ListTile(
-                leading: const Icon(Icons.block),
+                leading: const BCIcon(BCIcons.block),
                 title: Text(l10n.memberListKick),
                 onTap: () async {
                   final ok = await confirmDialog(
@@ -9976,7 +9978,7 @@ class _ForwardRoomPickerState extends State<_ForwardRoomPicker> {
                 autofocus: true,
                 decoration: InputDecoration(
                   hintText: l10n.shareTargetSearchRoomsHint,
-                  prefixIcon: const Icon(Icons.search, size: 20),
+                  prefixIcon: const BCIcon(BCIcons.search, size: 20),
                   isDense: true,
                 ),
                 onChanged: (v) => setState(() {
@@ -10146,7 +10148,7 @@ class HoverReactionBarState extends State<HoverReactionBar> {
                                 horizontal: 3,
                                 vertical: 2,
                               ),
-                              child: Icon(Icons.reply, size: 16),
+                              child: BCIcon(BCIcons.reply, size: 16),
                             ),
                           ),
                         ),
@@ -10166,7 +10168,7 @@ class HoverReactionBarState extends State<HoverReactionBar> {
                                 horizontal: 3,
                                 vertical: 2,
                               ),
-                              child: Icon(Icons.forum, size: 16),
+                              child: BCIcon(BCIcons.thread, size: 16),
                             ),
                           ),
                         ),
@@ -10186,7 +10188,7 @@ class HoverReactionBarState extends State<HoverReactionBar> {
                                 horizontal: 3,
                                 vertical: 2,
                               ),
-                              child: Icon(Icons.copy, size: 16),
+                              child: BCIcon(BCIcons.copy, size: 16),
                             ),
                           ),
                         ),
@@ -10295,7 +10297,7 @@ class _LabeledSnackBarCloseButton extends StatelessWidget {
       onTap: close,
       child: IconButton(
         constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        icon: const Icon(Icons.close),
+        icon: const BCIcon(BCIcons.x),
         tooltip: label,
         onPressed: close,
       ),

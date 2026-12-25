@@ -21,6 +21,8 @@ import 'package:barechat/barechat/ui/widgets/bubble/menu_media_tiles.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/menu_message_tiles.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/menu_tiles.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/reactions.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 extension BubbleMenuSheet on BCMessageBubbleInputs {
   void showActionSheet(BuildContext context) {
@@ -49,7 +51,7 @@ extension BubbleMenuSheet on BCMessageBubbleInputs {
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                leading: const Icon(Icons.refresh),
+                leading: const BCIcon(BCIcons.refresh),
                 title: Text(l10n?.chatViewRetrySendAction ?? 'Retry send'),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -61,7 +63,7 @@ extension BubbleMenuSheet on BCMessageBubbleInputs {
                     l10n?.chatViewDeleteMessageTooltip ??
                     'Delete this message — this cannot be undone',
                 child: ListTile(
-                  leading: const Icon(Icons.delete_outline),
+                  leading: const BCIcon(BCIcons.trash),
                   title: Text(l10n?.delete ?? 'Delete'),
                   onTap: () {
                     Navigator.pop(ctx);
@@ -234,7 +236,7 @@ extension BubbleMenuSheet on BCMessageBubbleInputs {
                                 showReactionPicker(context);
                               },
                               child: const ExcludeSemantics(
-                                child: Icon(Icons.add, size: 24),
+                                child: BCIcon(BCIcons.plus, size: 24),
                               ),
                             ),
                           ),

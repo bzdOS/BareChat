@@ -19,6 +19,8 @@ import 'package:barechat/barechat/ui/widgets/chat_input.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 void main() {
   // Every optional callback enabled — exactly the BCInputBar construction
@@ -91,9 +93,9 @@ void main() {
       // menu and Self-destruct in the Formatting menu. The send control shows
       // a mic while the field is empty and a voice callback is wired.
       expect(find.byKey(ChatKeys.chatSendButton), findsOneWidget);
-      expect(find.byIcon(Icons.mic), findsOneWidget);
-      expect(find.byIcon(Icons.emoji_emotions_outlined), findsOneWidget);
-      expect(find.byIcon(Icons.attach_file_outlined), findsOneWidget);
+      expect(findGlyph(BCIcons.mic), findsOneWidget);
+      expect(findGlyph(BCIcons.smile), findsOneWidget);
+      expect(findGlyph(BCIcons.clip), findsOneWidget);
       // With an empty field the primary control is the mic, named for what it
       // does; Send later is checked on the send state in the test below.
       expect(
@@ -110,7 +112,7 @@ void main() {
       // The leading cluster (emoji, attach, Formatting) is what scrolls at
       // this width; its last control must be reachable by scrolling.
       await tester.scrollUntilVisible(
-        find.byIcon(Icons.text_fields),
+        find.byIcon(Icons.text_fields_outlined),
         200,
         // The bar carries TWO horizontal Scrollables — the main-row cluster
         // AND the always-present quick-reactions row below it — and the main
@@ -121,10 +123,10 @@ void main() {
             )
             .first,
       );
-      expect(find.byIcon(Icons.text_fields), findsOneWidget);
+      expect(find.byIcon(Icons.text_fields_outlined), findsOneWidget);
 
       // The self-destruct timer is the last entry of the Formatting menu.
-      await tester.tap(find.byIcon(Icons.text_fields));
+      await tester.tap(find.byIcon(Icons.text_fields_outlined));
       await tester.pumpAndSettle();
       expect(find.byIcon(Icons.timer_outlined), findsOneWidget);
       expect(find.text('Self-destruct (off)'), findsOneWidget);
@@ -160,14 +162,14 @@ void main() {
       // quick-reactions row's own horizontal Scrollable always exists, so
       // the branch is distinguished by position, not by scrollable count.
       expect(
-        tester.getRect(find.byIcon(Icons.text_fields)).right,
+        tester.getRect(find.byIcon(Icons.text_fields_outlined)).right,
         lessThan(900),
       );
       expect(
         tester.getRect(find.byKey(ChatKeys.chatSendButton)).right,
         lessThan(900),
       );
-      expect(find.byIcon(Icons.text_fields), findsOneWidget);
+      expect(find.byIcon(Icons.text_fields_outlined), findsOneWidget);
     },
   );
 
@@ -186,8 +188,8 @@ void main() {
     );
     await tester.pump();
     tester.takeException();
-    expect(find.byIcon(Icons.send), findsOneWidget);
-    expect(find.byIcon(Icons.mic), findsNothing);
+    expect(findGlyph(BCIcons.send), findsOneWidget);
+    expect(findGlyph(BCIcons.mic), findsNothing);
     expect(
       find.byWidgetPredicate(
         (w) => w is Semantics && w.properties.tooltip == 'Send later',

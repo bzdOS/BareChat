@@ -21,6 +21,8 @@ import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatlistIds, Ch
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/barechat/ui/maybe_l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 class BCChatListItem extends StatelessWidget {
   final BCRoom room;
@@ -308,10 +310,10 @@ class BCChatListItem extends StatelessWidget {
                                 foregroundColor: room.isDirectChat
                                     ? personTint(context, room.id).$2
                                     : BCPalette.of(context).slate,
-                                child: Icon(
+                                child: BCIcon(
                                   room.isDirectChat
-                                      ? Icons.person
-                                      : Icons.group,
+                                      ? BCIcons.user
+                                      : BCIcons.users,
                                   size: 20,
                                 ),
                               ),
@@ -489,8 +491,8 @@ class BCChatListItem extends StatelessWidget {
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Icon(
-                                          Icons.folder,
+                                        BCIcon(
+                                          BCIcons.fleet,
                                           size: 10,
                                           color: theme
                                               .colorScheme
@@ -530,8 +532,8 @@ class BCChatListItem extends StatelessWidget {
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Icon(
-                                          Icons.shield_outlined,
+                                        BCIcon(
+                                          BCIcons.shield,
                                           size: 10,
                                           color: theme
                                               .colorScheme
@@ -573,8 +575,8 @@ class BCChatListItem extends StatelessWidget {
                                 // announce that the room is encrypted.
                                 child: Tooltip(
                                   message: l10n.encrypted,
-                                  child: Icon(
-                                    Icons.lock_outline,
+                                  child: BCIcon(
+                                    BCIcons.lock,
                                     size: 14,
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
@@ -588,8 +590,8 @@ class BCChatListItem extends StatelessWidget {
                                   children: [
                                     Tooltip(
                                       message: l10n.chatListFavouriteTooltip,
-                                      child: Icon(
-                                        Icons.star,
+                                      child: BCIcon(
+                                        BCIcons.starFill,
                                         size: 14,
                                         color: BCPalette.of(context).amberHi,
                                       ),
@@ -650,8 +652,8 @@ class BCChatListItem extends StatelessWidget {
                               const SizedBox(width: 6),
                               Tooltip(
                                 message: l10n.chatViewDirectMessage,
-                                child: const Icon(
-                                  Icons.person_outline,
+                                child: const BCIcon(
+                                  BCIcons.user,
                                   size: 14,
                                 ),
                               ),
@@ -660,8 +662,8 @@ class BCChatListItem extends StatelessWidget {
                               const SizedBox(width: 6),
                               Tooltip(
                                 message: l10n.chatListMutedTooltip,
-                                child: Icon(
-                                  Icons.notifications_off,
+                                child: BCIcon(
+                                  BCIcons.bellOff,
                                   size: 14,
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
@@ -683,8 +685,8 @@ class BCChatListItem extends StatelessWidget {
                               const SizedBox(width: 6),
                               Tooltip(
                                 message: l10n.chatListArchivedTooltip,
-                                child: Icon(
-                                  Icons.archive_outlined,
+                                child: BCIcon(
+                                  BCIcons.archive,
                                   size: 14,
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
@@ -714,8 +716,8 @@ class BCChatListItem extends StatelessWidget {
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Icon(
-                                        Icons.alternate_email,
+                                      BCIcon(
+                                        BCIcons.at,
                                         size: 12,
                                         color: BCPalette.of(context).acc,
                                       ),
@@ -822,8 +824,8 @@ class BCChatListItem extends StatelessWidget {
                                   padding: const EdgeInsets.only(right: 4),
                                   child: Tooltip(
                                     message: l10n.chatListMutedTooltip,
-                                    child: Icon(
-                                      Icons.notifications_off,
+                                    child: BCIcon(
+                                      BCIcons.bellOff,
                                       size: 12,
                                       color: BCPalette.of(context).slate,
                                     ),

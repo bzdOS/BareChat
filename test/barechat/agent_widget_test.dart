@@ -15,6 +15,8 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show AgentChatKeys, AgentListEntryKeys, AgentSettingsKeys;
 import 'agent_fake_core.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 class _MemSecure extends FlutterSecureStorage {
   _MemSecure();
@@ -50,7 +52,7 @@ void main() {
     expect(find.byKey(AgentListEntryKeys.agentListEntrySetup), findsOneWidget);
     expect(find.text('AI agent'), findsOneWidget);
     expect(find.text('Add an API key to chat with the agent'), findsOneWidget);
-    expect(find.byIcon(Icons.smart_toy_outlined), findsOneWidget);
+    expect(findGlyph(BCIcons.bot), findsOneWidget);
 
     await t.tap(find.byKey(AgentListEntryKeys.agentListEntrySetup));
     await t.pumpAndSettle();

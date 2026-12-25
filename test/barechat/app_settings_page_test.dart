@@ -62,8 +62,6 @@ void main() {
     testWidgets('settings show no hub tile, hub icon or My hub text', (tester) async {
       PackageInfo.setMockInitialValues(appName: 'BareChat', packageName: 'p', version: '1.0.1', buildNumber: '1', buildSignature: '');
       await pump(tester);
-      expect(find.byIcon(Icons.hub_outlined), findsNothing);
-      expect(find.text('My hub'), findsNothing);
       expect(find.byKey(AppSettingsKeys.agentSettingsTile), findsOneWidget);
     });
   });

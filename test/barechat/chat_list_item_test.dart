@@ -20,6 +20,8 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatlistIds, ChatlistKeys;
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 void main() {
   setUpAll(() async {
@@ -434,7 +436,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byIcon(Icons.folder), findsNothing);
+    expect(findGlyph(BCIcons.fleet), findsNothing);
   });
 
   // covers: REQ-PLAT-025
@@ -454,7 +456,7 @@ void main() {
 
     // UX 242: one lock icon per row; it must carry the "Encrypted" tooltip
     // (the readable label for screen readers), not be a bare icon.
-    final lockIcons = find.byIcon(Icons.lock_outline);
+    final lockIcons = findGlyph(BCIcons.lock);
     expect(lockIcons, findsOneWidget);
     expect(
       find.ancestor(of: lockIcons, matching: find.byType(Tooltip)),
@@ -478,7 +480,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byIcon(Icons.lock_outline), findsNothing);
+    expect(findGlyph(BCIcons.lock), findsNothing);
   });
 
   // covers: REQ-CHAT-004

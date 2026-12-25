@@ -21,6 +21,8 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// REQ-MISC-012 (FC #912-adjacent device-management gap): true when
 /// [candidateName] (trimmed, case-insensitively) matches the *current*
@@ -449,8 +451,8 @@ class _BCDevicesPageState extends State<BCDevicesPage>
             const SizedBox(height: 12),
             Row(
               children: [
-                Icon(
-                  d.isVerified ? Icons.verified_user : Icons.devices,
+                BCIcon(
+                  d.isVerified ? BCIcons.shieldCheck : BCIcons.devices,
                   size: 18,
                   color: d.isVerified
                       ? BCPalette.of(context).acc
@@ -468,8 +470,8 @@ class _BCDevicesPageState extends State<BCDevicesPage>
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Icon(
-                    Icons.phone_iphone,
+                  BCIcon(
+                    BCIcons.phone,
                     size: 18,
                     color: Theme.of(ctx).colorScheme.primary,
                   ),
@@ -753,7 +755,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.devices),
+                  const BCIcon(BCIcons.devices),
                   const SizedBox(width: 8),
                   Flexible(
                     child: Tooltip(
@@ -805,7 +807,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh),
+            icon: const BCIcon(BCIcons.refresh),
             tooltip: l10n.devicesReloadTooltip,
             onPressed: _refresh,
           ),
@@ -841,8 +843,8 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                       alpha: 0.4,
                     ),
                     children: [ListTile(
-                      leading: BCSettingsPlate(Icon(
-                        Icons.verified_user_outlined,
+                      leading: BCSettingsPlate(BCIcon(
+                        BCIcons.shieldCheck,
                         color: theme.colorScheme.primary,
                         )),
                       title: Text(
@@ -954,8 +956,8 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                                 visualDensity: VisualDensity.compact,
                                 materialTapTargetSize:
                                     MaterialTapTargetSize.shrinkWrap,
-                                avatar: Icon(
-                                  Icons.shield_outlined,
+                                avatar: BCIcon(
+                                  BCIcons.shield,
                                   size: 14,
                                   color: theme.colorScheme.error,
                                 ),
@@ -1057,8 +1059,8 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                     message: l10n.devicesSignInElsewhereTooltip,
                     child: BCSettingsCard(
                       children: [ListTile(
-                        leading: BCSettingsPlate(Icon(
-                          Icons.verified_user_outlined,
+                        leading: BCSettingsPlate(BCIcon(
+                          BCIcons.shieldCheck,
                           color: theme.colorScheme.primary,
                           )),
                         title: Text(l10n.devicesSetupCrossSigningTitle),
@@ -1069,7 +1071,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                             : Text(
                                 l10n.devicesSetupCrossSigningSubtitleDefault,
                               ),
-                        trailing: const Icon(Icons.chevron_right),
+                        trailing: const BCIcon(BCIcons.chevR),
                         onTap: _setupCrossSigning,
                       )],
                     ),
@@ -1180,8 +1182,8 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                                 alpha: 0.12,
                               ),
                               side: BorderSide.none,
-                              avatar: Icon(
-                                Icons.verified_user,
+                              avatar: BCIcon(
+                                BCIcons.shieldCheck,
                                 size: 14,
                                 color: BCPalette.of(context).acc,
                               ),
@@ -1290,8 +1292,8 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                     padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
                     child: Row(
                       children: [
-                        Icon(
-                          Icons.info_outline,
+                        BCIcon(
+                          BCIcons.info,
                           size: 14,
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -1313,8 +1315,8 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                     padding: EdgeInsets.zero,
                     child: Row(
                       children: [
-                        Icon(
-                          Icons.check_circle_outline,
+                        BCIcon(
+                          BCIcons.checkCircle,
                           size: 14,
                           color: BCPalette.of(context).acc,
                         ),
@@ -1423,7 +1425,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                                 ),
                               ),
                             IconButton(
-                              icon: const Icon(Icons.info_outline, size: 18),
+                              icon: const BCIcon(BCIcons.info, size: 18),
                               tooltip: l10n.devicesInfoTitle,
                               onPressed: () => _showDeviceInfo(d),
                             ),
@@ -1434,14 +1436,14 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                             // someone else's devices" view.
                             if (_isOwnAccount)
                               IconButton(
-                                icon: const Icon(Icons.edit_outlined, size: 18),
+                                icon: const BCIcon(BCIcons.pencil, size: 18),
                                 tooltip: l10n.devicesRenameTooltip,
                                 onPressed: () => _renameDevice(d),
                               ),
                             if (_isOwnAccount && !isCurrent)
                               IconButton(
-                                icon: const Icon(
-                                  Icons.delete_outline,
+                                icon: const BCIcon(
+                                  BCIcons.trash,
                                   size: 18,
                                 ),
                                 tooltip: l10n.devicesSignOutThisTooltip,
@@ -1463,10 +1465,10 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                                 l10n,
                                 d.isVerified,
                               ),
-                              child: BCSettingsPlate(Icon(
+                              child: BCSettingsPlate(BCIcon(
                                 d.isVerified
-                                    ? Icons.verified_user
-                                    : Icons.devices,
+                                    ? BCIcons.shieldCheck
+                                    : BCIcons.devices,
                                 color: d.isVerified
                                     ? BCPalette.of(context).acc
                                     : theme.colorScheme.onSurfaceVariant,
@@ -1520,8 +1522,8 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                               BCHoverTip(
                                 semanticsTooltip: true,
                                 message: l10n.devicesThisDeviceVerifiedTooltip,
-                                child: Icon(
-                                  Icons.verified,
+                                child: BCIcon(
+                                  BCIcons.shieldCheck,
                                   size: 16,
                                   color: BCPalette.of(context).acc,
                                 ),
@@ -1533,8 +1535,8 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                                 semanticsTooltip: true,
                                 message:
                                     l10n.devicesVerifyFromAnotherDeviceTooltip,
-                                child: Icon(
-                                  Icons.report,
+                                child: BCIcon(
+                                  BCIcons.alert,
                                   size: 14,
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
@@ -1560,7 +1562,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                                   )),
                                   const SizedBox(width: 2),
                                   IconButton(
-                                    icon: const Icon(Icons.copy, size: 16),
+                                    icon: const BCIcon(BCIcons.copy, size: 16),
                                     visualDensity: VisualDensity.compact,
                                     tooltip: l10n.devicesCopyDeviceIdTooltip,
                                     onPressed: () {
@@ -1600,7 +1602,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                                   ),
                                 ),
                                 IconButton(
-                                  icon: const Icon(Icons.copy, size: 16),
+                                  icon: const BCIcon(BCIcons.copy, size: 16),
                                   visualDensity: VisualDensity.compact,
                                   tooltip: l10n.devicesCopyDeviceIdTooltip,
                                   onPressed: () {
@@ -1668,7 +1670,7 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                       message: l10n.devicesKeepOnlySessionTooltip,
                       child: OutlinedButton.icon(
                         onPressed: _signOutOthers,
-                        icon: const Icon(Icons.logout),
+                        icon: const BCIcon(BCIcons.logout),
                         label: Text(l10n.devicesSignOutAllOthersButton),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: theme.colorScheme.error,
@@ -1762,10 +1764,10 @@ class _BCDevicesPageState extends State<BCDevicesPage>
                     title: l10n.devicesAdvancedHeading,
                     children: [
                       ListTile(
-                      leading: const BCSettingsPlate(Icon(Icons.vpn_key_outlined)),
+                      leading: const BCSettingsPlate(BCIcon(BCIcons.key)),
                       title: Text(l10n.loginAccessTokenLabel),
                       subtitle: Text(l10n.devicesRevealAccessTokenSubtitle),
-                      trailing: const Icon(Icons.chevron_right),
+                      trailing: const BCIcon(BCIcons.chevR),
                       onTap: _showAccessToken,
                     ),
                     ],
@@ -1945,7 +1947,7 @@ class _BCSasVerificationDialogState extends State<BCSasVerificationDialog> {
         return Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.verified_user, color: BCPalette.of(context).acc),
+            BCIcon(BCIcons.shieldCheck, color: BCPalette.of(context).acc),
             const SizedBox(width: 12),
             Expanded(child: Text(l10n.devicesVerifiedExclaim)),
           ],
@@ -1958,8 +1960,8 @@ class _BCSasVerificationDialogState extends State<BCSasVerificationDialog> {
         return Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.error_outline,
+            BCIcon(
+              BCIcons.alert,
               color: Theme.of(context).colorScheme.error,
             ),
             const SizedBox(width: 12),

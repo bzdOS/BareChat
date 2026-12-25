@@ -37,6 +37,9 @@ import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 import 'support/semantics.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// REQ-CHAT-037: fake url_launcher backend (real platform channels don't
 /// exist in a `flutter test` sandbox) that just records what would have been
@@ -962,7 +965,7 @@ void main() {
       await tester.pumpWidget(bubbleOf(event('1', body: 'hi'), isPinned: true));
       await tester.pump();
       expect(find.text('Pinned'), findsOneWidget);
-      expect(find.byIcon(Icons.push_pin), findsOneWidget);
+      expect(findGlyph(BCIcons.pin), findsOneWidget);
     });
 
     testWidgets(
@@ -973,7 +976,7 @@ void main() {
         );
         await tester.pump();
         expect(find.text('Pinned'), findsNothing);
-        expect(find.byIcon(Icons.push_pin), findsNothing);
+        expect(findGlyph(BCIcons.pin), findsNothing);
       },
     );
   });
@@ -999,7 +1002,7 @@ void main() {
     testWidgets('hidden until a real mouse hovers the message', (tester) async {
       await tester.pumpWidget(hoverableBubble(onHoverSelect: () {}));
       await tester.pump();
-      expect(find.byIcon(Icons.radio_button_unchecked), findsNothing);
+      expect(findGlyph(BCIcons.circle), findsNothing);
 
       final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
       addTearDown(gesture.removePointer);
@@ -1008,7 +1011,7 @@ void main() {
       await gesture.moveTo(tester.getCenter(find.text('hi')));
       await tester.pump();
 
-      expect(find.byIcon(Icons.radio_button_unchecked), findsOneWidget);
+      expect(findGlyph(BCIcons.circle), findsOneWidget);
     });
 
     testWidgets('clicking the hover checkbox calls onHoverSelect', (
@@ -1024,7 +1027,7 @@ void main() {
       await tester.pump();
       await gesture.moveTo(tester.getCenter(find.text('hi')));
       await tester.pump();
-      expect(find.byIcon(Icons.radio_button_unchecked), findsOneWidget);
+      expect(findGlyph(BCIcons.circle), findsOneWidget);
 
       // Invoked directly on the InkWell rather than via a synthesized
       // click: this checkbox is positioned at a negative offset (top: -5,
@@ -1043,7 +1046,7 @@ void main() {
       final inkWell = tester.widget<InkWell>(
         find
             .ancestor(
-              of: find.byIcon(Icons.radio_button_unchecked),
+              of: findGlyph(BCIcons.circle),
               matching: find.byType(InkWell),
             )
             .first,
@@ -1068,7 +1071,7 @@ void main() {
         await gesture.moveTo(tester.getCenter(find.text('hi')));
         await tester.pump();
 
-        expect(find.byIcon(Icons.radio_button_unchecked), findsNothing);
+        expect(findGlyph(BCIcons.circle), findsNothing);
       },
     );
   });
@@ -1243,7 +1246,7 @@ void main() {
         // onDoubleTap (thumbs-up reaction, FC #3314), so any single tap
         // anywhere on the bubble has to wait out the double-tap timeout
         // before the arena resolves in its favor — advance fake time past it.
-        await tester.tap(find.byIcon(Icons.forum_outlined));
+        await tester.tap(findGlyph(BCIcons.thread));
         await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
         expect(opened, 1);
       },
@@ -1446,10 +1449,10 @@ void main() {
           await tester.pumpWidget(bubbleOf(e, outgoing: true));
           await tester.pump();
 
-          expect(find.byIcon(Icons.arrow_upward), findsOneWidget);
+          expect(findGlyph(BCIcons.arrowU), findsOneWidget);
           expect(find.byType(CircularProgressIndicator), findsNothing);
           expect(find.text('Sending...'), findsOneWidget);
-          expect(find.byIcon(Icons.check), findsNothing);
+          expect(findGlyph(BCIcons.check), findsNothing);
           // a send can wait here for the whole time the network is away; an
           // endless spinner would keep scheduling frames all that time
           await tester.pump(const Duration(seconds: 1));
@@ -1464,7 +1467,7 @@ void main() {
           await tester.pumpWidget(bubbleOf(e, outgoing: true));
           await tester.pump();
 
-          expect(find.byIcon(Icons.check), findsOneWidget);
+          expect(findGlyph(BCIcons.check), findsOneWidget);
           expect(find.text('Sending...'), findsNothing);
           expect(find.byType(CircularProgressIndicator), findsNothing);
         },
@@ -1495,13 +1498,13 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+      expect(findGlyph(BCIcons.lock), findsOneWidget);
       expect(find.text('Encrypted'), findsNothing);
       expect(
         find.byWidgetPredicate(
           (w) =>
-              w is Icon &&
-              w.icon == Icons.lock_outline &&
+              w is BCIcon &&
+              w.glyph == BCIcons.lock &&
               w.semanticLabel == 'Encrypted',
         ),
         findsOneWidget,
@@ -1516,7 +1519,7 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.byIcon(Icons.lock_outline), findsNothing);
+      expect(findGlyph(BCIcons.lock), findsNothing);
       expect(find.text('Encrypted'), findsNothing);
     });
   });
@@ -2019,15 +2022,17 @@ void main() {
         await tester.pump();
 
         for (final icon in [
-          Icons.navigation,
-          Icons.copy,
-          Icons.edit_location_alt,
+          Icons.navigation_outlined,
+          BCIcons.copy,
+          Icons.edit_location_alt_outlined,
         ]) {
           // find.byIcon locates the small glyph itself (deliberately kept
           // small); the real tap target is its IconButton ancestor's box.
           final size = tester.getSize(
             find.ancestor(
-              of: find.byIcon(icon),
+              of: icon is BCGlyph
+                  ? findGlyph(icon)
+                  : find.byIcon(icon as IconData),
               matching: find.byType(IconButton),
             ),
           );
@@ -2496,7 +2501,7 @@ void main() {
         // The play-icon overlay only appears once the poster frame area is
         // actually shown — while gated, this must not render at all (that
         // would defeat the point of the toggle).
-        expect(find.byIcon(Icons.play_circle_fill), findsNothing);
+        expect(findGlyph(BCIcons.playCircle), findsNothing);
       },
     );
 
@@ -2505,7 +2510,7 @@ void main() {
     ) async {
       await tester.pumpWidget(bubbleOf(videoEvent(), autoLoadImage: true));
       expect(find.text('Tap to load video preview'), findsNothing);
-      expect(find.byIcon(Icons.play_circle_fill), findsOneWidget);
+      expect(findGlyph(BCIcons.playCircle), findsOneWidget);
     });
 
     testWidgets(
@@ -2523,7 +2528,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
 
         expect(find.text('Tap to load video preview'), findsNothing);
-        expect(find.byIcon(Icons.play_circle_fill), findsOneWidget);
+        expect(findGlyph(BCIcons.playCircle), findsOneWidget);
         // Still on the same screen — tapping the placeholder only loaded the
         // thumbnail, matching how a first tap on a gated image only loads it
         // rather than opening the fullscreen viewer.
@@ -4377,7 +4382,7 @@ void main() {
     }
 
     Color? bubbleDecorationColor(WidgetTester tester) {
-      final iconFinder = find.byIcon(Icons.help_outline);
+      final iconFinder = findGlyph(BCIcons.help);
       expect(iconFinder, findsOneWidget);
       final containerFinder = find.ancestor(
         of: iconFinder,

@@ -24,6 +24,8 @@ import 'package:barechat/barechat/ui/widgets/dialogs.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 class BCStickerManager extends StatefulWidget {
   final void Function(String mxcUrl)? onSend;
@@ -119,13 +121,13 @@ class _BCStickerManagerState extends State<BCStickerManager> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.send_outlined),
+              leading: const BCIcon(BCIcons.send),
               title: Text(l10n.send),
               onTap: () => Navigator.pop(ctx, 'send'),
             ),
             ListTile(
-              leading: Icon(
-                Icons.delete_outline,
+              leading: BCIcon(
+                BCIcons.trash,
                 color: Theme.of(ctx).colorScheme.error,
               ),
               title: Text(
@@ -600,7 +602,7 @@ class _BCStickerManagerState extends State<BCStickerManager> {
         actions: [
           if (AppState().importedPacks.isNotEmpty)
             IconButton(
-              icon: const Icon(Icons.reorder),
+              icon: const Icon(Icons.reorder_outlined),
               tooltip: l10n.manageImportedPacksTooltip,
               onPressed: _showManagePacks,
             ),
@@ -617,7 +619,7 @@ class _BCStickerManagerState extends State<BCStickerManager> {
             Semantics(
               identifier: StickerManagerIds.importPack,
               child: IconButton(
-                icon: const Icon(Icons.add),
+                icon: const BCIcon(BCIcons.plus),
                 tooltip: l10n.importStickerPackTooltip,
                 onPressed: _importPack,
               ),
@@ -686,8 +688,8 @@ class _BCStickerManagerState extends State<BCStickerManager> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.check_circle_outline,
+                  BCIcon(
+                    BCIcons.checkCircle,
                     size: 16,
                     color: BCPalette.of(context).acc,
                   ),
@@ -734,8 +736,8 @@ class _BCStickerManagerState extends State<BCStickerManager> {
                 padding: const EdgeInsets.all(8),
                 child: Row(
                   children: [
-                    Icon(
-                      Icons.collections_bookmark_outlined,
+                    BCIcon(
+                      BCIcons.bookmarks,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                     const SizedBox(width: 12),
@@ -860,9 +862,9 @@ class _BCStickerManagerState extends State<BCStickerManager> {
                                         url,
                                         fit: BoxFit.contain,
                                         errorBuilder: (_, _, _) =>
-                                            const Icon(Icons.broken_image),
+                                            const BCIcon(BCIcons.imageOff),
                                       )
-                                    : const Icon(Icons.broken_image),
+                                    : const BCIcon(BCIcons.imageOff),
                               ),
                             );
                           },
@@ -875,8 +877,8 @@ class _BCStickerManagerState extends State<BCStickerManager> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          Icons.auto_awesome,
+                        BCIcon(
+                          BCIcons.spark,
                           size: 64,
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -931,8 +933,8 @@ class _BCStickerManagerState extends State<BCStickerManager> {
                           padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
                           child: Row(
                             children: [
-                              Icon(
-                                Icons.history,
+                              BCIcon(
+                                BCIcons.history,
                                 size: 14,
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -951,8 +953,8 @@ class _BCStickerManagerState extends State<BCStickerManager> {
                               const Spacer(),
                               if (_recent.length > 1)
                                 IconButton(
-                                  icon: const Icon(
-                                    Icons.delete_outline,
+                                  icon: const BCIcon(
+                                    BCIcons.trash,
                                     size: 18,
                                   ),
                                   tooltip:
@@ -1045,7 +1047,7 @@ class _BCStickerManagerState extends State<BCStickerManager> {
                                           url,
                                           fit: BoxFit.contain,
                                           errorBuilder: (_, _, _) =>
-                                              const Icon(Icons.broken_image),
+                                              const BCIcon(BCIcons.imageOff),
                                         ),
                                       ),
                                     ),
@@ -1062,8 +1064,8 @@ class _BCStickerManagerState extends State<BCStickerManager> {
                           padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
                           child: Row(
                             children: [
-                              Icon(
-                                Icons.bookmark_outline,
+                              BCIcon(
+                                BCIcons.bookmark,
                                 size: 14,
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -1081,8 +1083,8 @@ class _BCStickerManagerState extends State<BCStickerManager> {
                               ),
                               const Spacer(),
                               IconButton(
-                                icon: const Icon(
-                                  Icons.delete_outline,
+                                icon: const BCIcon(
+                                  BCIcons.trash,
                                   size: 18,
                                 ),
                                 tooltip: l10n.clearSavedStickersTooltip,
@@ -1138,7 +1140,7 @@ class _BCStickerManagerState extends State<BCStickerManager> {
                                           url,
                                           fit: BoxFit.contain,
                                           errorBuilder: (_, _, _) =>
-                                              const Icon(Icons.broken_image),
+                                              const BCIcon(BCIcons.imageOff),
                                         ),
                                       ),
                                     ),
@@ -1271,7 +1273,7 @@ class _BCStickerManagerState extends State<BCStickerManager> {
                                           ),
                                           IconButton(
                                             icon: const Icon(
-                                              Icons.ios_share,
+                                              Icons.ios_share_outlined,
                                               size: 18,
                                             ),
                                             tooltip: l10n.sharePackTooltip,
@@ -1307,8 +1309,8 @@ class _BCStickerManagerState extends State<BCStickerManager> {
                                       ),
                                       child: Row(
                                         children: [
-                                          Icon(
-                                            Icons.folder_outlined,
+                                          BCIcon(
+                                            BCIcons.fleet,
                                             size: 14,
                                             color: theme
                                                 .colorScheme
@@ -1396,12 +1398,12 @@ class _BCStickerManagerState extends State<BCStickerManager> {
                                                     url,
                                                     fit: BoxFit.contain,
                                                     errorBuilder: (_, _, _) =>
-                                                        const Icon(
-                                                          Icons.broken_image,
+                                                        const BCIcon(
+                                                          BCIcons.imageOff,
                                                         ),
                                                   )
-                                                : const Icon(
-                                                    Icons.broken_image,
+                                                : const BCIcon(
+                                                    BCIcons.imageOff,
                                                   ),
                                           ),
                                         );
@@ -1512,7 +1514,7 @@ class _BCManagePacksDialogState extends State<BCManagePacksDialog> {
                     for (final p in _packs)
                       ListTile(
                         key: ValueKey(p.name),
-                        leading: const Icon(Icons.drag_handle),
+                        leading: const BCIcon(BCIcons.grip),
                         title: Text(
                           p.name,
                           maxLines: 1,
@@ -1522,7 +1524,7 @@ class _BCManagePacksDialogState extends State<BCManagePacksDialog> {
                           l10n.stickerCountLabel(p.stickers.length),
                         ),
                         trailing: IconButton(
-                          icon: const Icon(Icons.delete_outline),
+                          icon: const BCIcon(BCIcons.trash),
                           tooltip: l10n.deletePackTooltip,
                           onPressed: () => _delete(p.name),
                         ),

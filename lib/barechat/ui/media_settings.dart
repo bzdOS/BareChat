@@ -18,6 +18,8 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/barechat/ui/widgets/settings_shell.dart';
 import 'package:flutter/material.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 class BCMediaSettings extends StatefulWidget {
   const BCMediaSettings({super.key});
@@ -159,7 +161,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
                   onChanged: (v) => storeChoice(context, () => _app.setDouble(SettingKeys.fontSize, v)),
                   divisions: 11,
               )),
-              leading: const BCSettingsPlate(Icon(Icons.format_size)),
+              leading: const BCSettingsPlate(BCIcon(BCIcons.textSize)),
             ),
             BCHoverTip(
               semanticsTooltip: true,
@@ -168,7 +170,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
                 title: Text(l10n.autoLoadImages),
                 value: _app.boolOf(SettingKeys.autoImages),
                 onChanged: (v) => storeChoice(context, () => _app.setBool(SettingKeys.autoImages, v)),
-                secondary: const BCSettingsPlate(Icon(Icons.image)),
+                secondary: const BCSettingsPlate(BCIcon(BCIcons.image)),
               )),
             ),
             Padding(
@@ -228,14 +230,14 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
               subtitle: Text(l10n.showLinkPreviewsDescription),
               value: _app.boolOf(SettingKeys.linkPreviews),
               onChanged: (v) => storeChoice(context, () => _app.setBool(SettingKeys.linkPreviews, v)),
-              secondary: const BCSettingsPlate(Icon(Icons.link)),
+              secondary: const BCSettingsPlate(BCIcon(BCIcons.link)),
             )),
             withSemanticsId(MediaSettingsIds.showCaptions, SwitchListTile(
               title: Text(l10n.showImageCaptions),
               subtitle: Text(l10n.showImageCaptionsDescription),
               value: _app.boolOf(SettingKeys.showCaptions),
               onChanged: (v) => storeChoice(context, () => _app.setBool(SettingKeys.showCaptions, v)),
-              secondary: const BCSettingsPlate(Icon(Icons.subtitles)),
+              secondary: const BCSettingsPlate(BCIcon(BCIcons.captions)),
             )),
             BCSettingsSliderRow(
               title: Text(l10n.stickerSize),
@@ -247,7 +249,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
                   onChanged: (v) => storeChoice(context, () => _app.setDouble(SettingKeys.stickerSize, v)),
                   divisions: 10,
               )),
-              leading: const BCSettingsPlate(Icon(Icons.auto_awesome)),
+              leading: const BCSettingsPlate(BCIcon(BCIcons.spark)),
             ),
             BCSettingsSliderRow(
               title: Text(l10n.messagePreviewLines),
@@ -261,7 +263,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
                   onChanged: (v) => storeChoice(context, () => _app.setDouble(SettingKeys.previewLines, v)),
                   divisions: 14,
               )),
-              leading: const BCSettingsPlate(Icon(Icons.subject)),
+              leading: const BCSettingsPlate(BCIcon(BCIcons.textLines)),
             ),
             BCSettingsSliderRow(
               title: Text(l10n.bubbleRadius),
@@ -275,7 +277,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
                   onChanged: (v) => storeChoice(context, () => _app.setDouble(SettingKeys.bubbleRadius, v)),
                   divisions: 8,
               )),
-              leading: const BCSettingsPlate(Icon(Icons.rounded_corner)),
+              leading: const BCSettingsPlate(BCIcon(BCIcons.corner)),
             ),
             Padding(
               padding: const EdgeInsets.only(top: BCTokens.space8),
@@ -300,7 +302,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
           ]),
           BCSettingsCard(title: l10n.storage, children: [
             ListTile(
-              leading: const BCSettingsPlate(Icon(Icons.sd_storage_outlined)),
+              leading: const BCSettingsPlate(BCIcon(BCIcons.database)),
               title: Text(l10n.mediaCache),
               subtitle: Text(
                 _cacheBytes == null
@@ -335,7 +337,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.delete_outline),
+                    : const BCIcon(BCIcons.trash),
                 label: Text(l10n.clearMediaCacheNow),
               )),
             ),
@@ -351,7 +353,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
             ),
             withSemanticsId(MediaSettingsIds.mediaArchiveTile, ListTile(
               key: MediaSettingsKeys.mediaArchiveTile,
-              leading: const BCSettingsPlate(Icon(Icons.inventory_2_outlined)),
+              leading: const BCSettingsPlate(BCIcon(BCIcons.box)),
               title: Text(l10n.mediaArchive),
               subtitle: Text(
                 _archiveBytes == null
@@ -364,7 +366,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
               child: withSemanticsId(MediaSettingsIds.mediaArchiveDelete, OutlinedButton.icon(
                 key: MediaSettingsKeys.mediaArchiveDelete,
                 onPressed: (_archiveBytes ?? 0) == 0 ? null : _deleteArchive,
-                icon: const Icon(Icons.delete_forever_outlined),
+                icon: const BCIcon(BCIcons.trash),
                 label: Text(l10n.deleteMediaArchive),
               )),
             ),

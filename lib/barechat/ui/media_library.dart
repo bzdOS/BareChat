@@ -24,6 +24,8 @@ import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 class BCMediaLibrary extends StatefulWidget {
   final String roomId;
@@ -175,7 +177,7 @@ class _BCMediaLibraryState extends State<BCMediaLibrary> {
                     controller: _searchCtrl,
                     decoration: InputDecoration(
                       hintText: l10n.mediaLibrarySearchByFileName,
-                      prefixIcon: const Icon(Icons.search),
+                      prefixIcon: const BCIcon(BCIcons.search),
                       isDense: true,
                       // REQ-PLAT-025: the same "clear search" affordance
                       // elsewhere in the app (chat_list.dart, chat_view.dart,
@@ -184,7 +186,7 @@ class _BCMediaLibraryState extends State<BCMediaLibrary> {
                       suffixIcon: _query.isEmpty
                           ? null
                           : IconButton(
-                              icon: const Icon(Icons.clear),
+                              icon: const BCIcon(BCIcons.x),
                               tooltip: l10n.clearSearch,
                               onPressed: _searchCtrl.clear,
                             ),
@@ -299,24 +301,24 @@ class _MediaTile extends StatelessWidget {
                 file: imageFile,
                 jobId: jobId,
                 fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => Icon(
+                errorBuilder: (_, _, _) => BCIcon(
                   isVideo
-                      ? Icons.videocam_outlined
-                      : Icons.broken_image_outlined,
+                      ? BCIcons.video
+                      : BCIcons.imageOff,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               )
             else
-              Icon(
-                isVideo ? Icons.videocam_outlined : Icons.image_outlined,
+              BCIcon(
+                isVideo ? BCIcons.video : BCIcons.image,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             if (isVideo)
               const Positioned(
                 right: 4,
                 bottom: 4,
-                child: Icon(
-                  Icons.play_circle_fill,
+                child: BCIcon(
+                  BCIcons.playCircle,
                   // Fixed on purpose: white glyph over a thumbnail in every theme.
                   color: Color(0xFFFFFFFF),
                   size: 20,

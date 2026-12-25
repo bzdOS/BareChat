@@ -14,6 +14,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../mocks/mock_matrix_backend.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/glyph_finder.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -64,7 +66,7 @@ void main() {
   ) async {
     await pumpSettings(tester, const Size(411, 6000));
     // A tall viewport builds the whole lazy list, so the bottom button exists.
-    final logout = find.byIcon(Icons.logout).last;
+    final logout = findGlyph(BCIcons.logout).last;
     await tester.tap(logout);
     await tester.pumpAndSettle();
     final dialog = find.byType(AlertDialog);

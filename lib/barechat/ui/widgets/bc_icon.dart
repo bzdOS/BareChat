@@ -34,9 +34,15 @@ class BCIcon extends StatelessWidget {
     var paint = color ?? theme.color ?? Theme.of(context).colorScheme.onSurface;
     final opacity = theme.opacity ?? 1;
     if (opacity != 1) paint = paint.withValues(alpha: paint.a * opacity);
+    Widget drawn = CustomPaint(painter: _GlyphPainter(glyph, paint));
+    if (glyph.mirrored && Directionality.maybeOf(context) == TextDirection.rtl) {
+      drawn = Transform.flip(flipX: true, transformHitTests: false, child: drawn);
+    }
+    // like [Icon]: a parent that forces a larger box (a field's prefix) does not
+    // stretch the drawing, it stays [side] in the middle
     final picture = SizedBox.square(
       dimension: side,
-      child: CustomPaint(painter: _GlyphPainter(glyph, paint)),
+      child: Center(child: SizedBox.square(dimension: side, child: drawn)),
     );
     return semanticLabel == null
         ? picture
