@@ -151,6 +151,10 @@ mod retry_pending_send_tests {
         ).unwrap()
     }
 
+    /// Every wait below ends on what it waits for; this bounds a hang only
+    /// (60 s at the usual 100 ms step), so a loaded host does not fail a test.
+    const HANG_GUARD_TRIES: usize = 600;
+
     async fn setup(tag: &str, send: u16, upload: u16) -> (usize, String, tokio::task::JoinHandle<()>, State) {
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
         let hs_url = format!("http://{}", listener.local_addr().unwrap());
@@ -203,7 +207,7 @@ mod retry_pending_send_tests {
     async fn wait_pending(
         c: &Client, room: &Room, txn: &str, pred: impl Fn(&serde_json::Value) -> bool,
     ) -> Option<serde_json::Value> {
-        for _ in 0..100 {
+        for _ in 0..HANG_GUARD_TRIES {
             let list = pending_sends_json(c, room).await.unwrap();
             if let Some(e) = list.iter().find(|e| e["transaction_id"] == txn) {
                 if pred(e) { return Some(e.clone()); }
@@ -268,14 +272,21 @@ mod retry_pending_send_tests {
             let (c, rt) = client_of(addr);
             rt.block_on(async {
                 crate::e2ee_guard::enable_send_queue(&AccountState::shared(), &c, false).await;
-                for _ in 0..100 {
+                for _ in 0..HANG_GUARD_TRIES {
                     if !st2.puts.lock().unwrap().is_empty() { break; }
                     tokio::time::sleep(Duration::from_millis(100)).await;
                 }
-                st2.puts.lock().unwrap().len()
+                let room = c.get_room(&RoomId::parse(ROOM).unwrap()).expect("room");
+                let db = c.state_store();
+                let left = (
+                    db.load_send_queue_requests(room.room_id()).await.map(|r| r.len()),
+                    db.load_dependent_queued_requests(room.room_id()).await.map(|r| r.len()),
+                    room.send_queue().is_enabled(),
+                );
+                (st2.puts.lock().unwrap().len(), format!("requests, dependents, enabled: {left:?}"))
             })
         }).await.unwrap();
-        assert_eq!(puts, 1, "the event of the uploaded file was not sent");
+        assert_eq!(puts.0, 1, "the event of the uploaded file was not sent; {}", puts.1);
         teardown(addr, store, server).await;
     }
 
@@ -291,14 +302,14 @@ mod retry_pending_send_tests {
             rt.block_on(async {
                 let room = c.get_room(&RoomId::parse(ROOM).unwrap()).expect("room");
                 queue_media(&room).await;
-                for _ in 0..600 {
+                for _ in 0..HANG_GUARD_TRIES {
                     if !room.send_queue().is_enabled() { break; }
                     tokio::time::sleep(Duration::from_millis(100)).await;
                 }
                 let stopped = !room.send_queue().is_enabled();
                 st2.upload_status.store(200, Ordering::SeqCst);
                 crate::e2ee_guard::enable_send_queue(&AccountState::shared(), &c, false).await;
-                for _ in 0..100 {
+                for _ in 0..HANG_GUARD_TRIES {
                     if !st2.puts.lock().unwrap().is_empty() { break; }
                     tokio::time::sleep(Duration::from_millis(100)).await;
                 }
@@ -324,7 +335,7 @@ mod retry_pending_send_tests {
                 let room = CString::new(room).unwrap();
                 let op = CString::new(op).unwrap();
                 assert_eq!(crate::timeline::barechat_send_message_txn_start(b, room.as_ptr(), json.as_ptr(), op.as_ptr(), txn.as_ptr()), 0);
-                (0..100).find_map(|_| {
+                (0..HANG_GUARD_TRIES).find_map(|_| {
                     std::thread::sleep(Duration::from_millis(50));
                     let p = crate::barechat_job_poll(b, op.as_ptr());
                     let s = unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned();
@@ -376,7 +387,7 @@ mod retry_pending_send_tests {
     }
 
     async fn until(mut done: impl FnMut() -> bool) -> bool {
-        for _ in 0..150 {
+        for _ in 0..HANG_GUARD_TRIES {
             if done() { return true; }
             tokio::time::sleep(Duration::from_millis(100)).await;
         }
@@ -481,7 +492,7 @@ mod retry_pending_send_tests {
                 let unsent = matches!(point, Point::NotedOnly | Point::UploadRequestOnly
                     | Point::RequestGoneDependentWaits | Point::RequestGoneUnnoted
                     | Point::KeptWhileQueued | Point::KeptWhileSendingEvent);
-                let settled = (0..150).any(|_| {
+                let settled = (0..HANG_GUARD_TRIES).any(|_| {
                     std::thread::sleep(Duration::from_millis(100));
                     let now = listed(addr, &dir);
                     if unsent { now.iter().any(|e| e["wedged"] == true) }
@@ -502,7 +513,7 @@ mod retry_pending_send_tests {
                         let txn = CString::new(TXN).unwrap();
                         let out = barechat_retry_pending_send(addr as *mut BareChatClient, room.as_ptr(), txn.as_ptr());
                         let out = unsafe { CStr::from_ptr(out) }.to_string_lossy().into_owned();
-                        let went = (0..150).any(|_| {
+                        let went = (0..HANG_GUARD_TRIES).any(|_| {
                             std::thread::sleep(Duration::from_millis(100));
                             asked(&st2).contains(TXN) && listed(addr, &dir).is_empty()
                         });
@@ -552,7 +563,7 @@ mod retry_pending_send_tests {
                 assert_eq!(st2.puts.lock().unwrap().len(), 1, "one failed PUT before retry");
                 st2.send_status.store(200, Ordering::SeqCst);
                 let out = retry_pending_send(&AccountState::shared(), &c, ROOM, "txn-retry-a").await.expect("retry");
-                for _ in 0..100 {
+                for _ in 0..HANG_GUARD_TRIES {
                     if pending_sends_json(&c, &room).await.unwrap().is_empty() { break; }
                     tokio::time::sleep(Duration::from_millis(100)).await;
                 }
@@ -592,7 +603,7 @@ mod retry_pending_send_tests {
                 let rejected = *st2.uploads.lock().unwrap();
                 st2.upload_status.store(200, Ordering::SeqCst);
                 let out = retry_pending_send(&AccountState::shared(), &c, ROOM, &txn).await.expect("retry");
-                for _ in 0..100 {
+                for _ in 0..HANG_GUARD_TRIES {
                     if pending_sends_json(&c, &room).await.unwrap().is_empty() { break; }
                     tokio::time::sleep(Duration::from_millis(100)).await;
                 }
@@ -709,7 +720,7 @@ mod retry_pending_send_tests {
             let answer = unsafe { CStr::from_ptr(ptr) }.to_string_lossy().to_string();
             barechat_free_string(ptr);
             rt.block_on(async {
-                for _ in 0..100 {
+                for _ in 0..HANG_GUARD_TRIES {
                     if st2.puts.lock().unwrap().len() >= 2 { break; }
                     tokio::time::sleep(Duration::from_millis(100)).await;
                 }
@@ -763,14 +774,14 @@ mod retry_pending_send_tests {
                     .expect("queued");
                 // Wait until the server answered the first PUT with 404, then
                 // let it accept: the queue must retry by itself.
-                for _ in 0..100 {
+                for _ in 0..HANG_GUARD_TRIES {
                     if !st2.puts.lock().unwrap().is_empty() { break; }
                     tokio::time::sleep(Duration::from_millis(50)).await;
                 }
                 st2.send_status.store(200, Ordering::SeqCst);
                 let mut ever_wedged = false;
                 let mut list_after = Vec::new();
-                for _ in 0..200 {
+                for _ in 0..HANG_GUARD_TRIES {
                     list_after = pending_sends_json(&c, &room).await.unwrap();
                     ever_wedged |= list_after.iter().any(|e| e["wedged"] == true);
                     if list_after.is_empty() { break; }
