@@ -148,6 +148,12 @@ pub extern "C" fn barechat_init(
         let path = unsafe { cstr(db_path) }.to_owned();
         if !path.is_empty() {
             path_opt = Some(path.clone());
+            // The store and its key exist from the first init, saved session or
+            // not: barechat_store_state reports it and the records kept beside
+            // the store open with that key.
+            if store_key.is_some() {
+                write_store_marker(&path);
+            }
             let saved = match load_session_diag(&path, store_key.as_ref()) {
                 Ok(s) => Some(s),
                 Err(line) => {

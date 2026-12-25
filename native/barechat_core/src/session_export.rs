@@ -409,6 +409,20 @@ mod session_export_tests {
     }
 
     #[test]
+    fn init_without_a_saved_session_leaves_an_encrypted_store() {
+        let dir = temp_store_dir("init_no_session");
+        std::fs::remove_dir_all(&dir).unwrap();
+        let db = std::ffi::CString::new(dir.clone()).unwrap();
+        let key = std::ffi::CString::new(BASE64_STANDARD.encode(test_key(3))).unwrap();
+        let handle = crate::barechat_init(db.as_ptr(), key.as_ptr());
+        assert!(!handle.is_null());
+        assert_eq!(store_state(&dir), (true, true));
+        crate::barechat_destroy(handle);
+        crate::store::wait_teardown(Some(&dir));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn store_state_reports_a_marked_store_as_encrypted() {
         let dir = temp_store_dir("marked");
         write_store_marker(&dir);
