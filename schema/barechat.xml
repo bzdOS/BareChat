@@ -124,6 +124,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="quick-reaction" kind="button" semantics-id="chat.quick-reaction" />
     <widget id="reaction-chip" kind="button" semantics-id="chat.reaction-chip" />
     <widget id="message-retry" kind="button" semantics-id="chat.message-retry" />
+    <widget id="message-retry-words" kind="button" semantics-id="chat.message-retry-words" key="message_retry_words" l10n-key="chatViewNotSentTapToRetry" />
     <widget id="url-preview-stack" kind="list" semantics-id="chat.url-preview-stack" key="bc-url-preview-stack-" param="url" />
     <widget id="x-edit-version" kind="list" semantics-id="chat.x-edit-version" key="x_edit_version_" param="index" param-type="int" />
     <widget id="bc-timestamp-text" kind="text" semantics-id="chat.bc-timestamp-text" key="bc-timestamp-text" />
@@ -1300,6 +1301,19 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="backend-confirms" action="wait-sync" platforms="headless" />
     <step id="expect-text-after-restore" action="expect-text" semantics-id="chat.message-bubble" value="offline queued text wave2" platforms="headless" />
     <step id="expect-file-after-restore" action="expect-text" semantics-id="chat.message-bubble" value="archive.zip" platforms="headless" />
+  </scenario>
+  <scenario id="send-retry-words">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="arm-fail-send" action="backend-emit" value="control:fail-next-send" platforms="headless" />
+    <step id="enter-message" action="enter-text" semantics-id="chat.chat-composer-field" value="retry by the words" platforms="headless" />
+    <step id="tap-send" action="tap" semantics-id="chat.chat-send-button" platforms="headless" />
+    <step id="wait-fail" action="wait-sync" platforms="headless" />
+    <step id="expect-words" action="expect-present" semantics-id="chat.message-retry-words" by="key" platforms="headless" />
+    <step id="tap-words" action="tap" semantics-id="chat.message-retry-words" by="key" platforms="headless" />
+    <step id="wait-sent" action="wait-sync" platforms="headless" />
+    <step id="expect-one-retry" action="expect-backend-call" value="count:retryPendingSend:=1" platforms="headless" />
+    <step id="expect-words-gone" action="expect-absent" semantics-id="chat.message-retry-words" by="key" platforms="headless" />
+    <step id="expect-sent-message" action="expect-text" semantics-id="chat.message-bubble" value="retry by the words" platforms="headless" />
   </scenario>
   <scenario id="cancel-upload">
     <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />

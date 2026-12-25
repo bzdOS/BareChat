@@ -1,0 +1,13 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+tap-room-row	tap	chatlist.room-row	-	-	-	-	-	yes
+arm-fail-send	backend-emit	-	-	-	-	control:fail-next-send	-	yes
+enter-message	enter-text	chat.chat-composer-field	-	-	-	retry by the words	-	yes
+tap-send	tap	chat.chat-send-button	-	-	-	-	-	yes
+wait-fail	wait-sync	-	-	-	-	-	-	yes
+expect-words	expect-present	chat.message-retry-words	-	-	-	-	key	yes
+tap-words	tap	chat.message-retry-words	-	-	-	-	key	yes
+wait-sent	wait-sync	-	-	-	-	-	-	yes
+expect-one-retry	expect-backend-call	-	-	-	-	count:retryPendingSend:=1	-	yes
+expect-words-gone	expect-absent	chat.message-retry-words	-	-	-	-	key	yes
+expect-sent-message	expect-text	chat.message-bubble	-	-	-	retry by the words	-	yes

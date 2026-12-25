@@ -4,7 +4,6 @@
 
 // START_BUBBLE_WRAPPERS
 
-import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/barechat/ui/maybe_l10n.dart';
 import 'package:flutter/material.dart';
@@ -34,13 +33,6 @@ extension BubbleWrappers on BCMessageBubbleInputs {
               ],
             ),
           );
-    if (outgoing && event.status == BCEventStatus.error && onRetry != null) {
-      result = Tooltip(
-        message:
-            l10n?.chatViewTapToRetrySendingTooltip ?? 'Tap to retry sending',
-        child: result,
-      );
-    }
     if (onSelectableTap != null) {
       result = Tooltip(
         message: l10n?.chatViewTapToSelectTextTooltip ?? 'Tap to select text',

@@ -278,6 +278,10 @@ abstract final class ChatFinders {
       find.bySemanticsIdentifier(ChatIds.reactionChip);
   static Finder get messageRetry =>
       find.bySemanticsIdentifier(ChatIds.messageRetry);
+  static Finder get messageRetryWords =>
+      find.bySemanticsIdentifier(ChatIds.messageRetryWords);
+  static Finder get messageRetryWordsByKey =>
+      find.byKey(ChatKeys.messageRetryWords);
   static Finder get urlPreviewStack =>
       find.bySemanticsIdentifier(ChatIds.urlPreviewStack);
   static Finder urlPreviewStackByKey(String url) =>
@@ -1237,6 +1241,7 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   MediaSettingsIds.mediaArchiveTile: MediaSettingsKeys.mediaArchiveTile,
   MediaSettingsIds.mediaArchiveDelete: MediaSettingsKeys.mediaArchiveDelete,
   RoomSettingsIds.autoSaveMedia: RoomSettingsKeys.autoSaveMedia,
+  ChatIds.messageRetryWords: ChatKeys.messageRetryWords,
   ChatIds.bcTimestampText: ChatKeys.bcTimestampText,
   ChatIds.chatHeaderRoomName: ChatKeys.chatHeaderRoomName,
   ChatIds.chatHeaderSubtitle: ChatKeys.chatHeaderSubtitle,

@@ -833,6 +833,14 @@ class _ChatBackend implements MatrixBackend {
   @override
   Future<String> retryPendingSend(String roomId, String txnId) async {
     calls.add('retryPendingSend:$txnId');
+    final failed = _failedPending;
+    if (failed != null && failed['transaction_id'] == txnId) {
+      _failedPending = null;
+      _confirmQueued({'txn': txnId, 'kind': 'text', 'body': failed['body']});
+      _incoming.add('__sync__');
+      _wake();
+      return 'retried';
+    }
     final at = _queuedSends.indexWhere((q) => q['txn'] == txnId);
     if (at < 0) return 'not_found';
     _confirmQueued(_queuedSends.removeAt(at));
@@ -2575,6 +2583,7 @@ final Map<String, Fixture> fixtures = {
   'receive-after-restore': _chatListToRoomFixture(canEmit: true),
   'send-after-restore': _chatListToRoomFixture(),
   'offline-send': _chatListToRoomFixture(canEmit: true, pickers: true),
+  'send-retry-words': _chatListToRoomFixture(canEmit: true, pickers: true),
   'cancel-upload': _chatListToRoomFixture(canEmit: true, pickers: true),
   // a saved session: the real route table opens the chat list, not the login
   'restart': _restartFixture(),

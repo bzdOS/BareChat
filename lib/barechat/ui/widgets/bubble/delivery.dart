@@ -88,14 +88,29 @@ extension BubbleDelivery on BCMessageBubbleInputs {
           // Visible Text already states this, so no
           // Tooltip on top of it (would just repeat
           // the same words).
-          Text(
-            l10n?.chatViewNotSentTapToRetry ??
-                'Not sent — tap to retry',
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 9,
-              color: theme.colorScheme.error
-                  .withValues(alpha: 0.9),
+          // The words say "tap", so they take it themselves: left
+          // to the bubble, the selection area around it wins the
+          // tap. The icon is the button assistive technology gets.
+          Semantics(
+            identifier: ChatIds.messageRetryWords,
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                key: ChatKeys.messageRetryWords,
+                onTap: onRetry,
+                canRequestFocus: false,
+                excludeFromSemantics: true,
+                child: Text(
+                  l10n?.chatViewNotSentTapToRetry ??
+                      'Not sent — tap to retry',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 9,
+                    color: theme.colorScheme.error
+                        .withValues(alpha: 0.9),
+                  ),
+                ),
+              ),
             ),
           ),
         ],

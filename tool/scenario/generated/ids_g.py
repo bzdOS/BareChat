@@ -114,6 +114,7 @@ SEMANTICS_IDS = {
         'quick-reaction': 'chat.quick-reaction',
         'reaction-chip': 'chat.reaction-chip',
         'message-retry': 'chat.message-retry',
+        'message-retry-words': 'chat.message-retry-words',
         'url-preview-stack': 'chat.url-preview-stack',
         'x-edit-version': 'chat.x-edit-version',
         'bc-timestamp-text': 'chat.bc-timestamp-text',

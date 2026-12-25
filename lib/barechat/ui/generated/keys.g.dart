@@ -199,6 +199,7 @@ abstract final class ChatIds {
   static const quickReaction = 'chat.quick-reaction';
   static const reactionChip = 'chat.reaction-chip';
   static const messageRetry = 'chat.message-retry';
+  static const messageRetryWords = 'chat.message-retry-words';
   static const urlPreviewStack = 'chat.url-preview-stack';
   static const xEditVersion = 'chat.x-edit-version';
   static const bcTimestampText = 'chat.bc-timestamp-text';
@@ -241,6 +242,7 @@ abstract final class ChatIds {
 }
 
 abstract final class ChatKeys {
+  static const messageRetryWords = ValueKey<String>('message_retry_words');
   static ValueKey<String> urlPreviewStack(String url) =>
       ValueKey<String>('bc-url-preview-stack-$url');
   static ValueKey<String> xEditVersion(int index) =>

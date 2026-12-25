@@ -126,6 +126,7 @@ pub mod chat {
     pub const QUICK_REACTION: &str = "chat.quick-reaction";
     pub const REACTION_CHIP: &str = "chat.reaction-chip";
     pub const MESSAGE_RETRY: &str = "chat.message-retry";
+    pub const MESSAGE_RETRY_WORDS: &str = "chat.message-retry-words";
     pub const URL_PREVIEW_STACK: &str = "chat.url-preview-stack";
     pub const X_EDIT_VERSION: &str = "chat.x-edit-version";
     pub const BC_TIMESTAMP_TEXT: &str = "chat.bc-timestamp-text";
