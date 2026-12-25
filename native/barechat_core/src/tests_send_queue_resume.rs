@@ -29,10 +29,14 @@ mod send_queue_resume_tests {
     /// keeps a broken run from hanging, so it is far above what a loaded machine
     /// takes (a 30 s bound was missed with the queue working, load 50).
     const HANG_GUARD_S: u64 = 120;
-    /// Dead link: the queue can come back no sooner than the request that was
-    /// swallowed times out (HTTP_READ_TIMEOUT) and the sync loop's longest
-    /// backoff step (60 s) has passed.
-    const DEAD_LINK_RESUME_BOUND_S: u64 = crate::client_build::HTTP_READ_TIMEOUT.as_secs() + 60;
+    /// What "never woke" looks like, not how fast a wake is: the queue is woken
+    /// at the end of a successful sync round, and an idle round is a whole long
+    /// poll. A worker request still hanging when the link returns costs up to
+    /// the read timeout, and each delay past a round's end another round
+    /// (measured with the delays injected: 50 s undisturbed, 105 s with one
+    /// more request left hanging).
+    const DEAD_LINK_RESUME_BOUND_S: u64 = crate::client_build::HTTP_READ_TIMEOUT.as_secs()
+        + 4 * crate::sync_loop::SYNC_LONG_POLL.as_secs();
     const ROOM: &str = "!resume:localhost";
     const ROOM2: &str = "!joined:localhost";
     const ME: &str = "@me:localhost";
