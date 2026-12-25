@@ -43,6 +43,7 @@ python3 scripts/check_worktree_clean.py
 
 step "1/30" "static checks: the one list (scripts/static_checks.sh), also run by push_build and the acceptance gate"
 bash scripts/static_checks.sh
+python3 scripts/check_l10n_review_status.py --selftest
 
 step "2/30" "no host-local paths or literal credentials in tracked files (placed here, near the front, deliberately: it is a fast static check and the UI-snapshot gate below halts this script under set -euo pipefail whenever the committed snapshots predate the UI sources, which is a device-recapture task -- anything wired after that point is wired in name only)"
 python3 scripts/check_no_private.py
@@ -56,6 +57,30 @@ tools/sema-check.sh .
 
 step "2d/30" "release builds of the Rust core carry no host path: the flag helper (cargo home, sysroot, work tree remapped) is tested; the slow real-build proof is scripts/test_core_release_paths.py"
 python3 scripts/test_core_remap_flags.py
+
+# START_CI_CARGO_PATH
+# purpose: cargo is required from step 4 onward, but ci.sh is often started with
+#   a PATH that omits the Rust toolchain; without an early, clear failure the run
+#   reaches step 4/30 and dies there with "cargo: command not found".
+# input: PATH, CARGO_HOME, $HOME
+# output: cargo on PATH, or a one-line FAIL hint and exit 1 before step 4
+# sideEffects: may prepend a cargo bin directory to PATH
+# rationale: cargo is not a numbered gate here, so a missing toolchain must not
+#   be reported as a red CI step but as a missing prerequisite.
+if ! command -v cargo >/dev/null 2>&1; then
+  for _cargo_bin in "${CARGO_HOME:-$HOME/.cargo}/bin" "$HOME/.cargo/bin"; do
+    if [ -x "$_cargo_bin/cargo" ]; then
+      PATH="$_cargo_bin:$PATH"
+      export PATH
+      break
+    fi
+  done
+fi
+if ! command -v cargo >/dev/null 2>&1; then
+  echo "CI: FAIL cargo not found in PATH; install Rust or add \$CARGO_HOME/bin (or ~/.cargo/bin) to PATH" >&2
+  exit 1
+fi
+# END_CI_CARGO_PATH
 
 step "4/30" "cargo check"
 (cd native/barechat_core && cargo check 2>&1 | tail -3)

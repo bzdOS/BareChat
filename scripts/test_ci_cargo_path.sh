@@ -12,6 +12,7 @@ mkdir -p "$R/native/barechat_core" "$R/scripts" "$R/tools" "$T/bin" "$T/home-emp
 cp "$SRC/scripts/ci.sh" "$R/scripts/ci.sh"
 printf '#!/bin/sh\nexit 0\n' > "$R/scripts/check_core_lints.sh"; chmod +x "$R/scripts/check_core_lints.sh"
 printf '#!/bin/sh\nexit 0\n' > "$R/tools/sema-check.sh"
+printf '#!/bin/sh\nexit 0\n' > "$R/scripts/static_checks.sh"
 printf '#!/bin/sh\nexit 0\n' > "$T/bin/python3"
 for x in flutter dart; do printf '#!/bin/sh\nexit 0\n' > "$T/bin/$x"; done
 chmod +x "$T/bin/"* "$R/tools/sema-check.sh"
