@@ -8,13 +8,18 @@
 // the truth about it.
 import 'dart:convert';
 
+import 'package:barechat/barechat/app/device_records.dart';
 import 'package:barechat/barechat/agent/domain/agent_tools.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'agent_reminders_fakes.dart';
+import 'support/memory_records.dart';
 
 const _key = 'agent_reminders_v1';
+
+Map<String, String> _aside() =>
+    (DeviceRecords.instance as MemoryRecords).data[DeviceRecords.unreadableKind] ?? const {};
 
 void main() {
   // A fixed "now" far from any test machine's clock.
@@ -57,8 +62,9 @@ void main() {
       expect(first.title, 'old');
       expect(first.id, greaterThanOrEqualTo(ReminderStore.idBase));
       expect((await s.load()).single.id, first.id);
-      final stored = jsonDecode((await SharedPreferences.getInstance()).getString(_key)!) as List;
-      expect((stored.single as Map)['id'], first.id);
+      final stored = (await DeviceRecords.instance.list('reminder')).values.single;
+      expect((jsonDecode(stored) as Map)['id'], first.id);
+      expect((await SharedPreferences.getInstance()).getKeys(), isEmpty);
     });
 
     test('a repeated id is made unique', () async {
@@ -77,11 +83,10 @@ void main() {
       SharedPreferences.setMockInitialValues({_key: '{not json'});
       final s = newStore();
       expect(await s.load(), isEmpty);
-      final p = await SharedPreferences.getInstance();
-      expect(p.getString(ReminderStore.unreadableName), '{not json');
+      expect(_aside()[_key], '{not json');
       final r = await s.add('after', now.add(const Duration(hours: 1)));
       expect((await s.load()).single.id, r.id);
-      expect(p.getString(ReminderStore.unreadableName), '{not json', reason: 'the damaged text stays');
+      expect(_aside()[_key], '{not json', reason: 'the damaged text stays');
     });
 
     test('one bad entry does not cost the good ones', () async {
@@ -93,7 +98,7 @@ void main() {
       SharedPreferences.setMockInitialValues({_key: raw});
       final s = newStore();
       expect((await s.load()).map((r) => r.title), ['good']);
-      expect((await SharedPreferences.getInstance()).getString(ReminderStore.unreadableName), raw);
+      expect(_aside()[_key], raw);
     });
 
     test('add drops entries long past, keeps the recent past and the future', () async {

@@ -1,0 +1,5 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+expect-unavailable-row	expect-present	agent-list-entry.agent-list-unavailable	-	-	-	-	-	yes
+open-unavailable-chat	tap	agent-list-entry.agent-list-unavailable	-	-	-	-	-	yes
+expect-unavailable-note	expect-present	agent-chat.agent-store-unavailable	-	-	-	-	-	yes

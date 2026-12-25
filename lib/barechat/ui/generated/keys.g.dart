@@ -439,6 +439,7 @@ abstract final class AgentChatIds {
   static const agentEmptyChat = 'agent-chat.agent-empty-chat';
   static const agentBack = 'agent-chat.agent-back';
   static const agentSignedOutNote = 'agent-chat.agent-signed-out-note';
+  static const agentStoreUnavailable = 'agent-chat.agent-store-unavailable';
   static const agentUserMessage = 'agent-chat.agent-user-message';
   static const agentReply = 'agent-chat.agent-reply';
   static const agentError = 'agent-chat.agent-error';
@@ -489,6 +490,8 @@ abstract final class AgentChatKeys {
   static const agentEmptyChat = ValueKey<String>('agent_empty_chat');
   static const agentBack = ValueKey<String>('agent_back');
   static const agentSignedOutNote = ValueKey<String>('agent_signed_out_note');
+  static const agentStoreUnavailable =
+      ValueKey<String>('agent_store_unavailable');
   static const agentUserMessage = ValueKey<String>('agent_user_message');
   static const agentReply = ValueKey<String>('agent_reply');
   static const agentError = ValueKey<String>('agent_error');
@@ -608,6 +611,7 @@ abstract final class BackupKeys {
 abstract final class AgentListEntryIds {
   static const agentListEntry = 'agent-list-entry.agent-list-entry';
   static const agentListEntrySetup = 'agent-list-entry.agent-list-entry-setup';
+  static const agentListUnavailable = 'agent-list-entry.agent-list-unavailable';
   static const agentListChat = 'agent-list-entry.agent-list-chat';
   static const agentListNewChat = 'agent-list-entry.agent-list-new-chat';
   static const agentListDeleteConfirm =
@@ -623,6 +627,8 @@ abstract final class AgentListEntryIds {
 abstract final class AgentListEntryKeys {
   static const agentListEntry = ValueKey<String>('agent_list_entry');
   static const agentListEntrySetup = ValueKey<String>('agent_list_entry_setup');
+  static const agentListUnavailable =
+      ValueKey<String>('agent_list_unavailable');
   static ValueKey<String> agentListChat(String chatId) =>
       ValueKey<String>('agent_list_chat_$chatId');
   static const agentListNewChat = ValueKey<String>('agent_list_new_chat');

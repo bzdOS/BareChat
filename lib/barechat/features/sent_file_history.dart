@@ -7,9 +7,7 @@
 /// controls (the native picker's own search, if any, is entirely outside
 /// this app's control and not guaranteed on every platform). Mirrors
 /// features/download_history.dart's shape/persistence pattern.
-import 'dart:convert';
-
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/features/record_list.dart';
 
 /// One previously-attached local file: where it lives on disk, its name,
 /// mimetype and when it was last attached.
@@ -46,27 +44,16 @@ class SentFileEntry {
 class SentFileHistory {
   SentFileHistory._();
 
-  static const _prefsKey = 'sent_file_history';
-  // A history is a convenience, not a database — cap it so a long-lived
-  // install doesn't grow an ever-longer SharedPreferences string list.
-  static const _maxEntries = 100;
+  static final _records = RecordList(
+    kind: 'sent_file',
+    prefsKey: 'sent_file_history',
+    maxEntries: 100,
+    timeKey: 'sentAtMs',
+  );
 
   /// All recorded attachments, newest first.
-  static Future<List<SentFileEntry>> list() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getStringList(_prefsKey) ?? const [];
-    final entries = <SentFileEntry>[];
-    for (final line in raw) {
-      try {
-        entries.add(
-          SentFileEntry.fromJson(jsonDecode(line) as Map<String, dynamic>),
-        );
-      } catch (_) {
-        // Skip a corrupt line rather than losing the whole history.
-      }
-    }
-    return entries;
-  }
+  static Future<List<SentFileEntry>> list() async =>
+      [for (final j in await _records.list()) SentFileEntry.fromJson(j)];
 
   /// Records a successfully-attached local file so it can be found again
   /// quickly next time, without re-browsing the native picker. Re-attaching
@@ -79,55 +66,19 @@ class SentFileHistory {
     String mimeType,
   ) async {
     if (path.isEmpty) return;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getStringList(_prefsKey) ?? const [];
-      final deduped = raw.where((line) {
-        try {
-          return (jsonDecode(line) as Map<String, dynamic>)['path']
-                  ?.toString() !=
-              path;
-        } catch (_) {
-          // A corrupt line can't be compared, so play it safe and keep it
-          // rather than guessing it's the duplicate being replaced — worst
-          // case is one extra corrupt (already-unusable) entry, not losing
-          // a real one.
-          return true;
-        }
-      }).toList();
-      final entry = SentFileEntry(
+    await _records.add(
+      SentFileEntry(
         path: path,
         filename: filename,
         mimeType: mimeType,
         sentAtMs: DateTime.now().millisecondsSinceEpoch,
-      );
-      final updated = [
-        jsonEncode(entry.toJson()),
-        ...deduped,
-      ].take(_maxEntries).toList();
-      await prefs.setStringList(_prefsKey, updated);
-    } catch (_) {}
+      ).toJson(),
+      replaces: (j) => j['path'] == path,
+    );
   }
 
-  static Future<void> clear() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_prefsKey);
-  }
+  static Future<void> clear() => _records.clear();
 
-  static Future<void> removeAt(String path) async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getStringList(_prefsKey) ?? const [];
-    final updated = raw.where((line) {
-      try {
-        return (jsonDecode(line) as Map<String, dynamic>)['path']?.toString() !=
-            path;
-      } catch (_) {
-        // Same reasoning as record()'s dedup filter above: a corrupt line
-        // can't be matched against [path], so it's kept rather than
-        // possibly removing an unrelated entry by mistake.
-        return true;
-      }
-    }).toList();
-    await prefs.setStringList(_prefsKey, updated);
-  }
+  static Future<void> removeAt(String path) =>
+      _records.removeWhere((j) => j['path'] == path);
 }

@@ -142,5 +142,18 @@ class AgentReminders {
 
   /// Puts the upcoming reminders back on the clock; call once the
   /// notifications plugin is initialised. Never throws.
-  Future<void> restore() => restoreReminders(store, scheduler);
+  Future<void> restore() async {
+    final state = store.records.unavailable;
+    await restoreReminders(store, scheduler);
+    if (!state.value) return;
+    // The reminders were not reachable: the first call that reaches them puts
+    // them on the clock.
+    void again() {
+      if (state.value) return;
+      state.removeListener(again);
+      restore();
+    }
+
+    state.addListener(again);
+  }
 }

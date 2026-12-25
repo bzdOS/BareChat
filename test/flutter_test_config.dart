@@ -9,14 +9,20 @@
 import 'dart:async';
 
 import 'package:barechat/barechat/app/app_dirs.dart';
+import 'package:barechat/barechat/app/device_records.dart';
 import 'package:barechat/barechat/domain/notification_strings.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'barechat/support/memory_records.dart';
+
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   notificationInitStringsOverride = () async =>
       (categories: <DarwinNotificationCategory>[], openApp: 'BareChat');
-  // Each test sets up directories of its own.
-  setUp(AppDirs.forget);
+  // Each test sets up directories and device records of its own.
+  setUp(() {
+    AppDirs.forget();
+    DeviceRecords.instance = MemoryRecords();
+  });
   await testMain();
 }

@@ -15,6 +15,7 @@ import 'package:barechat/barechat/agent/domain/agent_store.dart';
 import 'package:barechat/barechat/agent/domain/agent_tools.dart';
 import 'package:barechat/barechat/agent/ui/agent_chat_view.dart';
 import 'package:barechat/barechat/agent/ui/agent_list_entry.dart';
+import 'package:barechat/barechat/app/device_records.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart'
     show AgentChatKeys, AgentListEntryKeys;
 import 'package:barechat/l10n/l10n.dart';
@@ -25,6 +26,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'agent_fake_core.dart';
+import 'support/memory_records.dart';
 
 /// A store whose first selection read waits for `gate`: the gap after a cold start.
 class _GatedStore extends AgentStore {
@@ -51,6 +53,12 @@ class _MemSecure extends FlutterSecureStorage {
     m.remove(key);
   }
 }
+
+Map<String, String> _aside() =>
+    (DeviceRecords.instance as MemoryRecords).data[DeviceRecords.unreadableKind] ?? const {};
+
+Map<String, Object> _row(String id, String title) =>
+    {'id': id, 'session': id, 'title': title, 'preview': '', 'updatedAt': 1};
 
 Widget _app(Widget home) => MaterialApp(
   localizationsDelegates: L10n.localizationsDelegates,
@@ -249,63 +257,59 @@ void main() {
     test('damaged messages are kept aside, not lost, and no conversation is made of them', () async {
       SharedPreferences.setMockInitialValues({'agent_history_v1': '{broken', 'agent_session_v1': AgentStore.newId()});
       expect(await newStore().loadConversations(), isEmpty);
-      final p = await SharedPreferences.getInstance();
-      expect(p.getString('agent_history_v1.unreadable'), '{broken');
-      expect(p.getString('agent_history_v1'), '{broken', reason: 'the original is not touched either');
+      expect(_aside()['agent_history_v1'], '{broken');
+      expect((await SharedPreferences.getInstance()).getKeys(), isEmpty);
     });
 
     test('leftovers of the old keys next to an index are dropped', () async {
-      final s = newStore();
-      await s.saveConversation(AgentStore.newId(), AgentStore.newId(), [_u, _a]);
-      final p = await SharedPreferences.getInstance();
-      await p.setString('agent_history_v1', '[]');
-      await p.setString('agent_session_v1', 'x');
-      await s.loadConversations();
-      expect(p.containsKey('agent_history_v1'), isFalse);
-      expect(p.containsKey('agent_session_v1'), isFalse);
+      SharedPreferences.setMockInitialValues({
+        'agent_chats_v1': jsonEncode([_row('a', 'kept')]),
+        'agent_history_v1.a': jsonEncode([_u.toJson(), _a.toJson()]),
+        'agent_history_v1': '[]',
+        'agent_session_v1': 'x',
+      });
+      expect((await newStore().loadConversations()).map((c) => c.id), ['a']);
+      expect((await SharedPreferences.getInstance()).getKeys(), isEmpty);
     });
   });
 
   group('damaged data', () {
     test('a damaged index is kept aside and rebuilt from the messages that are there', () async {
-      final s = newStore();
-      final a = AgentStore.newId();
-      final b = AgentStore.newId();
-      await s.saveConversation(a, AgentStore.newId(), [const AgentMessage('user', 'first chat'), _a]);
-      await s.saveConversation(b, AgentStore.newId(), [const AgentMessage('user', 'second chat'), _a]);
-      final p = await SharedPreferences.getInstance();
-      await p.setString('agent_chats_v1', 'not json');
+      SharedPreferences.setMockInitialValues({
+        'agent_chats_v1': 'not json',
+        'agent_history_v1.a': jsonEncode([const AgentMessage('user', 'first chat').toJson(), _a.toJson()]),
+        'agent_history_v1.b': jsonEncode([const AgentMessage('user', 'second chat').toJson(), _a.toJson()]),
+      });
       final rebuilt = await newStore().loadConversations();
-      expect(rebuilt.map((c) => c.id).toSet(), {a, b});
+      expect(rebuilt.map((c) => c.id).toSet(), {'a', 'b'});
       expect({for (final c in rebuilt) c.title}, {'first chat', 'second chat'});
-      expect(p.getString('agent_chats_v1.unreadable'), 'not json');
-      expect(jsonDecode(p.getString('agent_chats_v1')!), isA<List>());
+      expect(_aside()['agent_chats_v1'], 'not json');
     });
 
     test('one bad entry of the index costs only that entry', () async {
-      final s = newStore();
-      final a = AgentStore.newId();
-      await s.saveConversation(a, AgentStore.newId(), [_u, _a]);
-      final p = await SharedPreferences.getInstance();
-      final list = jsonDecode(p.getString('agent_chats_v1')!) as List;
-      list.add({'nonsense': true});
-      await p.setString('agent_chats_v1', jsonEncode(list));
-      expect((await newStore().loadConversations()).map((c) => c.id), [a]);
-      expect(p.getString('agent_chats_v1.unreadable'), isNotNull);
+      final raw = jsonEncode([_row('a', 'kept'), {'nonsense': true}]);
+      SharedPreferences.setMockInitialValues({
+        'agent_chats_v1': raw,
+        'agent_history_v1.a': jsonEncode([_u.toJson()]),
+      });
+      expect((await newStore().loadConversations()).map((c) => c.id), ['a']);
+      expect(_aside()['agent_chats_v1'], raw);
     });
 
     test('one bad message costs only that message, the text is kept aside', () async {
+      final raw = jsonEncode([_u.toJson(), _a.toJson(), 'garbage']);
+      SharedPreferences.setMockInitialValues({'agent_history_v1.a': raw});
+      expect(await newStore().loadConversationHistory('a'), hasLength(2));
+      expect(_aside()['agent_history_v1.a'], raw);
+    });
+
+    test('a damaged record is kept aside before its place is written', () async {
       final s = newStore();
-      final id = AgentStore.newId();
-      await s.saveConversation(id, AgentStore.newId(), [_u, _a]);
-      final p = await SharedPreferences.getInstance();
-      final key = 'agent_history_v1.$id';
-      final list = jsonDecode(p.getString(key)!) as List;
-      list.add('garbage');
-      final raw = jsonEncode(list);
-      await p.setString(key, raw);
-      expect(await newStore().loadConversationHistory(id), hasLength(2));
-      expect(p.getString('$key.unreadable'), raw);
+      await s.saveConversation('a', 'x', [_u, _a]);
+      await DeviceRecords.instance.apply([RecordOp.put('agent_msg.a', '000001', 'garbage')]);
+      expect(await s.loadConversationHistory('a'), hasLength(1));
+      await s.saveConversation('a', 'x', [_u, const AgentMessage('assistant', 'again')]);
+      expect(_aside()['agent_msg.a/000001'], 'garbage');
     });
   });
 

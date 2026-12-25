@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show AgentMcpIds;
 import 'package:barechat/barechat/agent/mcp/mcp_client.dart';
 import 'package:barechat/barechat/agent/mcp/mcp_config_store.dart';
@@ -106,6 +107,11 @@ String? _nodeSkip() {
 }
 
 void main() {
+  setUp(() {
+    FlutterSecureStorage.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({});
+  });
+
   setUp(() {
     SharedPreferences.setMockInitialValues({});
   });

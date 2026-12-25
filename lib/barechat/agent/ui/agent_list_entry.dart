@@ -2,13 +2,13 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:barechat/barechat/app/device_records.dart';
 import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'package:barechat/barechat/agent/domain/agent_provider.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
 import 'package:barechat/barechat/agent/ui/agent_chat_row.dart';
 import 'package:barechat/barechat/agent/ui/agent_chat_view.dart';
 import 'package:barechat/barechat/agent/ui/agent_settings_page.dart';
-import 'package:barechat/barechat/generated/design_tokens.g.dart' show BCPalette;
 import 'package:barechat/barechat/ui/generated/keys.g.dart'
     show AgentListEntryIds, AgentListEntryKeys;
 import 'package:barechat/l10n/l10n.dart';
@@ -47,7 +47,9 @@ class AgentListEntry extends StatefulWidget {
   State<AgentListEntry> createState() => _AgentListEntryState();
 }
 
-class _AgentListEntryState extends State<AgentListEntry> {
+class _AgentListEntryState extends State<AgentListEntry>
+    with WidgetsBindingObserver {
+  bool _unavailable = false;
   late final AgentStore _store = widget.store ?? AgentStore.instance;
   bool _has = false;
   // False until the store has answered once: before that the row is empty, never the
@@ -58,14 +60,21 @@ class _AgentListEntryState extends State<AgentListEntry> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _store.addListener(_refresh);
     _refresh();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _store.removeListener(_refresh);
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _unavailable) _refresh();
   }
 
   static bool _same(List<AgentConversation> a, List<AgentConversation> b) {
@@ -99,14 +108,19 @@ class _AgentListEntryState extends State<AgentListEntry> {
       });
     }
     var chats = _chats;
+    var unavailable = false;
     try {
       chats = await _store.loadConversations();
     } catch (e) {
       // The rows stay as they were; the next change reads again.
       AgentLog.error('AgentListEntry', 'conversations_not_loaded', cause: e);
+      unavailable = e is RecordsUnavailableException;
     }
-    if (mounted && !_same(chats, _chats)) {
-      setState(() => _chats = chats);
+    if (mounted && (unavailable != _unavailable || !_same(chats, _chats))) {
+      setState(() {
+        _unavailable = unavailable;
+        _chats = chats;
+      });
     }
   }
 
@@ -201,6 +215,18 @@ class _AgentListEntryState extends State<AgentListEntry> {
     final l10n = L10n.of(context);
     if (!_loaded) return const SizedBox.shrink();
     final query = widget.query.trim().toLowerCase();
+    if (_unavailable) {
+      if (query.isNotEmpty) return const SizedBox.shrink();
+      return withSemanticsId(
+        AgentListEntryIds.agentListUnavailable,
+        AgentChatRow(
+          key: AgentListEntryKeys.agentListUnavailable,
+          title: l10n.agentName,
+          preview: l10n.agentStoreUnavailable,
+          onTap: () => _open(null),
+        ),
+      );
+    }
     if (!_has) {
       // Searching narrows conversations; this row is not one.
       if (query.isNotEmpty) return const SizedBox.shrink();

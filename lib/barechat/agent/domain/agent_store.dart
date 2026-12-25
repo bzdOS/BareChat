@@ -10,18 +10,25 @@ import 'package:barechat/barechat/agent/domain/agent_provider.dart';
 import 'package:barechat/barechat/agent/domain/agent_tools.dart';
 import 'package:barechat/barechat/agent/domain/text_cut.dart';
 import 'package:barechat/barechat/agent/hub/hub_agent_tools.dart';
+import 'package:barechat/barechat/app/device_records.dart';
 import 'package:barechat/barechat/app/secure_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Device-local storage for the agent: the API key in secure storage (same
-/// mechanism as the app lock and store key), the conversation in
-/// SharedPreferences. Nothing here talks to a homeserver. Failures are logged
-/// without any value; writes report success or failure to the caller.
+/// mechanism as the app lock and store key), the conversations and their model
+/// choice in the encrypted device records, the settings in preferences.
+/// Nothing here talks to a homeserver. Failures are logged without any value;
+/// writes report success or failure to the caller; a conversation that cannot
+/// be read or written throws [RecordsUnavailableException].
 class AgentStore extends ChangeNotifier {
-  AgentStore({FlutterSecureStorage? secure})
-    : _secure = secure ?? openSecureStorage();
+  AgentStore({FlutterSecureStorage? secure, DeviceRecords? records})
+    : _secure = secure ?? openSecureStorage(),
+      _givenRecords = records;
+
+  final DeviceRecords? _givenRecords;
+  DeviceRecords get records => _givenRecords ?? DeviceRecords.instance;
 
   /// Replaced by tests; production uses the real store.
   static AgentStore instance = AgentStore();
@@ -213,8 +220,10 @@ class AgentStore extends ChangeNotifier {
   /// sideEffects: none.
   Future<AgentSelection> loadChatSelection(String sessionId) async {
     try {
-      final p = await SharedPreferences.getInstance();
-      final raw = p.getString('$chatSelectionPrefix$sessionId');
+      final raw = await _locked(() async {
+        await _move();
+        return (await records.list(_selectionKind))[sessionId];
+      });
       if (raw != null) {
         final j = jsonDecode(raw) as Map;
         final id = j['provider'] as String?;
@@ -233,7 +242,7 @@ class AgentStore extends ChangeNotifier {
   /// purpose: Remember the provider/model chosen in one conversation.
   /// input: sessionId; provider; model; customBase.
   /// output: bool - false when the write failed.
-  /// sideEffects: writes `agent_selection_v1.<sessionId>`; notifies listeners.
+  /// sideEffects: writes the device records; notifies listeners.
   Future<bool> saveChatSelection(
     String sessionId,
     AgentProvider provider,
@@ -242,15 +251,21 @@ class AgentStore extends ChangeNotifier {
   ) async {
     var ok = false;
     try {
-      final p = await SharedPreferences.getInstance();
-      ok = await p.setString(
-        '$chatSelectionPrefix$sessionId',
-        jsonEncode({
-          'provider': provider.id,
-          'model': _clean(model),
-          'customBase': _clean(customBase),
-        }),
-      );
+      await _locked(() async {
+        await _move();
+        await records.apply([
+          RecordOp.put(
+            _selectionKind,
+            sessionId,
+            jsonEncode({
+              'provider': provider.id,
+              'model': _clean(model),
+              'customBase': _clean(customBase),
+            }),
+          ),
+        ]);
+      });
+      ok = true;
     } catch (e) {
       AgentLog.error('store', 'save_chat_selection_failed', cause: e);
     }
@@ -260,16 +275,20 @@ class AgentStore extends ChangeNotifier {
 
   // ── Conversations ───────────────────────────────────────────────────────
   //
-  // Each conversation is a chat-list row of its own: the index (`agent_chats_v1`)
-  // lists them, the messages of one live under `agent_history_v1.<id>`. A value
-  // that cannot be read is copied to `<key>.unreadable` before anything is
-  // written over it, so a damaged value never costs the user the rest nor the
-  // damaged text itself.
+  // Each conversation is a chat-list row of its own: one record of `agent_chat`
+  // lists it, each of its messages is a record of `agent_msg.<id>`. A record
+  // that cannot be read is copied aside before anything is written over it.
 
+  static const _chatKind = 'agent_chat';
+  static const _selectionKind = 'agent_selection';
+  static String _messageKind(String id) => 'agent_msg.$id';
+  static String _messageId(int i) => i.toString().padLeft(6, '0');
+
+  /// Preference keys of the builds that kept all of this in preferences.
   static const _chatsName = 'agent_chats_v1';
   static const _historyPrefix = '$_historyName.';
 
-  /// Suffix of the key a damaged value is copied to.
+  /// Suffix of the key those builds copied a damaged value to.
   static const unreadableSuffix = '.unreadable';
 
   // Per store, not per process: the app has one store ([instance]), and a
@@ -277,8 +296,8 @@ class AgentStore extends ChangeNotifier {
   // test that ended with one pending) hold all the others for good.
   Future<void> _chain = Future.value();
 
-  /// Runs [body] after every earlier call: a read-modify-write of the index
-  /// must not interleave with another one.
+  /// Runs [body] after every earlier call: a read-modify-write must not
+  /// interleave with another one.
   Future<T> _locked<T>(Future<T> Function() body) {
     final done = _chain.then((_) => body());
     _chain = done.then((_) {}, onError: (_) {});
@@ -294,26 +313,12 @@ class AgentStore extends ChangeNotifier {
   static String newId({String Function(int n)? randomB64}) =>
       _newSessionId(randomB64: randomB64 ?? randomB64Source);
 
-  /// The conversations, most recently active first. The first call after an
-  /// update moves the single conversation of the earlier versions
-  /// (`agent_history_v1` + `agent_session_v1`) into the index.
-  Future<List<AgentConversation>> loadConversations() =>
-      _locked(_loadConversations);
-
-  Future<List<AgentConversation>> _loadConversations() async {
-    final p = await SharedPreferences.getInstance();
-    await _dropStoredHubTexts(p);
-    final raw = p.getString(_chatsName);
-    final list = raw == null
-        ? await _migrateSingleChat(p)
-        : await _readIndex(p, raw);
-    if (raw != null) {
-      // Left over from before the index: a copy of a conversation that is in it.
-      if (p.containsKey(_historyName)) await p.remove(_historyName);
-      if (p.containsKey(sessionPref)) await p.remove(sessionPref);
-    }
-    return [...list]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-  }
+  /// The conversations, most recently active first.
+  Future<List<AgentConversation>> loadConversations() => _locked(() async {
+    await _move();
+    final list = (await _index()).values.toList();
+    return list..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  });
 
   Future<AgentConversation?> conversation(String id) async {
     for (final c in await loadConversations()) {
@@ -324,37 +329,206 @@ class AgentStore extends ChangeNotifier {
 
   Future<List<AgentMessage>> loadConversationHistory(String id) =>
       _locked(() async {
-        final p = await SharedPreferences.getInstance();
-        await _dropStoredHubTexts(p);
-        final key = '$_historyPrefix$id';
-        return _withLiveTexts(key, await _readHistory(p, key));
+        await _move();
+        return _withLiveTexts(id, await _messages(id));
       });
+
+  Future<Map<String, AgentConversation>> _index() async {
+    final out = <String, AgentConversation>{};
+    for (final row in (await records.list(_chatKind)).entries) {
+      Object? json;
+      try {
+        json = jsonDecode(row.value);
+      } on FormatException {
+        json = null;
+      }
+      final c = json == null ? null : AgentConversation.fromJson(json);
+      if (c == null) {
+        await _keepAside('$_chatKind/${row.key}', row.value);
+      } else {
+        out[row.key] = c;
+      }
+    }
+    return out;
+  }
+
+  Future<List<AgentMessage>> _messages(String id) async {
+    final out = <AgentMessage>[];
+    for (final row in (await records.list(_messageKind(id))).entries) {
+      try {
+        out.add(
+          AgentMessage.fromJson(
+            Map<String, dynamic>.from(jsonDecode(row.value) as Map),
+          ),
+        );
+      } catch (_) {
+        await _keepAside('${_messageKind(id)}/${row.key}', row.value);
+      }
+    }
+    return out;
+  }
+
+  Future<void> _keepAside(String name, String raw) async {
+    AgentLog.warn('store', 'unreadable_kept_aside', {'chars': raw.length});
+    await records.apply([
+      RecordOp.put(DeviceRecords.unreadableKind, name, raw),
+    ]);
+  }
+
+  // START_AGENT_STORE_MOVE
+  /// purpose: move what earlier builds kept in preferences into the records:
+  ///   the single conversation, the index, the histories, the copies kept aside
+  ///   and the per-conversation model choice.
+  /// sideEffects: see [DeviceRecords.movePrefs]. A value that cannot be read is
+  ///   kept whole under [DeviceRecords.unreadableKind].
+  Future<void> _move() async {
+    final p = await SharedPreferences.getInstance();
+    bool ours(String k) =>
+        k == _chatsName ||
+        k == '$_chatsName$unreadableSuffix' ||
+        k == _historyName ||
+        k == sessionPref ||
+        k.startsWith(_historyPrefix) ||
+        k.startsWith(chatSelectionPrefix) ||
+        k.startsWith('$_historyName$unreadableSuffix');
+    final keys = p.getKeys().where(ours).toList()..sort();
+    if (keys.isEmpty) return;
+    await records.movePrefs(p, 'agent', keys, () => _moveOps(p, keys));
+  }
+
+  static List<List<String>> _moveOps(SharedPreferences p, List<String> keys) {
+    final ops = <List<String>>[];
+    void aside(String key, String raw) => ops.add(
+      RecordOp.put(
+        DeviceRecords.unreadableKind,
+        key,
+        _withoutHubTexts(raw) ?? raw,
+      ),
+    );
+
+    /// Readable messages of the list under [key].
+    List<AgentMessage> history(String key) {
+      final raw = p.getString(key);
+      if (raw == null) return const [];
+      final out = <AgentMessage>[];
+      var damaged = false;
+      try {
+        // Records of before the hub steps were marked are marked here, so
+        // that the write below leaves their texts out.
+        for (final j in jsonDecode(_withoutHubTexts(raw) ?? raw) as List) {
+          try {
+            out.add(AgentMessage.fromJson(Map<String, dynamic>.from(j as Map)));
+          } catch (_) {
+            damaged = true;
+          }
+        }
+      } catch (_) {
+        damaged = true;
+      }
+      if (damaged) aside(key, raw);
+      return out;
+    }
+
+    void messages(String id, List<AgentMessage> list) {
+      for (final (i, m) in list.indexed) {
+        ops.add(
+          RecordOp.put(_messageKind(id), _messageId(i), jsonEncode(m.toJson())),
+        );
+      }
+    }
+
+    void row(AgentConversation c) =>
+        ops.add(RecordOp.put(_chatKind, c.id, jsonEncode(c.toJson())));
+
+    AgentConversation rebuilt(String id, List<AgentMessage> m, int at) =>
+        AgentConversation(
+          id: id,
+          session: id,
+          title: AgentConversation.titleOf(m),
+          preview: AgentConversation.previewOf(m),
+          updatedAt: at,
+        );
+
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final named = <String>{};
+    var indexDamaged = false;
+    final index = p.getString(_chatsName);
+    if (index != null) {
+      try {
+        for (final j in jsonDecode(index) as List) {
+          final c = AgentConversation.fromJson(j);
+          if (c == null) {
+            indexDamaged = true;
+          } else {
+            named.add(c.id);
+            row(c);
+          }
+        }
+      } catch (_) {
+        indexDamaged = true;
+      }
+      if (indexDamaged) aside(_chatsName, index);
+    }
+
+    var n = 0;
+    for (final key in keys) {
+      if (key.endsWith(unreadableSuffix)) {
+        final raw = p.getString(key);
+        if (raw != null) aside(key, raw);
+      } else if (key.startsWith(_historyPrefix)) {
+        final id = key.substring(_historyPrefix.length);
+        final list = history(key);
+        messages(id, list);
+        // The messages are there: a damaged index gets its row back.
+        if (indexDamaged && !named.contains(id) && list.isNotEmpty) {
+          row(rebuilt(id, list, now - n++));
+        }
+      } else if (key.startsWith(chatSelectionPrefix)) {
+        final raw = p.getString(key);
+        final session = key.substring(chatSelectionPrefix.length);
+        if (raw != null) ops.add(RecordOp.put(_selectionKind, session, raw));
+      }
+    }
+
+    // The earlier versions kept one conversation: `agent_history_v1` and the
+    // session id `agent_session_v1`. It becomes the first row, keeping its
+    // session id so its model choice (keyed by session) stays with it. With an
+    // index present it is a left-over copy of a conversation that is in it.
+    if (index == null) {
+      final list = history(_historyName);
+      if (list.isNotEmpty) {
+        final session = p.getString(sessionPref);
+        final id = (session != null && session.isNotEmpty) ? session : newId();
+        messages(id, list);
+        row(rebuilt(id, list, now));
+      }
+    }
+    return ops;
+  }
+
+  // END_AGENT_STORE_MOVE
 
   // START_AGENT_STORE_HUB_STEPS
   // purpose: the device keeps no copy of the hub. Writing omits the text of hub
-  //   steps (AgentMessage.toJson); records written before are rewritten without
-  //   it; the running app holds the texts in memory so that they stay readable
-  //   until it is closed.
+  //   steps (AgentMessage.toJson), the move of old values writes through it, and
+  //   the running app holds the texts in memory so that they stay readable until
+  //   it is closed.
 
   static final _liveTexts = <String, Map<int, AgentMessage>>{};
-  static SharedPreferences? _cleaned;
 
   /// What a restart of the app forgets.
   @visibleForTesting
-  static void forgetLiveTexts() {
-    _liveTexts.clear();
-    _cleaned = null;
-  }
+  static void forgetLiveTexts() => _liveTexts.clear();
 
-  void _keepLiveTexts(String key, List<AgentMessage> history) {
-    _liveTexts[key] = {
+  void _keepLiveTexts(String id, List<AgentMessage> history) {
+    _liveTexts[id] = {
       for (final (i, m) in history.indexed)
         if (m.source == AgentToolSource.hub && m.text.isNotEmpty) i: m,
     };
   }
 
-  List<AgentMessage> _withLiveTexts(String key, List<AgentMessage> read) {
-    final live = _liveTexts[key];
+  List<AgentMessage> _withLiveTexts(String id, List<AgentMessage> read) {
+    final live = _liveTexts[id];
     if (live == null) return read;
     return [
       for (final (i, m) in read.indexed)
@@ -366,21 +540,6 @@ class AgentStore extends ChangeNotifier {
         else
           m,
     ];
-  }
-
-  /// Once per run: every stored conversation, the single one of the earlier
-  /// versions and the copies kept aside. A value that is not a list of entries
-  /// is left as it is: it is the only copy of that conversation.
-  Future<void> _dropStoredHubTexts(SharedPreferences p) async {
-    if (identical(p, _cleaned)) return;
-    for (final key in p.getKeys().toList()) {
-      if (!key.startsWith(_historyName)) continue;
-      final raw = p.getString(key);
-      if (raw == null) continue;
-      final clean = _withoutHubTexts(raw);
-      if (clean != null) await p.setString(key, clean);
-    }
-    _cleaned = p;
   }
 
   /// [raw] without the texts of hub steps, or null when it holds none. Works on
@@ -417,10 +576,11 @@ class AgentStore extends ChangeNotifier {
   // END_AGENT_STORE_HUB_STEPS
 
   /// Writes the messages of conversation [id] and its row in the index, and
-  /// creates the row when the conversation is new. [session] is the id the
-  /// provider sees. The title is the first thing the user said, kept once set.
-  /// An empty [history] is a conversation with nothing in it: it is removed
-  /// (Clear), never kept as a blank row.
+  /// creates the row when the conversation is new. Only the messages that
+  /// changed are written. [session] is the id the provider sees. The title is
+  /// the first thing the user said, kept once set. An empty [history] is a
+  /// conversation with nothing in it: it is removed (Clear), never kept as a
+  /// blank row. On return everything is on disk.
   Future<void> saveConversation(
     String id,
     String session,
@@ -428,20 +588,20 @@ class AgentStore extends ChangeNotifier {
   ) async {
     if (history.isEmpty) return deleteConversation(id);
     await _locked(() async {
-      final p = await SharedPreferences.getInstance();
-      final raw = p.getString(_chatsName);
-      final index = [
-        ...(raw == null
-            ? await _migrateSingleChat(p)
-            : await _readIndex(p, raw)),
-      ];
-      final at = index.indexWhere((c) => c.id == id);
-      _keepLiveTexts('$_historyPrefix$id', history);
-      await p.setString(
-        '$_historyPrefix$id',
-        jsonEncode([for (final m in history) m.toJson()]),
-      );
-      final old = at < 0 ? null : index[at];
+      await _move();
+      final old = (await _index())[id];
+      // Unreadable rows are copied aside before their places are written.
+      await _messages(id);
+      final kind = _messageKind(id);
+      final stored = await records.list(kind);
+      final ops = <List<String>>[];
+      for (final (i, m) in history.indexed) {
+        final value = jsonEncode(m.toJson());
+        if (stored.remove(_messageId(i)) != value) {
+          ops.add(RecordOp.put(kind, _messageId(i), value));
+        }
+      }
+      ops.addAll([for (final gone in stored.keys) RecordOp.delete(kind, gone)]);
       final next = AgentConversation(
         id: id,
         session: session,
@@ -451,15 +611,12 @@ class AgentStore extends ChangeNotifier {
         preview: AgentConversation.previewOf(history),
         updatedAt: DateTime.now().millisecondsSinceEpoch,
       );
-      if (at < 0) {
-        index.add(next);
-      } else {
-        index[at] = next;
-      }
-      await _writeIndex(p, index);
+      ops.add(RecordOp.put(_chatKind, id, jsonEncode(next.toJson())));
       if (old != null && old.session != session) {
-        await p.remove('$chatSelectionPrefix${old.session}');
+        ops.add(RecordOp.delete(_selectionKind, old.session));
       }
+      _keepLiveTexts(id, history);
+      await records.apply(ops);
       notifyListeners();
     });
   }
@@ -469,180 +626,39 @@ class AgentStore extends ChangeNotifier {
   /// name is kept as the conversation goes on. False when there is no such
   /// conversation.
   Future<bool> renameConversation(String id, String title) => _locked(() async {
-    final p = await SharedPreferences.getInstance();
-    final raw = p.getString(_chatsName);
-    if (raw == null) return false;
-    final index = [...await _readIndex(p, raw)];
-    final at = index.indexWhere((c) => c.id == id);
-    if (at < 0) return false;
-    final c = index[at];
+    await _move();
+    final c = (await _index())[id];
+    if (c == null) return false;
     var name = oneLine(title, AgentConversation.titleMax);
-    if (name.isEmpty) {
-      name = AgentConversation.titleOf(await _readHistory(p, '$_historyPrefix$id'));
-    }
+    if (name.isEmpty) name = AgentConversation.titleOf(await _messages(id));
     if (name == c.title) return true;
-    index[at] = AgentConversation(
+    final renamed = AgentConversation(
       id: c.id,
       session: c.session,
       title: name,
       preview: c.preview,
       updatedAt: c.updatedAt,
     );
-    await _writeIndex(p, index);
+    await records.apply([
+      RecordOp.put(_chatKind, id, jsonEncode(renamed.toJson())),
+    ]);
     notifyListeners();
     return true;
   });
 
   /// Removes a conversation: its row, its messages and its model choice.
   Future<void> deleteConversation(String id) => _locked(() async {
-    final p = await SharedPreferences.getInstance();
-    final raw = p.getString(_chatsName);
-    if (raw == null) return;
-    final index = await _readIndex(p, raw);
-    final gone = index.where((c) => c.id == id).toList();
-    if (gone.isEmpty) return;
-    await _writeIndex(p, [
-      for (final c in index)
-        if (c.id != id) c,
+    await _move();
+    final c = (await _index())[id];
+    if (c == null) return;
+    await records.apply([
+      RecordOp.delete(_chatKind, id),
+      RecordOp.clear(_messageKind(id)),
+      RecordOp.delete(_selectionKind, c.session),
     ]);
-    await p.remove('$_historyPrefix$id');
-    _liveTexts.remove('$_historyPrefix$id');
-    for (final c in gone) {
-      await p.remove('$chatSelectionPrefix${c.session}');
-    }
+    _liveTexts.remove(id);
     notifyListeners();
   });
-
-  Future<void> _writeIndex(SharedPreferences p, List<AgentConversation> list) =>
-      p.setString(_chatsName, jsonEncode([for (final c in list) c.toJson()]));
-
-  /// Copies a value that cannot be read aside, once per distinct text.
-  Future<void> _keepUnreadable(
-    SharedPreferences p,
-    String key,
-    String raw,
-  ) async {
-    AgentLog.warn('store', 'unreadable_kept_aside', {
-      'key': key,
-      'kept_as': '$key$unreadableSuffix',
-      'chars': raw.length,
-    });
-    await p.setString('$key$unreadableSuffix', raw);
-  }
-
-  /// The messages stored under [key]; an entry that cannot be read is dropped
-  /// from the list after the stored text is kept aside.
-  Future<List<AgentMessage>> _readHistory(
-    SharedPreferences p,
-    String key,
-  ) async {
-    final raw = p.getString(key);
-    if (raw == null) return [];
-    return _parseHistory(p, key, raw);
-  }
-
-  Future<List<AgentMessage>> _parseHistory(
-    SharedPreferences p,
-    String key,
-    String raw,
-  ) async {
-    final out = <AgentMessage>[];
-    var damaged = false;
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! List) throw const FormatException('not a list');
-      for (final j in decoded) {
-        try {
-          out.add(AgentMessage.fromJson(Map<String, dynamic>.from(j as Map)));
-        } catch (_) {
-          damaged = true;
-        }
-      }
-    } catch (_) {
-      damaged = true;
-    }
-    if (damaged) await _keepUnreadable(p, key, raw);
-    return out;
-  }
-
-  Future<List<AgentConversation>> _readIndex(
-    SharedPreferences p,
-    String raw,
-  ) async {
-    final out = <AgentConversation>[];
-    var damaged = false;
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! List) throw const FormatException('not a list');
-      for (final j in decoded) {
-        final c = AgentConversation.fromJson(j);
-        if (c == null) {
-          damaged = true;
-        } else {
-          out.add(c);
-        }
-      }
-    } catch (_) {
-      damaged = true;
-    }
-    if (!damaged) return out;
-    await _keepUnreadable(p, _chatsName, raw);
-    // The messages are still there: bring back a row for each conversation the
-    // index no longer names.
-    final known = {for (final c in out) c.id};
-    var n = 0;
-    for (final key in p.getKeys().toList()..sort()) {
-      if (!key.startsWith(_historyPrefix) || key.endsWith(unreadableSuffix)) {
-        continue;
-      }
-      final id = key.substring(_historyPrefix.length);
-      if (known.contains(id)) continue;
-      final messages = await _readHistory(p, key);
-      if (messages.isEmpty) continue;
-      out.add(
-        AgentConversation(
-          id: id,
-          session: id,
-          title: AgentConversation.titleOf(messages),
-          preview: AgentConversation.previewOf(messages),
-          updatedAt: DateTime.now().millisecondsSinceEpoch - n++,
-        ),
-      );
-    }
-    await _writeIndex(p, out);
-    return out;
-  }
-
-  /// The earlier versions kept one conversation: `agent_history_v1` and the
-  /// session id `agent_session_v1`. It becomes the first row, keeping its
-  /// session id so its model choice (keyed by session) stays with it.
-  Future<List<AgentConversation>> _migrateSingleChat(
-    SharedPreferences p,
-  ) async {
-    final rawHistory = p.getString(_historyName);
-    final session = p.getString(sessionPref);
-    if (rawHistory == null) return [];
-    final messages = await _parseHistory(p, _historyName, rawHistory);
-    if (messages.isEmpty) return [];
-    final id = (session != null && session.isNotEmpty) ? session : newId();
-    await p.setString(
-      '$_historyPrefix$id',
-      jsonEncode([for (final m in messages) m.toJson()]),
-    );
-    final list = [
-      AgentConversation(
-        id: id,
-        session: id,
-        title: AgentConversation.titleOf(messages),
-        preview: AgentConversation.previewOf(messages),
-        updatedAt: DateTime.now().millisecondsSinceEpoch,
-      ),
-    ];
-    await _writeIndex(p, list);
-    await p.remove(_historyName);
-    await p.remove(sessionPref);
-    return list;
-  }
 
   static String _newSessionId({String Function(int n)? randomB64}) {
     // REQ-E2EE-014 / REQ-ARCH-001: randomness from the core CSPRNG, not Dart.

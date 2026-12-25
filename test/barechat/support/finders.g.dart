@@ -667,6 +667,10 @@ abstract final class AgentChatFinders {
       find.bySemanticsIdentifier(AgentChatIds.agentSignedOutNote);
   static Finder get agentSignedOutNoteByKey =>
       find.byKey(AgentChatKeys.agentSignedOutNote);
+  static Finder get agentStoreUnavailable =>
+      find.bySemanticsIdentifier(AgentChatIds.agentStoreUnavailable);
+  static Finder get agentStoreUnavailableByKey =>
+      find.byKey(AgentChatKeys.agentStoreUnavailable);
   static Finder get agentUserMessage =>
       find.bySemanticsIdentifier(AgentChatIds.agentUserMessage);
   static Finder get agentUserMessageByKey =>
@@ -836,6 +840,10 @@ abstract final class AgentListEntryFinders {
       find.bySemanticsIdentifier(AgentListEntryIds.agentListEntrySetup);
   static Finder get agentListEntrySetupByKey =>
       find.byKey(AgentListEntryKeys.agentListEntrySetup);
+  static Finder get agentListUnavailable =>
+      find.bySemanticsIdentifier(AgentListEntryIds.agentListUnavailable);
+  static Finder get agentListUnavailableByKey =>
+      find.byKey(AgentListEntryKeys.agentListUnavailable);
   static Finder get agentListChat =>
       find.bySemanticsIdentifier(AgentListEntryIds.agentListChat);
   static Finder agentListChatByKey(String chatId) =>
@@ -1299,6 +1307,7 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   AgentChatIds.agentEmptyChat: AgentChatKeys.agentEmptyChat,
   AgentChatIds.agentBack: AgentChatKeys.agentBack,
   AgentChatIds.agentSignedOutNote: AgentChatKeys.agentSignedOutNote,
+  AgentChatIds.agentStoreUnavailable: AgentChatKeys.agentStoreUnavailable,
   AgentChatIds.agentUserMessage: AgentChatKeys.agentUserMessage,
   AgentChatIds.agentReply: AgentChatKeys.agentReply,
   AgentChatIds.agentError: AgentChatKeys.agentError,
@@ -1342,6 +1351,7 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   BackupIds.stateValue: BackupKeys.stateValue,
   AgentListEntryIds.agentListEntry: AgentListEntryKeys.agentListEntry,
   AgentListEntryIds.agentListEntrySetup: AgentListEntryKeys.agentListEntrySetup,
+  AgentListEntryIds.agentListUnavailable: AgentListEntryKeys.agentListUnavailable,
   AgentListEntryIds.agentListNewChat: AgentListEntryKeys.agentListNewChat,
   AgentListEntryIds.agentListDeleteConfirm: AgentListEntryKeys.agentListDeleteConfirm,
   AgentListEntryIds.agentListRename: AgentListEntryKeys.agentListRename,

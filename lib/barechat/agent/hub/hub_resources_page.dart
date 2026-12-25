@@ -312,6 +312,7 @@ class _HubResourcesPageState extends State<HubResourcesPage> {
                 button: true,
                 child: IconButton(
                   icon: const Icon(Icons.chevron_left),
+                  tooltip: MaterialLocalizations.of(context).previousPageTooltip,
                   onPressed: _offset == 0
                       ? null
                       : () {
@@ -325,6 +326,7 @@ class _HubResourcesPageState extends State<HubResourcesPage> {
                 button: true,
                 child: IconButton(
                   icon: const Icon(Icons.chevron_right),
+                  tooltip: MaterialLocalizations.of(context).nextPageTooltip,
                   onPressed: _offset + items.length >= page.total
                       ? null
                       : () {

@@ -11,11 +11,9 @@
 /// call site in the app (fullscreen viewer, message bubble's "Save
 /// image"/"Save file") — so every successful save is automatically
 /// recorded with no per-call-site wiring needed.
-import 'dart:convert';
-
+import 'package:barechat/barechat/features/record_list.dart';
 import 'package:flutter/foundation.dart';
 import 'package:open_filex/open_filex.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 /// One saved file: where it landed on disk, its original name, and when.
 class DownloadEntry {
@@ -53,73 +51,38 @@ class DownloadEntry {
 class DownloadHistory {
   DownloadHistory._();
 
-  static const _prefsKey = 'download_history';
-  // A history is a convenience, not a database — cap it so a long-lived
-  // install doesn't grow an ever-longer SharedPreferences string list.
-  static const _maxEntries = 200;
+  static final _records = RecordList(
+    kind: 'download',
+    prefsKey: 'download_history',
+    // A history is a convenience, not a database — cap it so it does not grow
+    // without end.
+    maxEntries: 200,
+    timeKey: 'savedAtMs',
+  );
 
   /// All recorded downloads, newest first.
-  static Future<List<DownloadEntry>> list() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getStringList(_prefsKey) ?? const [];
-    final entries = <DownloadEntry>[];
-    for (final line in raw) {
-      try {
-        entries.add(
-          DownloadEntry.fromJson(jsonDecode(line) as Map<String, dynamic>),
-        );
-      } catch (_) {
-        // Skip a corrupt line rather than losing the whole history.
-      }
-    }
-    return entries;
-  }
+  static Future<List<DownloadEntry>> list() async =>
+      [for (final j in await _records.list()) DownloadEntry.fromJson(j)];
 
   /// Records a successful save. Best-effort: a failure to persist the
   /// record must never make the save itself look like it failed, so this
   /// never throws.
-  static Future<void> record(
-    String path,
-    String filename,
-    String mimeType,
-  ) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getStringList(_prefsKey) ?? const [];
-      final entry = DownloadEntry(
-        path: path,
-        filename: filename,
-        mimeType: mimeType,
-        savedAtMs: DateTime.now().millisecondsSinceEpoch,
+  static Future<void> record(String path, String filename, String mimeType) =>
+      _records.add(
+        DownloadEntry(
+          path: path,
+          filename: filename,
+          mimeType: mimeType,
+          savedAtMs: DateTime.now().millisecondsSinceEpoch,
+        ).toJson(),
       );
-      final updated = [
-        jsonEncode(entry.toJson()),
-        ...raw,
-      ].take(_maxEntries).toList();
-      await prefs.setStringList(_prefsKey, updated);
-    } catch (_) {}
-  }
 
-  static Future<void> clear() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_prefsKey);
-  }
+  static Future<void> clear() => _records.clear();
 
-  static Future<void> removeAt(String path, int savedAtMs) async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getStringList(_prefsKey) ?? const [];
-    final updated = raw.where((line) {
-      try {
-        final e = DownloadEntry.fromJson(
-          jsonDecode(line) as Map<String, dynamic>,
-        );
-        return !(e.path == path && e.savedAtMs == savedAtMs);
-      } catch (_) {
-        return true;
-      }
-    }).toList();
-    await prefs.setStringList(_prefsKey, updated);
-  }
+  static Future<void> removeAt(String path, int savedAtMs) =>
+      _records.removeWhere(
+        (j) => j['path'] == path && j['savedAtMs'] == savedAtMs,
+      );
 
   /// Launches [path] in whatever app the OS resolves for its file type
   /// (REQ-MEDIA-037's "Open file" action) — `open_filex` covers every

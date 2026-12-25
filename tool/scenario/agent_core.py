@@ -39,7 +39,7 @@ DATA = {
     "masked": "stu" + "•" * 6,   # AgentStore.mask: first 3 + 6 bullets + last 4; the stub key starts "stub-"
     "pfx_ping": "agent-ping", "pfx_switch": "agent-switch", "pfx_gone": "agent-gone", "pfx_gone2": "agent-gone2",
     "pfx_badkey": "agent-badkey", "pfx_key_ok": "agent-key-ok", "pfx_net": "agent-net", "pfx_net_ok": "agent-net-ok",
-    "pfx_two": "agent-two", "pfx_effort": "agent-effort",
+    "pfx_two": "agent-two", "pfx_effort": "agent-effort", "pfx_kill": "agent-kill",
     "reply_wait": 60,            # seconds a reply may take
     "error_wait": 30,            # seconds a failed request may take to show its error text
     "chip_wait": 20,             # seconds a chip / picker / list may take
@@ -149,7 +149,19 @@ class Core:
         except Fail:
             raise Fail("chip does not show %s after restart: the per-chat model was not kept" % m)
         self._history(m, w)
-        return "after restart the chat chip still shows %s and the previous reply is shown" % m
+        # The process ends the moment the answer is on the screen: what was
+        # shown was on disk before it was shown.
+        msg = self._msg("kill")
+        d.send(msg)
+        d.wait_reply("agent-chat-restart-killed-reply", m, msg, "", DATA["reply_wait"])
+        d.fresh("4")
+        d.open_chat("agent-chat-restart-after-kill")
+        try:
+            d.wait_reply("agent-chat-restart-after-kill-history", m, msg, "", w)
+        except Fail:
+            raise Fail("the answer shown right before the app was killed is gone")
+        return ("after restart the chat chip still shows %s and the previous reply is shown; a reply shown just before "
+                "the app was killed is there too" % m)
 
     def _history(self, m, w):
         try:

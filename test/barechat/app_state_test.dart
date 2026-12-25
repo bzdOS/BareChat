@@ -4,6 +4,7 @@
 
 import 'dart:convert';
 
+import 'package:barechat/barechat/app/device_records.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/app/settings_keys.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
@@ -805,15 +806,15 @@ void main() {
       expect(state.nicknameFor('@friend2:s.org'), 'Spacey');
     });
 
-    test('setNickname writes the "userId nickname" encoding init() decodes '
-        '(same idiom as room_folders)', () async {
+    test('setNickname writes the device records, not preferences', () async {
       final state = AppState();
       await state.setNickname('@friend3:s.org', 'Persisted');
-      final prefs = await SharedPreferences.getInstance();
       expect(
-        prefs.getStringList('contact_nicknames'),
-        contains('@friend3:s.org Persisted'),
+        (await DeviceRecords.instance.list('nickname'))['@friend3:s.org'],
+        'Persisted',
       );
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey('contact_nicknames'), isFalse);
     });
 
     test('setNickname(null) clears a previously-set nickname', () async {

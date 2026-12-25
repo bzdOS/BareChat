@@ -12,6 +12,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:barechat/barechat/app/device_records.dart';
 import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/app/push_usecase.dart';
 import 'package:barechat/barechat/app/settings_keys.dart';
@@ -338,22 +339,95 @@ class AppState extends ChangeNotifier {
   String? nicknameFor(String userId) => _nicknames[userId];
 
   /// Set (or clear, with `nickname == null`/empty) a local nickname for
-  /// [userId]. Mirrors [setRoomFolder]'s shape exactly.
+  /// [userId]. Mirrors [setRoomFolder]'s shape exactly. A nickname that could
+  /// not be stored is taken back.
   Future<void> setNickname(String userId, String? nickname) async {
-    if (nickname == null || nickname.trim().isEmpty) {
-      _nicknames.remove(userId);
-    } else {
-      _nicknames[userId] = nickname.trim();
+    final before = _nicknames[userId];
+    final name = nickname?.trim() ?? '';
+    void show(String? value) {
+      if (value == null || value.isEmpty) {
+        _nicknames.remove(userId);
+      } else {
+        _nicknames[userId] = value;
+      }
+      notifyListeners();
     }
-    notifyListeners();
-    final encoded = _nicknames.entries
-        .map((e) => '${e.key} ${e.value}')
-        .toList();
-    (await SharedPreferences.getInstance()).setStringList(
-      'contact_nicknames',
-      encoded,
-    );
+
+    show(name);
+    try {
+      final loading = nicknamesLoaded;
+      if (loading != null) {
+        await loading;
+        show(name);
+      }
+      await DeviceRecords.instance.apply([
+        name.isEmpty
+            ? RecordOp.delete(_nicknameKind, userId)
+            : RecordOp.put(_nicknameKind, userId, name),
+      ]);
+    } catch (e) {
+      debugPrint('BareChat: nickname not stored (${e.runtimeType})');
+      show(before);
+    }
   }
+
+  static const _nicknameKind = 'nickname';
+
+  /// The read of the stored nicknames while it runs.
+  Future<void>? nicknamesLoaded;
+  bool _nicknamesMissing = false;
+
+  void _readNicknames(SharedPreferences p) {
+    late final Future<void> read;
+    read = _loadNicknames(p).whenComplete(() {
+      if (identical(nicknamesLoaded, read)) nicknamesLoaded = null;
+    });
+    nicknamesLoaded = read;
+  }
+
+  // START_APP_STATE_NICKNAMES
+  /// purpose: read the nicknames from the device records, moving the list of
+  ///   earlier builds there first.
+  /// sideEffects: notifies listeners. While the records are unreachable there
+  ///   are no nicknames; the first call that reaches them reads them.
+  Future<void> _loadNicknames(SharedPreferences p) async {
+    const prefsKey = 'contact_nicknames';
+    try {
+      final records = DeviceRecords.instance;
+      await records.movePrefs(p, _nicknameKind, const [prefsKey], () {
+        return [
+          for (final entry in p.getStringList(prefsKey) ?? const <String>[])
+            if (entry.indexOf(' ') case final i
+                when i > 0 && i < entry.length - 1)
+              RecordOp.put(
+                _nicknameKind,
+                entry.substring(0, i),
+                entry.substring(i + 1),
+              ),
+        ];
+      });
+      final stored = await records.list(_nicknameKind);
+      _nicknames
+        ..clear()
+        ..addAll(stored);
+      _nicknamesMissing = false;
+      notifyListeners();
+    } catch (e) {
+      debugPrint('BareChat: nicknames not read (${e.runtimeType})');
+      if (!_nicknamesMissing) {
+        _nicknamesMissing = true;
+        final state = DeviceRecords.instance.unavailable;
+        void again() {
+          if (state.value) return;
+          state.removeListener(again);
+          _readNicknames(p);
+        }
+
+        state.addListener(again);
+      }
+    }
+  }
+  // END_APP_STATE_NICKNAMES
 
   bool _spacesSectionCollapsed = false;
   bool get spacesSectionCollapsed => _spacesSectionCollapsed;
@@ -605,12 +679,7 @@ class AppState extends ChangeNotifier {
       }
     }
     _nicknames.clear();
-    for (final entry in p.getStringList('contact_nicknames') ?? const []) {
-      final i = entry.indexOf(' ');
-      if (i > 0 && i < entry.length - 1) {
-        _nicknames[entry.substring(0, i)] = entry.substring(i + 1);
-      }
-    }
+    _readNicknames(p);
     _spacesSectionCollapsed = p.getBool('spaces_section_collapsed') ?? false;
     _favouritesSectionCollapsed =
         p.getBool('favourites_section_collapsed') ?? false;

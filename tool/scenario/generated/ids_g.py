@@ -243,6 +243,7 @@ SEMANTICS_IDS = {
         'agent-empty-chat': 'agent-chat.agent-empty-chat',
         'agent-back': 'agent-chat.agent-back',
         'agent-signed-out-note': 'agent-chat.agent-signed-out-note',
+        'agent-store-unavailable': 'agent-chat.agent-store-unavailable',
         'agent-user-message': 'agent-chat.agent-user-message',
         'agent-reply': 'agent-chat.agent-reply',
         'agent-error': 'agent-chat.agent-error',
@@ -297,6 +298,7 @@ SEMANTICS_IDS = {
     'agent-list-entry': {
         'agent-list-entry': 'agent-list-entry.agent-list-entry',
         'agent-list-entry-setup': 'agent-list-entry.agent-list-entry-setup',
+        'agent-list-unavailable': 'agent-list-entry.agent-list-unavailable',
         'agent-list-chat': 'agent-list-entry.agent-list-chat',
         'agent-list-new-chat': 'agent-list-entry.agent-list-new-chat',
         'agent-list-delete-confirm': 'agent-list-entry.agent-list-delete-confirm',

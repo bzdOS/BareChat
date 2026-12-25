@@ -626,6 +626,12 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-list-again" action="expect-present" semantics-id="local-home.local-search" platforms="headless" />
   </scenario>
 
+  <scenario id="agent-store-unavailable">
+    <step id="expect-unavailable-row" action="expect-present" semantics-id="agent-list-entry.agent-list-unavailable" platforms="headless" />
+    <step id="open-unavailable-chat" action="tap" semantics-id="agent-list-entry.agent-list-unavailable" platforms="headless" />
+    <step id="expect-unavailable-note" action="expect-present" semantics-id="agent-chat.agent-store-unavailable" platforms="headless" />
+  </scenario>
+
   <scenario id="agent-conversation-kept">
     <step id="expect-no-conversation-row-yet" action="expect-absent" semantics-id="agent-list-entry.agent-list-chat" platforms="headless" />
     <step id="open-agent-chat" action="tap" semantics-id="agent-list-entry.agent-list-entry" platforms="headless" />
@@ -1377,6 +1383,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="agent-empty-chat" kind="text" semantics-id="agent-chat.agent-empty-chat" key="agent_empty_chat" />
     <widget id="agent-back" kind="button" semantics-id="agent-chat.agent-back" key="agent_back" l10n-key="back" />
     <widget id="agent-signed-out-note" kind="text" semantics-id="agent-chat.agent-signed-out-note" key="agent_signed_out_note" l10n-key="agentSignedOutNote" />
+    <widget id="agent-store-unavailable" kind="text" semantics-id="agent-chat.agent-store-unavailable" key="agent_store_unavailable" l10n-key="agentStoreUnavailable" />
     <widget id="agent-user-message" kind="text" semantics-id="agent-chat.agent-user-message" key="agent_user_message" />
     <widget id="agent-reply" kind="text" semantics-id="agent-chat.agent-reply" key="agent_reply" />
     <widget id="agent-error" kind="text" semantics-id="agent-chat.agent-error" key="agent_error" />
@@ -1439,6 +1446,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   <screen id="agent-list-entry">
     <widget id="agent-list-entry" kind="list" semantics-id="agent-list-entry.agent-list-entry" key="agent_list_entry" />
     <widget id="agent-list-entry-setup" kind="list" semantics-id="agent-list-entry.agent-list-entry-setup" key="agent_list_entry_setup" />
+    <widget id="agent-list-unavailable" kind="list" semantics-id="agent-list-entry.agent-list-unavailable" key="agent_list_unavailable" />
     <widget id="agent-list-chat" kind="list" semantics-id="agent-list-entry.agent-list-chat" key="agent_list_chat_" param="chatId" />
     <widget id="agent-list-new-chat" kind="list" semantics-id="agent-list-entry.agent-list-new-chat" key="agent_list_new_chat" />
     <widget id="agent-list-delete-confirm" kind="button" semantics-id="agent-list-entry.agent-list-delete-confirm" key="agent_list_delete_confirm" />

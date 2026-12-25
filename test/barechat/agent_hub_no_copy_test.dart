@@ -11,6 +11,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:barechat/barechat/app/device_records.dart';
 import 'package:barechat/barechat/agent/domain/agent_client.dart';
 import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'package:barechat/barechat/agent/domain/agent_store.dart';
@@ -31,6 +32,7 @@ import '../mocks/fake_hub_core.dart';
 import 'agent_fake_core.dart';
 import 'pump_until.dart';
 import 'support/finders.g.dart';
+import 'support/memory_records.dart';
 
 const _mark = 'ZZ-HUB-MARK';
 
@@ -248,8 +250,12 @@ void main() {
       ],
     );
     expect(read[1].refused, isNull, reason: 'the old record did not say');
-    final p = await SharedPreferences.getInstance();
-    expect(p.getString('agent_history_v1.c2.unreadable'), contains(',5]'));
+    final records = (DeviceRecords.instance as MemoryRecords).data;
+    expect('$records', isNot(contains(_mark)));
+    expect(
+      records[DeviceRecords.unreadableKind]!['agent_history_v1.c2.unreadable'],
+      contains(',5]'),
+    );
   });
 
   test('a step of another server keeps its text', () {

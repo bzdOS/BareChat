@@ -19,6 +19,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' show AppExitResponse;
+import 'package:barechat/barechat/app/device_records.dart';
 import 'package:audioplayers_platform_interface/audioplayers_platform_interface.dart';
 
 import 'package:barechat/barechat/features/whats_new.dart';
@@ -91,6 +92,7 @@ import 'support/sticker_scenario_fixtures.dart';
 import 'package:barechat/barechat/features/sent_file_history.dart';
 
 import '../mocks/fake_hub_core.dart';
+import 'support/memory_records.dart';
 
 const _stepsDir = 'tool/scenario/generated';
 const _enArb = 'lib/l10n/intl_en.arb';
@@ -2106,6 +2108,7 @@ Fixture _agentFixture({
   Widget Function()? home,
   GoRouter Function()? router,
   bool key = true,
+  bool unreachable = false,
 }) {
   final secure = _MemSecure();
   if (key) secure.m['agent_api_key_v1'] = 'sk-test-fake';
@@ -2114,6 +2117,9 @@ Fixture _agentFixture({
   final savedStore = AgentStore.instance;
   Future<void> start(WidgetTester tester) async {
     AgentStore.instance = AgentStore(secure: secure);
+    if (unreachable) {
+      (DeviceRecords.instance as MemoryRecords).failure = 'no_key';
+    }
     if (router != null) {
       await _pumpRouter(tester, router());
       return;
@@ -2580,6 +2586,7 @@ final Map<String, Fixture> fixtures = {
   // the agent's rows in the chat list; the model request goes to a scripted core
   'agent-model-switch': _agentFixture(),
   'agent-conversation-kept': _agentFixture(),
+  'agent-store-unavailable': _agentFixture(unreachable: true),
   // no account: the real start-up shows the sign-in form; its "continue without an
   // account" button opens the shell with the agent's rows
   'empty-account-rows': _emptyAccountFixture(),

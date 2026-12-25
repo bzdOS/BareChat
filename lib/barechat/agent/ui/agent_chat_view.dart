@@ -4,6 +4,7 @@
 
 import 'dart:async';
 
+import 'package:barechat/barechat/app/device_records.dart';
 import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'package:barechat/barechat/agent/hub/hub_agent_tools.dart';
 import 'package:barechat/barechat/agent/hub/hub_core.dart';
@@ -81,7 +82,24 @@ class AgentChatView extends StatefulWidget {
   State<AgentChatView> createState() => _AgentChatViewState();
 }
 
-class _AgentChatViewState extends State<AgentChatView> {
+class _AgentChatViewState extends State<AgentChatView>
+    with WidgetsBindingObserver {
+  /// The conversation could not be read or written; said above the input.
+  bool _unavailable = false;
+
+  /// Its messages were never read, so nothing may be sent into it yet.
+  bool _notRead = false;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !_unavailable || _busy) return;
+    if (_notRead) {
+      _loadConversation();
+    } else {
+      _saveConversation();
+    }
+  }
+
   // The account the agent's tools were offered under is the one they send as.
   final BareChatBackend _facade = BareChatBackend.screen();
   late final AgentStore _store = widget.store ?? AgentStore.instance;
@@ -278,6 +296,7 @@ class _AgentChatViewState extends State<AgentChatView> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _client.sessionId = _session;
     _loadConversation();
     // Start the extra tools now so the first send does not wait for them.
@@ -300,14 +319,20 @@ class _AgentChatViewState extends State<AgentChatView> {
   /// saved leaves the client as constructed (anthropic + default model).
   Future<void> _loadConversation() async {
     try {
+      // Asked for a new chat too: it says at once that nothing can be kept.
+      final c = await _store.conversation(_conversationId);
       if (widget.conversationId != null) {
-        final c = await _store.conversation(_conversationId);
         final h = await _store.loadConversationHistory(_conversationId);
         if (c != null) _session = c.session;
         if (mounted) setState(() => _messages = h);
       }
+      _available(true);
     } catch (e) {
       AgentLog.error('AgentChatView', 'conversation_not_loaded', cause: e);
+      if (e is RecordsUnavailableException) {
+        _notRead = widget.conversationId != null;
+        _available(false);
+      }
     }
     _client.sessionId = _session;
     await _loadSelection();
@@ -413,6 +438,7 @@ class _AgentChatViewState extends State<AgentChatView> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
     _focusNode.dispose();
     super.dispose();
@@ -455,7 +481,7 @@ class _AgentChatViewState extends State<AgentChatView> {
 
   Future<void> _send() async {
     final text = _controller.text.trim();
-    if (text.isEmpty || _busy) return;
+    if (text.isEmpty || _busy || _notRead) return;
     final l10n = L10n.of(context);
     // START_AGENT_EMPTY_MODEL_PICK
     // purpose: Resolve an empty model before the first send (REQ-MISC-035/036).
@@ -472,6 +498,9 @@ class _AgentChatViewState extends State<AgentChatView> {
       _messages = [..._messages, AgentMessage('user', text)];
       _busy = true;
     });
+    // Each message is on disk as it comes: what was said outlives a process
+    // that ends while the answer is on its way.
+    await _saveConversation();
     final key = await _store.readKey(_client.provider);
     _client.sessionId = _session;
     // The limit is read at the send: the user may have changed it in the
@@ -500,6 +529,7 @@ class _AgentChatViewState extends State<AgentChatView> {
             onToolResult: (step) {
               if (mounted) {
                 setState(() => _messages = [..._messages, step]);
+                _saveConversation();
               }
             },
           ),
@@ -514,25 +544,38 @@ class _AgentChatViewState extends State<AgentChatView> {
         );
       }
     }
-    // Leaving the chat while it answers does not lose the exchange.
+    // The answer is shown once it is on disk. Leaving the chat while it
+    // answers does not lose the exchange.
+    final answered = [..._messages, reply];
+    await _saveConversation(answered);
     if (mounted) {
       setState(() {
-        _messages = [..._messages, reply];
+        _messages = answered;
         _busy = false;
         _usage = usage;
       });
     } else {
-      _messages = [..._messages, reply];
+      _messages = answered;
     }
-    await _saveConversation();
   }
 
-  Future<void> _saveConversation() async {
+  Future<void> _saveConversation([List<AgentMessage>? messages]) async {
     try {
-      await _store.saveConversation(_conversationId, _session, _messages);
+      await _store.saveConversation(
+        _conversationId,
+        _session,
+        messages ?? _messages,
+      );
+      _available(true);
     } catch (e) {
       AgentLog.error('AgentChatView', 'conversation_not_saved', cause: e);
+      if (e is RecordsUnavailableException) _available(false);
     }
+  }
+
+  void _available(bool yes) {
+    if (yes) _notRead = false;
+    if (mounted && _unavailable == yes) setState(() => _unavailable = !yes);
   }
 
   /// A new chat in place of this one; this one stays in the chat list.
@@ -801,6 +844,20 @@ class _AgentChatViewState extends State<AgentChatView> {
               ),
             )),
           if (_busy) const AgentTypingPill(),
+          if (_unavailable)
+            withSemanticsId(
+              AgentChatIds.agentStoreUnavailable,
+              Padding(
+                key: AgentChatKeys.agentStoreUnavailable,
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                child: Text(
+                  l10n.agentStoreUnavailable,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.error,
+                  ),
+                ),
+              ),
+            ),
           if (!_busy && !_usage.isEmpty)
             Padding(
               key: const ValueKey('agentUsage'),
@@ -823,7 +880,7 @@ class _AgentChatViewState extends State<AgentChatView> {
             controller: _controller,
             focusNode: _focusNode,
             onSend: _send,
-            sendEnabled: !_busy,
+            sendEnabled: !_busy && !_notRead,
             hintText: l10n.agentMessageHint,
             textFieldKey: AgentChatKeys.agentInput,
             fieldSemanticsId: AgentChatIds.agentInput,

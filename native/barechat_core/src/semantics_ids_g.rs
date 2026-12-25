@@ -265,6 +265,7 @@ pub mod agent_chat {
     pub const AGENT_EMPTY_CHAT: &str = "agent-chat.agent-empty-chat";
     pub const AGENT_BACK: &str = "agent-chat.agent-back";
     pub const AGENT_SIGNED_OUT_NOTE: &str = "agent-chat.agent-signed-out-note";
+    pub const AGENT_STORE_UNAVAILABLE: &str = "agent-chat.agent-store-unavailable";
     pub const AGENT_USER_MESSAGE: &str = "agent-chat.agent-user-message";
     pub const AGENT_REPLY: &str = "agent-chat.agent-reply";
     pub const AGENT_ERROR: &str = "agent-chat.agent-error";
@@ -324,6 +325,7 @@ pub mod backup {
 pub mod agent_list_entry {
     pub const AGENT_LIST_ENTRY: &str = "agent-list-entry.agent-list-entry";
     pub const AGENT_LIST_ENTRY_SETUP: &str = "agent-list-entry.agent-list-entry-setup";
+    pub const AGENT_LIST_UNAVAILABLE: &str = "agent-list-entry.agent-list-unavailable";
     pub const AGENT_LIST_CHAT: &str = "agent-list-entry.agent-list-chat";
     pub const AGENT_LIST_NEW_CHAT: &str = "agent-list-entry.agent-list-new-chat";
     pub const AGENT_LIST_DELETE_CONFIRM: &str = "agent-list-entry.agent-list-delete-confirm";

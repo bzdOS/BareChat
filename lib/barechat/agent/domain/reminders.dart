@@ -14,6 +14,7 @@ import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:barechat/barechat/app/device_records.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class Reminder {
@@ -37,13 +38,20 @@ class Reminder {
 /// is first copied to [unreadableName], so a damaged value never costs the
 /// user the reminders that were fine, nor the damaged text itself.
 class ReminderStore {
-  ReminderStore({DateTime Function()? now}) : _now = now ?? DateTime.now;
+  ReminderStore({DateTime Function()? now, DeviceRecords? records})
+    : _now = now ?? DateTime.now,
+      _givenRecords = records;
 
   final DateTime Function() _now;
+  final DeviceRecords? _givenRecords;
+  DeviceRecords get records => _givenRecords ?? DeviceRecords.instance;
 
+  static const _kind = 'reminder';
+
+  /// The preference keys of the builds that kept reminders in preferences.
   static const _name = 'agent_reminders_v1';
 
-  /// Where the stored text is copied when part of it cannot be read.
+  /// Where a stored value that could not be read in full is kept.
   static const unreadableName = 'agent_reminders_v1.unreadable';
 
   /// Notification ids of reminders start here: far from the small ids and from
@@ -71,42 +79,29 @@ class ReminderStore {
   Future<List<Reminder>> load() => _locked(_load);
 
   Future<List<Reminder>> _load() async {
-    final p = await SharedPreferences.getInstance();
-    final raw = p.getString(_name);
-    if (raw == null) return [];
+    await _move();
     final items = <Reminder>[];
     var rewrite = false;
-    var damaged = false;
-    Object? decoded;
-    try {
-      decoded = jsonDecode(raw);
-    } catch (_) {
-      damaged = true;
-    }
-    if (decoded is List) {
-      for (final j in decoded) {
-        try {
-          final m = j as Map;
-          items.add(
-            Reminder(
-              m['title'] as String,
-              DateTime.parse(m['time'] as String),
-              id: (m['id'] as num?)?.toInt() ?? 0,
-            ),
-          );
-        } catch (_) {
-          damaged = true;
-        }
+    final kept = <List<String>>[];
+    for (final row in (await records.list(_kind)).entries) {
+      try {
+        items.add(_parse(jsonDecode(row.value)));
+      } catch (_) {
+        kept.add(
+          RecordOp.put(
+            DeviceRecords.unreadableKind,
+            '$_kind/${row.key}',
+            row.value,
+          ),
+        );
       }
-    } else {
-      damaged = true;
     }
-    if (damaged) {
+    if (kept.isNotEmpty) {
       AgentLog.warn(
         'ReminderStore',
         'part_of_the_stored_reminders_is_unreadable',
       );
-      await p.setString(unreadableName, raw);
+      await records.apply(kept);
       rewrite = true;
     }
     // An entry stored before ids existed, or with a repeated one, gets its own.
@@ -124,7 +119,7 @@ class ReminderStore {
       rewrite = true;
       out.add(Reminder(r.title, r.time, id: _newId(next++, seen)));
     }
-    if (rewrite) await _write(p, out);
+    if (rewrite) await _write(out);
     return out;
   }
 
@@ -136,12 +131,77 @@ class ReminderStore {
     return candidate;
   }
 
-  Future<void> _write(SharedPreferences p, List<Reminder> all) =>
-      p.setString(_name, jsonEncode([for (final x in all) x.toJson()]));
+  static Reminder _parse(Object? json) {
+    final m = json as Map;
+    return Reminder(
+      m['title'] as String,
+      DateTime.parse(m['time'] as String),
+      id: (m['id'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  static String _recordId(Reminder r) => r.id.toString().padLeft(10, '0');
+
+  Future<void> _write(List<Reminder> all) => records.apply([
+    RecordOp.clear(_kind),
+    for (final x in all)
+      RecordOp.put(_kind, _recordId(x), jsonEncode(x.toJson())),
+  ]);
+
+  // START_REMINDER_STORE_MOVE
+  /// purpose: move the list of earlier builds into the records. An entry that
+  ///   has no id of its own yet gets one here, so that a repeat of the move
+  ///   writes the same records.
+  Future<void> _move() async {
+    final p = await SharedPreferences.getInstance();
+    await records.movePrefs(p, _kind, const [_name, unreadableName], () {
+      final ops = <List<String>>[];
+      final copy = p.getString(unreadableName);
+      if (copy != null) {
+        ops.add(
+          RecordOp.put(DeviceRecords.unreadableKind, unreadableName, copy),
+        );
+      }
+      final raw = p.getString(_name);
+      if (raw == null) return ops;
+      final items = <Reminder>[];
+      var damaged = false;
+      try {
+        for (final j in jsonDecode(raw) as List) {
+          try {
+            items.add(_parse(j));
+          } catch (_) {
+            damaged = true;
+          }
+        }
+      } catch (_) {
+        damaged = true;
+      }
+      if (damaged) {
+        AgentLog.warn(
+          'ReminderStore',
+          'part_of_the_stored_reminders_is_unreadable',
+        );
+        ops.add(RecordOp.put(DeviceRecords.unreadableKind, _name, raw));
+      }
+      final seen = <int>{};
+      var next = idBase;
+      for (final r in items) {
+        if (_validId(r.id) && r.id >= next) next = r.id + 1;
+      }
+      for (var r in items) {
+        if (!_validId(r.id) || !seen.add(r.id)) {
+          r = Reminder(r.title, r.time, id: _newId(next++, seen));
+        }
+        ops.add(RecordOp.put(_kind, _recordId(r), jsonEncode(r.toJson())));
+      }
+      return ops;
+    });
+  }
+  // END_REMINDER_STORE_MOVE
 
   /// Stores a reminder and returns it with its id. Entries long past go.
   Future<Reminder> add(String title, DateTime time) => _locked(() async {
-    final p = await SharedPreferences.getInstance();
     final cutoff = _now().subtract(keepPast);
     final all = [
       for (final r in await _load())
@@ -152,20 +212,19 @@ class ReminderStore {
       if (r.id >= next) next = r.id + 1;
     }
     final added = Reminder(title, time.toUtc(), id: _newId(next, {}));
-    await _write(p, [...all, added]);
+    await _write([...all, added]);
     return added;
   });
 
   /// True when a reminder with [id] was stored and is gone now.
   Future<bool> remove(int id) => _locked(() async {
-    final p = await SharedPreferences.getInstance();
     final all = await _load();
     final kept = [
       for (final r in all)
         if (r.id != id) r,
     ];
     if (kept.length == all.length) return false;
-    await _write(p, kept);
+    await _write(kept);
     return true;
   });
 

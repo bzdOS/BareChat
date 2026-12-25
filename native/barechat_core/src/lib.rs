@@ -210,6 +210,7 @@ mod tests_sync_truncation;
 mod sync_apply;
 #[cfg(test)]
 mod tests_sync_cut;
+mod local_store;
 mod unread;
 mod chat_list;
 #[cfg(test)]
