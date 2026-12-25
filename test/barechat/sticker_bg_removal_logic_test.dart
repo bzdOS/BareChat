@@ -3,8 +3,7 @@
 //
 // REQ-EMOJI-004: pixel-level correctness tests for the heuristic (non-ML)
 // sticker background removal — verifies actual alpha changes on real
-// pixel data, not just "it didn't throw". Mirrors the synthetic-image
-// style established by image_editor_ops_test.dart.
+// pixel data, not just "it didn't throw".
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;

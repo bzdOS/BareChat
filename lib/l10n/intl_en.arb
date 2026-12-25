@@ -114,7 +114,6 @@
     },
     "appVersionTooltip": "App version",
     "appearanceLabel": "Appearance",
-    "applyCropAndSend": "Apply crop & send",
     "approve": "Approve",
     "archive": "Archive",
     "@archive": {
@@ -424,7 +423,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "cancelCrop": "Cancel crop",
     "change": "Change",
     "changeMedia": "Change media",
     "changePassword": "Change password",
@@ -2298,7 +2296,6 @@
     "devicesWhyVerifyTitle": "Why verify?",
     "devicesYourAccessTokenTitle": "Your access token",
     "disableAppLock": "Disable app lock",
-    "discardEditsAndSendOriginal": "Discard edits & send original",
     "discover": "Discover",
     "done": "Done",
     "downloadHistoryEmptyExplanation": "Files you save from chats (images, videos, documents) appear here so you can find and reopen them later.",
@@ -3599,7 +3596,6 @@
     "roomSettingsYourRoleModerator": "Your role: Moderator\nYou can moderate: message moderation",
     "roomsInThisSpace": "Rooms in this space",
     "rotate": "Rotate",
-    "rotate90Degrees": "Rotate 90°",
     "sampleMessage": "Sample message",
     "save": "Save",
     "@save": {
@@ -3641,8 +3637,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "sendAsIs": "Send as-is",
-    "sendEdited": "Send edited",
     "sendOnEnter": "Send on enter",
     "sendReadReceipts": "Send read receipts",
     "sendSavedSticker": "Send saved sticker",
@@ -4864,7 +4858,6 @@
     "gifResultLabel": "GIF result",
     "gifResultLabelWithDescription": "GIF: {description}",
     "@gifResultLabelWithDescription": {"placeholders": {"description": {"type": "String"}}},
-    "nothingHereLabel": "Nothing here",
     "locationNoCoordinates": "No coordinates",
     "locationNoData": "This message has no location data.",
     "locationTilesFailed": "Map tiles failed to load — check your connection.",

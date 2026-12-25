@@ -51,10 +51,6 @@
   "lib/barechat/ui/icon_map.dart": {
    "materialIcon": 189
   },
-  "lib/barechat/ui/image_editor.dart": {
-   "color": 5,
-   "materialIcon": 3
-  },
   "lib/barechat/ui/image_filter_editor.dart": {
    "color": 13,
    "fontSize": 1,
@@ -272,9 +268,6 @@
   "lib/barechat/ui/widgets/gif_search_sheet.dart": {
    "materialIcon": 5,
    "radius": 2
-  },
-  "lib/barechat/ui/widgets/loading_wrapper.dart": {
-   "materialIcon": 2
   },
   "lib/barechat/ui/widgets/locale_review_badge.dart": {
    "radius": 1

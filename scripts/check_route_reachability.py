@@ -124,10 +124,6 @@ UNREACHED = {
         "stories: its entry and route are out of the settings; the code is kept (25.12)",
     'lib/barechat/ui/widgets/bubble/inputs.dart BCMessageBubbleInputs.onSelectableTap':
         "only compared with null for a tooltip and passed by nobody",
-    'lib/barechat/ui/image_editor.dart BCImageEditor':
-        "nothing opens it; BCImageFilterEditor is the editor in use",
-    'lib/barechat/ui/image_editor.dart _CropView': "part of BCImageEditor",
-    'lib/barechat/ui/widgets/loading_wrapper.dart LoadingWrapper': "nothing uses it",
 }
 
 # A schema scenario whose fixture mounts a screen no person can bring up drives

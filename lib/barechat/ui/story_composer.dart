@@ -427,8 +427,7 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
           // REQ-THEME-019: deliberately NOT converted — both callbacks
           // here (`onPanUpdate` and `onTapDown`) exist only to read a
           // pointer *position* (`details.globalPosition`) and place the
-          // caption overlay wherever the user touched/dragged, exactly
-          // like image_editor.dart's crop-rectangle drag surface. There is
+          // caption overlay wherever the user touched/dragged. There is
           // no discrete "activate" action to give InkWell's Enter/Space
           // handling (which only ever calls a plain `onTap` with no
           // position), and no single fixed target to make Tab-focusable —

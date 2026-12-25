@@ -5,14 +5,6 @@
 /// attachment staging bar (see BCPendingAttachmentBar's onEdit) before an
 /// image is actually uploaded/sent.
 ///
-/// A second, independently-built editor exists at image_editor.dart
-/// (BCImageEditor, REQ-CHAT-054) — freeform resizable crop + real pixel
-/// rotation, no filters, reached from the composer's attach flow rather
-/// than the pending-attachment bar. Both requirements ask for essentially
-/// the same "edit an image before sending" capability; kept as two
-/// separate widgets under separate names rather than picking one to
-/// discard or attempting a redesign during a merge — worth unifying later.
-///
 /// Deliberately pure Flutter (InteractiveViewer + RepaintBoundary capture,
 /// RotatedBox, ColorFiltered) rather than a native cropper plugin
 /// (image_cropper etc.): those have no Linux/Windows implementation and

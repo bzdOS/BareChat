@@ -46,7 +46,6 @@ import 'package:barechat/barechat/ui/story_visibility_settings.dart';
 import 'package:barechat/barechat/ui/app_lock_screen.dart';
 import 'package:barechat/barechat/domain/call_usecase.dart';
 import 'package:barechat/barechat/ui/call_screen.dart';
-import 'package:barechat/barechat/ui/image_editor.dart';
 import 'package:barechat/barechat/ui/widgets/locale_review_badge.dart';
 import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/barechat/ui/widgets/dialogs.dart';
@@ -1700,36 +1699,6 @@ void main() {
         callUseCase: CallUseCase(_RoomSettingsBackend()),
       ),
     );
-    handle.dispose();
-  });
-
-  testWidgets('image editor', (tester) async {
-    final handle = tester.ensureSemantics();
-    SharedPreferences.setMockInitialValues({});
-    final png = (await tester.runAsync(() async {
-      final rec = ui.PictureRecorder();
-      ui.Canvas(rec).drawRect(
-        const Rect.fromLTWH(0, 0, 8, 8),
-        ui.Paint()..color = const Color(0xFF3366CC),
-      );
-      final img = await rec.endRecording().toImage(8, 8);
-      final data = await img.toByteData(format: ui.ImageByteFormat.png);
-      return data!.buffer.asUint8List();
-    }))!;
-    // The editor decodes its bytes (real codec): let that finish outside the
-    // fake-async zone, else it shows a spinner forever and never settles.
-    await sizeWindow(tester, size: const Size(1000, 3000));
-    await tester.pumpWidget(app(BCImageEditor(bytes: png)));
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 300)),
-    );
-    for (var i = 0; i < 12; i++) {
-      await tester.pump(const Duration(milliseconds: 120));
-    }
-    expect(find.byType(CircularProgressIndicator), findsNothing);
-    await sweepBoth(tester, 'image editor');
-    await finish2(tester);
     handle.dispose();
   });
 

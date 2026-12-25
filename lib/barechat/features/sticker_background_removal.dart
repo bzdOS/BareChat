@@ -12,8 +12,7 @@
 /// background will fail this pass's own corner-agreement safety check
 /// and come back completely untouched rather than being guessed at.
 ///
-/// Built entirely on `dart:ui` (decode/encode + raw RGBA pixel access),
-/// the same pattern already used by image_editor_ops.dart's crop/rotate —
+/// Built entirely on `dart:ui` (decode/encode + raw RGBA pixel access):
 /// no new package dependency, works identically on every platform this
 /// app ships (including in `flutter test`, unlike a native/platform-
 /// channel ML plugin would).

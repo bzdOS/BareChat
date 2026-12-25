@@ -97,7 +97,6 @@
     "appVersionLabel": "BareChat v{version}",
     "appVersionTooltip": "Версия приложения",
     "appearanceLabel": "Внешний вид",
-    "applyCropAndSend": "Применить обрезку и отправить",
     "approve": "Утверждать",
     "archive": "Архив",
     "@archive": {
@@ -325,7 +324,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "cancelCrop": "Отменить обрезку",
     "change": "Изменить",
     "changeMedia": "Изменить медиа",
     "changePassword": "Изменить пароль",
@@ -1468,7 +1466,6 @@
     "devicesWhyVerifyTitle": "Зачем подтверждать?",
     "devicesYourAccessTokenTitle": "Ваш токен доступа",
     "disableAppLock": "Отключить блокировку приложения",
-    "discardEditsAndSendOriginal": "Отбросить редакции и отправить оригинал",
     "discover": "Исследовать",
     "done": "Готово",
     "downloadHistoryEmptyExplanation": "История загрузок пуста",
@@ -2332,7 +2329,6 @@
     "roomSettingsYourRoleModerator": "Ваша роль: модератор\nВы можете модерировать: модерацию сообщений",
     "roomsInThisSpace": "Комнаты в этом пространстве",
     "rotate": "Повернуть",
-    "rotate90Degrees": "Повернуть на 90 градусов",
     "sampleMessage": "Образец сообщения",
     "save": "Сохранить",
     "saveCurrentThemeToFileTooltip": "Сохранить текущую тему в файл",
@@ -2370,8 +2366,6 @@
         "type": "String",
         "placeholders": {}
     },
-    "sendAsIs": "Отправить как есть",
-    "sendEdited": "Отправить отредактированное",
     "sendOnEnter": "Отправлять по Enter",
     "sendReadReceipts": "Отправка квитанций о прочтении",
     "sendSavedSticker": "Отправить сохранённый стикер",
@@ -3262,7 +3256,6 @@
     "gifNoResults": "GIF не найдены",
     "gifResultLabel": "Результат GIF",
     "gifResultLabelWithDescription": "GIF: {description}",
-    "nothingHereLabel": "Здесь пусто",
     "locationNoCoordinates": "Нет координат",
     "locationNoData": "В этом сообщении нет данных о местоположении.",
     "locationTilesFailed": "Не удалось загрузить карту — проверьте соединение.",

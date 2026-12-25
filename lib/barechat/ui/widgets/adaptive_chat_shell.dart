@@ -277,8 +277,7 @@ class _AdaptiveChatShellState extends State<AdaptiveChatShell> {
                 cursor: SystemMouseCursors.resizeColumn,
                 // REQ-THEME-019: deliberately NOT converted — a raw
                 // `onHorizontalDragUpdate`-only resize handle with no `onTap`
-                // at all, the same shape as image_editor.dart's crop-handle
-                // exceptions. InkWell's Enter/Space activation only ever calls
+                // at all. InkWell's Enter/Space activation only ever calls
                 // `onTap`; there's no discrete "activate" semantics to give a
                 // continuous drag surface. The sidebar is fully usable via
                 // keyboard without resizing it (it defaults to a persisted
