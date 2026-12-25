@@ -144,7 +144,7 @@ fn cases() -> Vec<Case> {
     ("barechat_knock", |h, buf| Int.check(h, unsafe { barechat_knock(h, ptr::null(), ptr::null()) }, true)),
     ("barechat_ignore_user", |h, buf| Int.check(h, unsafe { barechat_ignore_user(h, ptr::null()) }, true)),
     ("barechat_unignore_user", |h, buf| Int.check(h, unsafe { barechat_unignore_user(h, ptr::null()) }, true)),
-    ("barechat_export_session", |h, buf| Json.check(h, unsafe { barechat_export_session(h, ptr::null()) }, true)),
+    ("barechat_export_session", |h, buf| Json.check(h, unsafe { barechat_export_session(h, ptr::null(), ptr::null()) }, true)),
     ("barechat_import_session", |h, buf| Json.check(h, unsafe { barechat_import_session(ptr::null(), ptr::null(), ptr::null(), ptr::null()) }, false)),
     ("barechat_send_poll_response", |h, buf| Int.check(h, unsafe { barechat_send_poll_response(h, ptr::null(), ptr::null(), ptr::null()) }, true)),
     ("barechat_set_user_power_level", |h, buf| Int.check(h, unsafe { barechat_set_user_power_level(h, ptr::null(), ptr::null(), 0) }, true)),

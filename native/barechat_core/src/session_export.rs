@@ -137,9 +137,39 @@ pub(crate) fn decrypt_session_export(export_json: &str, passphrase: &str) -> Res
     serde_json::from_slice(&plaintext).map_err(|_| "Corrupt export file".to_string())
 }
 
-/// Export the currently logged-in session as a passphrase-encrypted JSON
-/// blob (see module doc comment above) for the UI to hand to file_picker's
-/// save-file flow. Reads the LIVE client's session
+/// The floor under an export passphrase: whoever holds the file can guess at
+/// it offline for as long as they like, and 600k PBKDF2 rounds do not save a
+/// short or uniform one. Asked of NEW files only; importing takes any
+/// passphrase, so files made before this floor still open.
+pub(crate) fn export_passphrase_is_weak(passphrase: &str) -> bool {
+    let distinct: std::collections::HashSet<char> = passphrase.chars().collect();
+    passphrase.chars().count() < 12
+        || distinct.len() < 5
+        || passphrase.chars().all(|c| c.is_ascii_digit())
+}
+
+/// Write `text` into a NEW file only its owner can read. An existing path (a
+/// planted link included) is refused rather than reused with its own mode, and
+/// a partly written file is removed. On Windows the file takes the access list
+/// of the user's folder it is created in.
+fn write_private_file(path: &str, text: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let mut file = options.open(path)?;
+    let written = file.write_all(text.as_bytes()).and_then(|()| file.sync_all());
+    if written.is_err() {
+        let _ = std::fs::remove_file(path);
+    }
+    written
+}
+
+/// Export the currently logged-in session into a passphrase-encrypted file at
+/// `path` (see module doc comment above), created by the core so that it is
+/// private from its first byte. A weak passphrase is refused with `kind`
+/// `weak_passphrase`. Reads the LIVE client's session
 /// (`client.matrix_auth().session()`) rather than whatever happens to be on
 /// disk at this instant, so this can never race a just-completed login/
 /// token-refresh that spawn_session_listener hasn't flushed to
@@ -148,11 +178,16 @@ pub(crate) fn decrypt_session_export(export_json: &str, passphrase: &str) -> Res
 pub extern "C" fn barechat_export_session(
     handle: *mut BareChatClient,
     passphrase: *const c_char,
+    path: *const c_char,
 ) -> *mut c_char {
     let bc = handle_ref!(handle, err_json("null client handle"));
     let passphrase = ffi_core::cstr_arg!(bc, passphrase);
-    if passphrase.is_empty() {
-        return to_c_string(&serde_json::json!({"error": "A passphrase is required"}).to_string());
+    let path = ffi_core::cstr_arg!(bc, path);
+    if export_passphrase_is_weak(passphrase) {
+        return to_c_string(&serde_json::json!({
+            "error": "The passphrase is too weak",
+            "kind": "weak_passphrase",
+        }).to_string());
     }
     let client = match client_or_int(bc) {
         Ok(c) => c,
@@ -163,8 +198,11 @@ pub extern "C" fn barechat_export_session(
         None => return to_c_string(&serde_json::json!({"error": "No active session to export"}).to_string()),
     };
     let saved = SavedSession { homeserver: client.homeserver().to_string(), session };
-    match encrypt_saved_session(&saved, passphrase) {
-        Ok(json) => to_c_string(&json),
+    let written = encrypt_saved_session(&saved, passphrase).and_then(|json| {
+        write_private_file(path, &json).map_err(|e| format!("Could not write the file: {e}"))
+    });
+    match written {
+        Ok(()) => to_c_string(&serde_json::json!({"ok": true}).to_string()),
         Err(e) => to_c_string(&serde_json::json!({"error": e}).to_string()),
     }
 }

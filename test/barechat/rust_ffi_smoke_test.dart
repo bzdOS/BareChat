@@ -51,8 +51,10 @@ typedef _PruneMediaCacheD = int Function(Pointer<Void>, int, int);
 // barechat_import_session (db_path, export_json, passphrase — no handle,
 // see its Rust doc comment for why: it has to run before any Client/store
 // exists at the target path).
-typedef _ExportSessionN = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
-typedef _ExportSessionD = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
+typedef _ExportSessionN =
+    Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _ExportSessionD =
+    Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _ImportSessionN =
     Pointer<Utf8> Function(
       Pointer<Utf8>,
@@ -282,8 +284,11 @@ void _ffiSmokeMain() {
   // crash or return garbage, and free_string must be safe to call on its
   // result exactly like every other string-returning function above.
   final passphrasePtr = 'a passphrase'.toNativeUtf8(allocator: malloc);
-  final exportPtr = exportSession(h, passphrasePtr);
+  final exportPathPtr = '${Directory.systemTemp.path}/bc_ffi_smoke_export'
+      .toNativeUtf8(allocator: malloc);
+  final exportPtr = exportSession(h, passphrasePtr, exportPathPtr);
   malloc.free(passphrasePtr);
+  malloc.free(exportPathPtr);
   final exportText = exportPtr.toDartString();
   freeStr(exportPtr);
   assert(

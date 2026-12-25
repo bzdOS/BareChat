@@ -264,9 +264,9 @@ class SessionBackend implements BareChatBackend {
   }
 
   @override
-  Future<String> exportSession(String passphrase) async {
+  Future<String> exportSession(String passphrase, String path) async {
     _own();
-    return _real.exportSession(passphrase);
+    return _real.exportSession(passphrase, path);
   }
 
   @override

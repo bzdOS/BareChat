@@ -103,8 +103,8 @@ class AuthUseCase {
 
   /// REQ-ROOM-025: export the currently logged-in session as a
   /// passphrase-encrypted blob — see [MatrixBackend.exportSession].
-  Future<String> exportSession(String passphrase) =>
-      _backend.exportSession(passphrase);
+  Future<String> exportSession(String passphrase, String path) =>
+      _backend.exportSession(passphrase, path);
 
   /// REQ-ROOM-025: decrypt and restore a previously-exported session into
   /// [dbPath] — see [MatrixBackend.importSession]. Returns the restored

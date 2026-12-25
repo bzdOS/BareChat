@@ -31,6 +31,10 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="danger-zone" kind="text" semantics-id="user-settings.danger-zone" key="user_settings_danger_zone" l10n-key="userSettingsDangerZone" />
     <widget id="app-settings" kind="button" semantics-id="user-settings.app-settings" key="app_settings_button" />
     <widget id="whats-new" kind="button" semantics-id="user-settings.whats-new" l10n-key="userSettingsWhatsNew" />
+    <widget id="export-session" kind="button" semantics-id="user-settings.export-session" key="user_settings_export_session" l10n-key="userSettingsExportSessionTitle" />
+    <widget id="export-explanation" kind="text" semantics-id="user-settings.export-explanation" key="user_settings_export_explanation" l10n-key="userSettingsExportSessionExplanation" />
+    <widget id="export-error" kind="text" semantics-id="user-settings.export-error" key="user_settings_export_error" />
+    <widget id="export-submit" kind="button" semantics-id="user-settings.export-submit" key="user_settings_export_submit" l10n-key="userSettingsExport" />
   </screen>
 
   <screen id="chatlist">
@@ -847,6 +851,15 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-app-settings" action="expect-present" semantics-id="user-settings.app-settings" platforms="headless" />
     <step id="expect-danger-zone" action="expect-present" semantics-id="user-settings.danger-zone" platforms="headless" />
   </scenario>
+  <!-- Exporting the session: the dialog says what the file holds, and a refused passphrase keeps it open
+       with the reason. -->
+  <scenario id="session-export">
+    <step id="open-export" action="tap" semantics-id="user-settings.export-session" platforms="headless" />
+    <step id="expect-explanation" action="expect-present" semantics-id="user-settings.export-explanation" platforms="headless" />
+    <step id="submit-nothing" action="tap" semantics-id="user-settings.export-submit" platforms="headless" />
+    <step id="expect-refusal" action="expect-present" semantics-id="user-settings.export-error" platforms="headless" />
+  </scenario>
+
   <!-- A provider row opens its key form: a saved key replaces the masked one, remove drops it,
        and the custom provider asks for an https base address. -->
   <scenario id="agent-settings-keys">

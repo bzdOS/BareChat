@@ -58,10 +58,11 @@ void main() {
       },
       'barechat_get_access_token': (Pointer<Void> h) =>
           nextAnswer.isEmpty ? nullptr.cast<Utf8>() : _answer(nextAnswer),
-      'barechat_export_session': (Pointer<Void> h, Pointer<Utf8> pass) {
-        seen.add(pass.toDartString());
-        return _answer(nextAnswer);
-      },
+      'barechat_export_session':
+          (Pointer<Void> h, Pointer<Utf8> pass, Pointer<Utf8> path) {
+            seen.addAll([pass.toDartString(), path.toDartString()]);
+            return _answer(nextAnswer);
+          },
       'barechat_verification_incoming': (Pointer<Void> h) =>
           _answer(nextAnswer),
     };
@@ -157,14 +158,14 @@ void main() {
   group('raw', () {
     test('returns the core JSON text unchanged', () async {
       nextAnswer = '{"user_id":"@a:s","device":"D"}';
-      expect(await backend().exportSession('pw'), nextAnswer);
-      expect(seen, ['pw']);
+      expect(await backend().exportSession('pw', '/f'), nextAnswer);
+      expect(seen, ['pw', '/f']);
     });
 
     test('an error answer throws CoreError with the core message', () async {
       nextAnswer = '{"error":"wrong passphrase"}';
       await expectLater(
-        backend().exportSession('pw'),
+        backend().exportSession('pw', '/f'),
         throwsA(
           isA<CoreError>().having((e) => e.message, 'message', 'wrong passphrase'),
         ),

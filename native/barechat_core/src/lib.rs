@@ -374,4 +374,6 @@ pub use console_view::*;
 pub use outbox::*;
 pub(crate) use typing::*;
 #[cfg(test)]
+mod tests_session_export_file;
+#[cfg(test)]
 mod tests_send_queue_resume;

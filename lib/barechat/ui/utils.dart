@@ -1100,6 +1100,7 @@ String friendlyError(Object e, [L10n? l10n]) {
             'Cannot check the server: this system has no root certificates';
       case CoreErrorKind.unreachable:
       case CoreErrorKind.discoveredHomeserverFailed:
+      case CoreErrorKind.weakPassphrase:
       case null:
         break;
     }
@@ -1139,9 +1140,8 @@ String friendlyError(Object e, [L10n? l10n]) {
 String loginErrorText(L10n l10n, Object e) {
   final s = e.toString();
   final lower = s.toLowerCase();
-  // Logged for every failure, localized or not: this is the only place the
-  // backend's own wording survives, and a maintainer reading a bug report is
-  // the one who needs it.
+  // Always logged: the only place the backend's own wording survives, for
+  // whoever reads a bug report.
   debugPrint('barechat: login failed: $s');
   // The core's own classification wins (ffi_spec.yaml error_kinds,
   // `auth_error_kind` in lib.rs). Only an error the core did not classify, or
@@ -1175,12 +1175,12 @@ String loginErrorText(L10n l10n, Object e) {
       case CoreErrorKind.notFound:
       case CoreErrorKind.limitExceeded:
       case CoreErrorKind.userInUse:
+      case CoreErrorKind.weakPassphrase:
       case null:
         break;
     }
   }
-  // Text fallbacks for an error the core did not classify (or that never came
-  // from the core), same wording the core's classifier reads.
+  // Text fallbacks for what the core did not classify.
   final pointed = pointedToFailure(s);
   if (pointed != null) {
     return l10n.loginErrorPointedToFailed(pointed.url, pointed.reason);

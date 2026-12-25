@@ -2876,6 +2876,7 @@ final Map<String, Fixture> fixtures = {
   'chatlist-presence': _chatListPresenceFixture(),
   // presence: settings screens (account, app, media) and the wide shell, ids only
   'user-settings-presence': _userSettingsPresenceFixture(),
+  'session-export': _userSettingsPresenceFixture(),
   'settings-sections': _settingsNavFixture(),
   // the settings entry for the release notes of the installed version
   'whats-new': _whatsNewFixture(),

@@ -32,6 +32,10 @@ pub mod user_settings {
     pub const DANGER_ZONE: &str = "user-settings.danger-zone";
     pub const APP_SETTINGS: &str = "user-settings.app-settings";
     pub const WHATS_NEW: &str = "user-settings.whats-new";
+    pub const EXPORT_SESSION: &str = "user-settings.export-session";
+    pub const EXPORT_EXPLANATION: &str = "user-settings.export-explanation";
+    pub const EXPORT_ERROR: &str = "user-settings.export-error";
+    pub const EXPORT_SUBMIT: &str = "user-settings.export-submit";
 }
 
 pub mod chatlist {

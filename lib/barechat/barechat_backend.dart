@@ -741,8 +741,8 @@ class BareChatBackend extends ChangeNotifier {
   /// REQ-ROOM-025: export the currently logged-in session as a
   /// passphrase-encrypted blob the UI can save to a file — see
   /// [MatrixBackend.exportSession].
-  Future<String> exportSession(String passphrase) =>
-      _auth!.exportSession(passphrase);
+  Future<String> exportSession(String passphrase, String path) =>
+      _auth!.exportSession(passphrase, path);
 
   /// REQ-ROOM-025: decrypt a previously-exported session file into
   /// [dbPath] (a fresh, not-yet-initialized local storage path) — see

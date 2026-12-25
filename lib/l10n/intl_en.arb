@@ -3844,7 +3844,7 @@
     "userSettingsEnterAPassphrase": "Enter a passphrase",
     "userSettingsEnterYourPassword": "Enter your password",
     "userSettingsExport": "Export",
-    "userSettingsExportSessionExplanation": "This creates a file that can sign in as you on another device — without your password. Anyone with BOTH the file and the passphrase below has full access to this account, so keep them separate and choose a strong passphrase. It is never stored anywhere and cannot be recovered if you forget it.",
+    "userSettingsExportSessionExplanation": "The file holds the access to your account (sign-in tokens): whoever opens it with the passphrase can use the account as you, without your password. Keep the file and the passphrase apart. The passphrase needs at least 12 characters; it is stored nowhere and cannot be recovered.",
     "userSettingsExportSessionTitle": "Export session",
     "userSettingsExtraFieldsTooltip": "Extra fields on your profile (MSC4133), visible to anyone who looks you up",
     "userSettingsFailed": "Failed: {error}",
@@ -3911,6 +3911,7 @@
             }
         }
     },
+    "userSettingsWeakPassphrase": "The passphrase is too weak. Use at least 12 characters, at least 5 of them different, and not digits only.",
     "userSettingsSessionExported": "Session exported to {path}. Keep the passphrase safe — it cannot be recovered.",
     "@userSettingsSessionExported": {
         "type": "String",

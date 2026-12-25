@@ -26,6 +26,10 @@ SEMANTICS_IDS = {
         'danger-zone': 'user-settings.danger-zone',
         'app-settings': 'user-settings.app-settings',
         'whats-new': 'user-settings.whats-new',
+        'export-session': 'user-settings.export-session',
+        'export-explanation': 'user-settings.export-explanation',
+        'export-error': 'user-settings.export-error',
+        'export-submit': 'user-settings.export-submit',
     },
     'chatlist': {
         'room-tooltip': 'chatlist.room-tooltip',

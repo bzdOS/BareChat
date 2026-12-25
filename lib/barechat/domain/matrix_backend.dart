@@ -966,10 +966,10 @@ abstract class MatrixBackend {
   /// native/barechat_core/src/lib.rs's session.json already persists, NOT
   /// room/message history or E2EE key material) as a JSON blob encrypted
   /// at rest with [passphrase] (PBKDF2-HMAC-SHA256 + ChaCha20Poly1305 —
-  /// see barechat_export_session's Rust doc comment). The UI hands the
-  /// returned text straight to a file (file_picker's save-file flow);
-  /// throws if there's no active session or [passphrase] is empty.
-  Future<String> exportSession(String passphrase);
+  /// see barechat_export_session's Rust doc comment). The core writes the file
+  /// at [path], new and readable by its owner only, and refuses a weak
+  /// [passphrase] with [CoreErrorKind.weakPassphrase].
+  Future<String> exportSession(String passphrase, String path);
 
   /// The reverse of [exportSession]: decrypts [exportJson] with
   /// [passphrase] and writes the recovered session into `dbPath` (a fresh,

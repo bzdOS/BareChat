@@ -30,6 +30,7 @@ error_kinds:
   - {name: discovered_homeserver_failed, doc: "The server's .well-known pointed to an address that does not answer, and the typed address did not either; the error text names the address and the reason."}
   - {name: server_error, doc: "The homeserver answered with an HTTP 5xx status."}
   - {name: no_root_certificates, doc: "The system has no root certificates, so no HTTPS server can be checked."}
+  - {name: weak_passphrase, doc: "A new export file was refused: its passphrase is below the floor."}
 
 functions:
   - name: barechat_job_poll
@@ -1169,12 +1170,13 @@ functions:
   # REQ-ROOM-025: export the currently logged-in session as a
   # passphrase-encrypted JSON blob (see native/barechat_core/src/lib.rs's
   # session export/reimport doc comment for the full scope/security
-  # rationale). Returns the export file's JSON text on success, or
-  # `{"error": "..."}` on failure (not logged in, empty passphrase, ...).
+  # rationale). Writes the export file at `path` and returns `{"ok": true}`,
+  # or `{"error": "...", "kind"?: ...}` (not logged in, weak passphrase, ...).
   - name: barechat_export_session
     params:
       - {name: handle, type: pointer}
       - {name: passphrase, type: string}
+      - {name: path, type: string}
     ret: string
     result: raw
   # REQ-ROOM-025: the reverse of barechat_export_session. Deliberately takes

@@ -14,7 +14,6 @@ import 'package:barechat/barechat/ui/account_switch.dart';
 import 'package:barechat/barechat/ui/store_choice.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'dart:async';
-import 'dart:io';
 
 import 'package:barechat/barechat/ui/add_account.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart'
@@ -24,6 +23,7 @@ import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/app/app_lock_usecase.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/domain/core_error_kind.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
@@ -531,42 +531,44 @@ class BCUserSettingsState extends State<BCUserSettings> {
   /// existing files).
   Future<void> _exportSession() async {
     final l10n = L10n.of(context);
-    final passphrase = await _promptExportPassphrase();
-    if (passphrase == null || !mounted) return;
-    setState(() => _exportSessionBusy = true);
-    try {
-      final exportJson = await _backend.exportSession(passphrase);
-      final dir = await AppDirs.downloads() ?? await AppDirs.documents();
-      final file = File(
-        '${dir.path}/barechat_session_${DateTime.now().millisecondsSinceEpoch}.bcsession',
-      );
-      await file.writeAsString(exportJson);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.userSettingsSessionExported(file.path))),
-        );
+    var path = '';
+    // The dialog saves: a passphrase the core refuses keeps it open.
+    final outcome = await _promptExportPassphrase((passphrase) async {
+      setState(() => _exportSessionBusy = true);
+      try {
+        final dir = await AppDirs.downloads() ?? await AppDirs.documents();
+        path =
+            '${dir.path}/barechat_session_${DateTime.now().millisecondsSinceEpoch}.bcsession';
+        await _backend.exportSession(passphrase, path);
+      } finally {
+        if (mounted) setState(() => _exportSessionBusy = false);
       }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(l10n.exportFailedMessage('$e'))));
-      }
-    } finally {
-      if (mounted) setState(() => _exportSessionBusy = false);
-    }
+    });
+    if (outcome == null || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          outcome == true
+              ? l10n.userSettingsSessionExported(path)
+              : l10n.exportFailedMessage('$outcome'),
+        ),
+      ),
+    );
   }
 
   /// Prompts for the export passphrase twice (typo protection — unlike a
   /// login password, there is no way to recover or reset a wrong one
-  /// later: this file plus the passphrase together ARE the credential).
-  /// Returns null if cancelled.
-  Future<String?> _promptExportPassphrase() async {
+  /// later: this file plus the passphrase together ARE the credential) and
+  /// runs [save] with it. Returns null if cancelled, true once saved, else
+  /// the error [save] failed with.
+  Future<Object?> _promptExportPassphrase(
+    Future<void> Function(String passphrase) save,
+  ) async {
     final l10n = L10n.of(context);
     final passCtrl = TextEditingController();
     final confirmCtrl = TextEditingController();
     String? error;
-    return showDialog<String>(
+    return showDialog<Object>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
@@ -576,13 +578,23 @@ class BCUserSettingsState extends State<BCUserSettings> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(l10n.userSettingsExportSessionExplanation),
+                withSemanticsId(
+                  UserSettingsIds.exportExplanation,
+                  Text(
+                    l10n.userSettingsExportSessionExplanation,
+                    key: UserSettingsKeys.exportExplanation,
+                  ),
+                ),
                 const SizedBox(height: 12),
                 if (error != null) ...[
-                  Text(
-                    error!,
-                    style: TextStyle(
-                      color: Theme.of(dialogContext).colorScheme.error,
+                  withSemanticsId(
+                    UserSettingsIds.exportError,
+                    Text(
+                      error!,
+                      key: UserSettingsKeys.exportError,
+                      style: TextStyle(
+                        color: Theme.of(dialogContext).colorScheme.error,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -616,23 +628,45 @@ class BCUserSettingsState extends State<BCUserSettings> {
               onPressed: () => Navigator.of(dialogContext).pop(),
               child: Text(l10n.cancel),
             ),
-            FilledButton(
-              onPressed: () {
-                if (passCtrl.text.isEmpty) {
-                  setDialogState(
-                    () => error = l10n.userSettingsEnterAPassphrase,
-                  );
-                  return;
-                }
-                if (passCtrl.text != confirmCtrl.text) {
-                  setDialogState(
-                    () => error = l10n.userSettingsPassphrasesDoNotMatch,
-                  );
-                  return;
-                }
-                Navigator.of(dialogContext).pop(passCtrl.text);
-              },
-              child: Text(l10n.userSettingsExport),
+            withSemanticsId(
+              UserSettingsIds.exportSubmit,
+              FilledButton(
+                key: UserSettingsKeys.exportSubmit,
+                onPressed: () async {
+                  if (passCtrl.text.isEmpty) {
+                    setDialogState(
+                      () => error = l10n.userSettingsEnterAPassphrase,
+                    );
+                    return;
+                  }
+                  if (passCtrl.text != confirmCtrl.text) {
+                    setDialogState(
+                      () => error = l10n.userSettingsPassphrasesDoNotMatch,
+                    );
+                    return;
+                  }
+                  Object outcome = true;
+                  try {
+                    await save(passCtrl.text);
+                  } on CoreError catch (e) {
+                    if (e.kind == CoreErrorKind.weakPassphrase) {
+                      if (dialogContext.mounted) {
+                        setDialogState(
+                          () => error = l10n.userSettingsWeakPassphrase,
+                        );
+                      }
+                      return;
+                    }
+                    outcome = e;
+                  } catch (e) {
+                    outcome = e;
+                  }
+                  if (dialogContext.mounted) {
+                    Navigator.of(dialogContext).pop(outcome);
+                  }
+                },
+                child: Text(l10n.userSettingsExport),
+              ),
             ),
           ],
         ),
@@ -2056,18 +2090,22 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       constraints: const BoxConstraints(minHeight: 48),
                       child: Tooltip(
                         message: l10n.userSettingsSaveEncryptedCopyTooltip,
-                        child: OutlinedButton.icon(
-                          onPressed: _exportSessionBusy ? null : _exportSession,
-                          icon: _exportSessionBusy
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const BCIcon(BCIcons.upload),
-                          label: Text(l10n.userSettingsExportSessionTitle),
+                        child: withSemanticsId(
+                          UserSettingsIds.exportSession,
+                          OutlinedButton.icon(
+                            key: UserSettingsKeys.exportSession,
+                            onPressed: _exportSessionBusy ? null : _exportSession,
+                            icon: _exportSessionBusy
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const BCIcon(BCIcons.upload),
+                            label: Text(l10n.userSettingsExportSessionTitle),
+                          ),
                         ),
                       ),
                     ),

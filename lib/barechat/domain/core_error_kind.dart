@@ -27,7 +27,9 @@ enum CoreErrorKind {
   /// The homeserver answered with an HTTP 5xx status.
   serverError('server_error'),
   /// The system has no root certificates, so no HTTPS server can be checked.
-  noRootCertificates('no_root_certificates');
+  noRootCertificates('no_root_certificates'),
+  /// A new export file was refused: its passphrase is below the floor.
+  weakPassphrase('weak_passphrase');
 
   const CoreErrorKind(this.wire);
 

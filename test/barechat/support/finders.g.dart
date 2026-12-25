@@ -74,6 +74,22 @@ abstract final class UserSettingsFinders {
       find.byKey(UserSettingsKeys.appSettings);
   static Finder get whatsNew =>
       find.bySemanticsIdentifier(UserSettingsIds.whatsNew);
+  static Finder get exportSession =>
+      find.bySemanticsIdentifier(UserSettingsIds.exportSession);
+  static Finder get exportSessionByKey =>
+      find.byKey(UserSettingsKeys.exportSession);
+  static Finder get exportExplanation =>
+      find.bySemanticsIdentifier(UserSettingsIds.exportExplanation);
+  static Finder get exportExplanationByKey =>
+      find.byKey(UserSettingsKeys.exportExplanation);
+  static Finder get exportError =>
+      find.bySemanticsIdentifier(UserSettingsIds.exportError);
+  static Finder get exportErrorByKey =>
+      find.byKey(UserSettingsKeys.exportError);
+  static Finder get exportSubmit =>
+      find.bySemanticsIdentifier(UserSettingsIds.exportSubmit);
+  static Finder get exportSubmitByKey =>
+      find.byKey(UserSettingsKeys.exportSubmit);
 }
 
 abstract final class ChatlistFinders {
@@ -1315,6 +1331,10 @@ const Map<String, ValueKey<String>> keysBySemanticsId = {
   UserSettingsIds.customFieldsTimedOut: UserSettingsKeys.customFieldsTimedOut,
   UserSettingsIds.dangerZone: UserSettingsKeys.dangerZone,
   UserSettingsIds.appSettings: UserSettingsKeys.appSettings,
+  UserSettingsIds.exportSession: UserSettingsKeys.exportSession,
+  UserSettingsIds.exportExplanation: UserSettingsKeys.exportExplanation,
+  UserSettingsIds.exportError: UserSettingsKeys.exportError,
+  UserSettingsIds.exportSubmit: UserSettingsKeys.exportSubmit,
   ChatlistIds.bcChatListItemHighlightContainer: ChatlistKeys.bcChatListItemHighlightContainer,
   ChatlistIds.chatListItemDisambiguator: ChatlistKeys.chatListItemDisambiguator,
   ChatlistIds.moreFilters: ChatlistKeys.moreFilters,

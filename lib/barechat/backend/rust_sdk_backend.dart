@@ -452,8 +452,8 @@ typedef _GetIgnoredUsersStartDart = int Function(Pointer<Void>, Pointer<Utf8>);
 typedef _GetAccessTokenC = Pointer<Utf8> Function(Pointer<Void>);
 typedef _GetAccessTokenDart = Pointer<Utf8> Function(Pointer<Void>);
 
-typedef _ExportSessionC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
-typedef _ExportSessionDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
+typedef _ExportSessionC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _ExportSessionDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 
 typedef _ImportSessionC = Pointer<Utf8> Function(Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _ImportSessionDart = Pointer<Utf8> Function(Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
@@ -1041,7 +1041,7 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
     _lib!.lookupFunction<_GetReadUpToC, _GetReadUpToDart>('barechat_get_read_up_to');
     _getIgnoredUsersStart = PerfTrace.w2('get_ignored_users_start', _native<_GetIgnoredUsersStartDart>('barechat_get_ignored_users_start', () => _lib!.lookupFunction<_GetIgnoredUsersStartC, _GetIgnoredUsersStartDart>('barechat_get_ignored_users_start')));
     _getAccessToken = PerfTrace.w1('get_access_token', _native<_GetAccessTokenDart>('barechat_get_access_token', () => _lib!.lookupFunction<_GetAccessTokenC, _GetAccessTokenDart>('barechat_get_access_token')));
-    _exportSession = PerfTrace.w2('export_session', _native<_ExportSessionDart>('barechat_export_session', () => _lib!.lookupFunction<_ExportSessionC, _ExportSessionDart>('barechat_export_session')));
+    _exportSession = PerfTrace.w3('export_session', _native<_ExportSessionDart>('barechat_export_session', () => _lib!.lookupFunction<_ExportSessionC, _ExportSessionDart>('barechat_export_session')));
     // Resolved here only so a core missing this symbol fails at init; the
     // call site looks it up again on the background isolate that uses it.
     _lib!.lookupFunction<_ImportSessionC, _ImportSessionDart>('barechat_import_session');
@@ -3897,16 +3897,18 @@ class RustSdkBackend implements MatrixBackend, LocalMembersSource, CachedMessage
   }
 
   @override
-  Future<String> exportSession(String passphrase) async {
+  Future<String> exportSession(String passphrase, String path) async {
     _check();
     final _passphrase = _toUtf8(passphrase);
+    final _path = _toUtf8(path);
     try {
-      final ptr = _exportSession(_handle, _passphrase);
+      final ptr = _exportSession(_handle, _passphrase, _path);
       final json = _fromUtf8(ptr);
       decodeCoreJson(json);
       return json;
     } finally {
       malloc.free(_passphrase);
+      malloc.free(_path);
     }
   }
 

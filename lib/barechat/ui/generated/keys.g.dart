@@ -48,6 +48,10 @@ abstract final class UserSettingsIds {
   static const dangerZone = 'user-settings.danger-zone';
   static const appSettings = 'user-settings.app-settings';
   static const whatsNew = 'user-settings.whats-new';
+  static const exportSession = 'user-settings.export-session';
+  static const exportExplanation = 'user-settings.export-explanation';
+  static const exportError = 'user-settings.export-error';
+  static const exportSubmit = 'user-settings.export-submit';
 }
 
 abstract final class UserSettingsKeys {
@@ -59,6 +63,11 @@ abstract final class UserSettingsKeys {
       ValueKey<String>('user_settings_custom_fields_timed_out');
   static const dangerZone = ValueKey<String>('user_settings_danger_zone');
   static const appSettings = ValueKey<String>('app_settings_button');
+  static const exportSession = ValueKey<String>('user_settings_export_session');
+  static const exportExplanation =
+      ValueKey<String>('user_settings_export_explanation');
+  static const exportError = ValueKey<String>('user_settings_export_error');
+  static const exportSubmit = ValueKey<String>('user_settings_export_submit');
 }
 
 abstract final class ChatlistIds {
