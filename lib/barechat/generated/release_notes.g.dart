@@ -15,6 +15,22 @@ class BcReleaseNote {
 const Map<String, List<BcReleaseNote>> kReleaseNotes = {
   '0.7.1': [
     BcReleaseNote(
+      en: 'Security update: after installing it, sign out and sign in again on every device. Have your recovery key at hand first.',
+      ru: 'Обновление безопасности: после установки выйдите и войдите заново на каждом устройстве. Перед этим убедитесь, что ключ восстановления у вас есть.',
+    ),
+    BcReleaseNote(
+      en: 'Closed: a picture in someone else\'s message or invitation could reveal your sign-in.',
+      ru: 'Закрыто: картинка из чужого сообщения или приглашения могла раскрыть ваш вход на сервер.',
+    ),
+    BcReleaseNote(
+      en: 'A message that came without encryption into an encrypted chat is now marked "Not encrypted".',
+      ru: 'Сообщение, пришедшее в зашифрованный чат без шифрования, теперь помечено «Не зашифровано».',
+    ),
+    BcReleaseNote(
+      en: 'App lock: it closes when a Mac window is hidden, pauses after wrong PINs, and notifications show no text.',
+      ru: 'Замок приложения: закрывается при скрытии окна на Mac, делает паузу после неверных PIN, в уведомлениях нет текста.',
+    ),
+    BcReleaseNote(
       en: 'A side rail on a computer and tabs on a phone lead to chats, the hub, discover and settings.',
       ru: 'Боковая панель на компьютере и вкладки на телефоне ведут к чатам, хабу, поиску комнат и настройкам.',
     ),

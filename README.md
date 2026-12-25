@@ -264,7 +264,7 @@ Remove with the same package manager.
 
 Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
 
-This applies to the Windows build and takes effect once the project's application to SignPath Foundation is accepted. Releases up to and including 0.7.0 are not Authenticode-signed.
+This applies to the Windows build and takes effect once the project's application to SignPath Foundation is accepted. Releases up to and including 0.7.1 are not Authenticode-signed.
 
 - Committers and reviewers: [apbodrov](https://github.com/apbodrov)
 - Approvers: [apbodrov](https://github.com/apbodrov)

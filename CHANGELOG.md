@@ -9,11 +9,47 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 ## 0.7.1
 
-A new design and navigation, a hub board, encrypted storage for AI chats and
-reminders, and fixes for people with more than one account. Update if you switch
-accounts.
+**Security update. Install it now.** It concerns 0.7.0 and earlier. After
+updating, sign out and sign in again on every device and with every account:
+this replaces your old sign-in key.
+
+It also brings a new design and navigation, a hub board, encrypted storage for
+AI chats and reminders, and fixes for people with more than one account.
+
+### Security
+
+- A picture in someone else's message or invitation could reveal your sign-in to
+  another server.
+- A message sent without encryption into an encrypted chat looked encrypted. It
+  is now marked "Not encrypted", and an unencrypted edit no longer changes an
+  encrypted message.
+- A server address typed without `https://` could be tried without encryption.
+  For a server other than your own computer that now happens only if you type
+  `http://`.
+- A file could be sent unencrypted into an encrypted chat before the app knew
+  the chat was encrypted. It is now not sent until the app knows.
+- A sign-in link opened from outside the app could sign it into an account you
+  did not choose.
+- On a Mac the app lock did not come back after the window was hidden or
+  minimized.
+- The app lock allowed any number of PIN attempts, showed message text in
+  notifications with a reply button, and did not apply without an account.
+- Before the agent sends a message, the confirmation now shows the address of
+  the chat and says when another chat has the same name.
+- The agent's message search counted matches in chats you had not opened to it.
+- The key of your own AI provider could be sent to an address you had used
+  before.
+- Files with your sign-in are now readable by your user only.
 
 ### Upgrading from 0.7.0
+
+- Before signing out, make sure you have your recovery key: signing out erases
+  the store of this device, and without the key older encrypted messages cannot
+  be read again.
+- Sign out while the server can be reached. If the app says "Signed out on this
+  device. The server could not be reached, so the session may still be active
+  there", the old key still works: sign in again and, on the Devices page, sign
+  out the old BareChat device.
 
 - 0.7.0 has no button to schedule a message. If messages scheduled by an older
   build are still waiting, they are no longer sent by themselves: they were saved
@@ -40,6 +76,9 @@ accounts.
   discover and settings.
 - A close button in the chat header when the chat list is shown beside it.
 - Day labels in threads.
+- A new app icon.
+- The app lock: a growing pause after wrong PINs; a forgotten PIN can be
+  replaced without an account after the device confirms it is you.
 - The devices page says why another person cannot be verified before
   cross-signing is set up.
 
@@ -58,6 +97,8 @@ accounts.
   secure storage.
 - One's own reaction is shown as final at once, and a refused add or removal
   is said.
+- With the app lock on, notifications carry neither text nor buttons.
+- The devices page says that unverified devices can read new messages.
 - Text contrast on the hub page is higher in both themes; the room menu and
   the attach button are tidied on a phone width.
 
