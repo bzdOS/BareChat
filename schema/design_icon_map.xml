@@ -190,6 +190,7 @@ the outlined Material icon. The pass that replaces Icons.* reads this file.
   <icon material="key_off" pair="draw" glyph="keyOff"/>
   <icon material="key_off_outlined" pair="draw" glyph="keyOff"/>
   <icon material="keyboard" pair="none"/>
+  <icon material="keyboard_double_arrow_down" pair="none"/>
   <icon material="keyboard_arrow_down" pair="design" glyph="chevD"/>
   <icon material="keyboard_arrow_up" pair="draw" glyph="chevU"/>
   <icon material="keyboard_return" pair="none"/>
