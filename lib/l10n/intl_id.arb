@@ -1635,7 +1635,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "Secara permanen menyunting setiap pesan yang dapat kamu hapus, di seluruh riwayat ruang ini, untuk setiap anggota. Tidak dapat dibatalkan.",
     "roomSettingsClearLocalCacheConfirm": "Hapus pesan yang di-cache dari ruang ini di perangkat ini? Tidak ada yang dihapus dari server, dan membuka kembali ruang akan mengambil ulang semuanya.",
     "roomSettingsClearLocalTimelineCache": "Hapus cache linimasa lokal",
-    "roomSettingsClearMessagesRequestExplanation": "Aplikasi semua anggota akan diminta menghapus setiap pesan di ruang ini yang boleh Anda hapus, di SELURUH riwayat ruang, bukan hanya yang sudah dimuat. Mereka yang sudah menerimanya mungkin masih menyimpan salinan. Tindakan ini tidak dapat dibatalkan.",
+    "roomSettingsClearMessagesRequest": "Aplikasi semua anggota akan diminta menghapus setiap pesan di ruang ini yang boleh Anda hapus, di SELURUH riwayat ruang, bukan hanya yang sudah dimuat. Mereka yang sudah menerimanya mungkin masih menyimpan salinan. Tindakan ini tidak dapat dibatalkan.",
     "roomSettingsClearMessagesQuestion": "Hapus pesan ruang ini?",
     "roomSettingsClearRoomMessages": "Hapus pesan ruang",
     "roomSettingsClearingRoomMessages": "Menghapus pesan ruang",

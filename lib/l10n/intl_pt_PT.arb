@@ -1599,7 +1599,7 @@
   "roomSettingsClearEntireRoomMessagesSubtitle": "Elimina permanentemente todas as mensagens que puderes remover, em todo o histórico desta sala, para todos os membros. Não pode ser desfeito.",
   "roomSettingsClearLocalCacheConfirm": "Remover as mensagens em cache desta sala neste dispositivo? Nada é eliminado do servidor, e reabrir a sala vai buscar tudo novamente.",
   "roomSettingsClearLocalTimelineCache": "Limpar cache local da linha temporal",
-  "roomSettingsClearMessagesRequestExplanation": "Será pedido às aplicações de todos os membros que eliminem cada mensagem desta sala que tem permissão para remover, em TODO o histórico da sala e não apenas no que está carregado. Quem já as recebeu pode ficar com cópias. Esta ação não pode ser anulada.",
+  "roomSettingsClearMessagesRequest": "Será pedido às aplicações de todos os membros que eliminem cada mensagem desta sala que tem permissão para remover, em TODO o histórico da sala e não apenas no que está carregado. Quem já as recebeu pode ficar com cópias. Esta ação não pode ser anulada.",
   "roomSettingsClearMessagesQuestion": "Limpar as mensagens desta sala?",
   "roomSettingsClearRoomMessages": "Limpar mensagens da sala",
   "roomSettingsClearingRoomMessages": "A limpar mensagens da sala",

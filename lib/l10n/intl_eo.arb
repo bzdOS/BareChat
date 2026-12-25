@@ -1601,7 +1601,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "Por ĉiam redaktas ĉiun mesaĝon, kiun vi povas forigi, tra la plena historio de ĉi tiu ĉambro, por ĉiu membro. Ne malfareblas.",
     "roomSettingsClearLocalCacheConfirm": "Ĉu forigi la tenitajn mesaĝojn de ĉi tiu ĉambro sur ĉi tiu aparato? Nenio estas forigita de la servilo, kaj remalfermo de la ĉambro reprenas ĉion.",
     "roomSettingsClearLocalTimelineCache": "Forigi lokan tempolinian tenejon",
-    "roomSettingsClearMessagesRequestExplanation": "Ĉi tio petas la aplikaĵojn de ĉiuj membroj forigi ĉiun mesaĝon en ĉi tiu ĉambro, kiun vi rajtas forigi, el la TUTA historio de la ĉambro, ne nur el la ŝargita parto. Tiuj, kiuj jam ricevis ilin, povas konservi kopiojn. Ne eblas malfari tion.",
+    "roomSettingsClearMessagesRequest": "Ĉi tio petas la aplikaĵojn de ĉiuj membroj forigi ĉiun mesaĝon en ĉi tiu ĉambro, kiun vi rajtas forigi, el la TUTA historio de la ĉambro, ne nur el la ŝargita parto. Tiuj, kiuj jam ricevis ilin, povas konservi kopiojn. Ne eblas malfari tion.",
     "roomSettingsClearMessagesQuestion": "Ĉu forigi la mesaĝojn de ĉi tiu ĉambro?",
     "roomSettingsClearRoomMessages": "Forigi ĉambrajn mesaĝojn",
     "roomSettingsClearingRoomMessages": "Forigante ĉambrajn mesaĝojn",

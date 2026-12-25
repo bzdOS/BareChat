@@ -67,7 +67,7 @@ void main() {
       'selfDestructBarText': (en.selfDestructBarText('1 hour'), ru.selfDestructBarText('1 час')),
       'chatListRoomRemovedFromFolder': (en.chatListRoomRemovedFromFolder('R'), ru.chatListRoomRemovedFromFolder('R')),
       'chatListRoomMovedToFolder': (en.chatListRoomMovedToFolder('R', 'F'), ru.chatListRoomMovedToFolder('R', 'F')),
-      'selfDestructCopiesMayRemainNote': (en.selfDestructCopiesMayRemainNote, ru.selfDestructCopiesMayRemainNote),
+      'selfDestructCopiesNote': (en.selfDestructCopiesNote, ru.selfDestructCopiesNote),
       'newSpaceExplainer': (en.newSpaceExplainer, ru.newSpaceExplainer),
     };
     for (final e in pairs.entries) {

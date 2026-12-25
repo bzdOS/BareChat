@@ -1631,7 +1631,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "Betiko iluntzen ditu kendu ditzakezun mezu guztiak, gela honen historia osoan, kide guztientzat. Ezin da desegin.",
     "roomSettingsClearLocalCacheConfirm": "Kendu gela honen cacheko mezuak gailu honetan? Ezer ez da ezabatzen zerbitzaritik, eta gela berriro irekitzeak dena berreskuratzen du.",
     "roomSettingsClearLocalTimelineCache": "Garbitu denbora-lerroaren cache lokala",
-    "roomSettingsClearMessagesRequestExplanation": "Kide guztien aplikazioei eskatuko zaie ezabatzeko gela honetan kentzeko baimena duzun mezu bakoitza, gelaren historia OSOAN eta ez kargatutakoan bakarrik. Jada jaso dituztenek kopiak gorde ditzakete. Hau ezin da desegin.",
+    "roomSettingsClearMessagesRequest": "Kide guztien aplikazioei eskatuko zaie ezabatzeko gela honetan kentzeko baimena duzun mezu bakoitza, gelaren historia OSOAN eta ez kargatutakoan bakarrik. Jada jaso dituztenek kopiak gorde ditzakete. Hau ezin da desegin.",
     "roomSettingsClearMessagesQuestion": "Garbitu gela honen mezuak?",
     "roomSettingsClearRoomMessages": "Garbitu gelaren mezuak",
     "roomSettingsClearingRoomMessages": "Gelaren mezuak garbitzen",

@@ -1569,7 +1569,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "Vĩnh viễn xóa nội dung mọi tin nhắn bạn có thể xóa, trong toàn bộ lịch sử phòng, cho mọi thành viên. Không thể hoàn tác.",
     "roomSettingsClearLocalCacheConfirm": "Xóa tin nhắn đã lưu trong bộ nhớ đệm của phòng này trên thiết bị này? Không có gì bị xóa khỏi máy chủ, và mở lại phòng sẽ tải lại mọi thứ.",
     "roomSettingsClearLocalTimelineCache": "Xóa bộ nhớ đệm dòng thời gian cục bộ",
-    "roomSettingsClearMessagesRequestExplanation": "Ứng dụng của mọi thành viên sẽ được yêu cầu xóa từng tin nhắn trong phòng này mà bạn được phép gỡ, trong TOÀN BỘ lịch sử phòng chứ không chỉ phần đã tải. Những ai đã nhận được có thể vẫn giữ bản sao. Không thể hoàn tác thao tác này.",
+    "roomSettingsClearMessagesRequest": "Ứng dụng của mọi thành viên sẽ được yêu cầu xóa từng tin nhắn trong phòng này mà bạn được phép gỡ, trong TOÀN BỘ lịch sử phòng chứ không chỉ phần đã tải. Những ai đã nhận được có thể vẫn giữ bản sao. Không thể hoàn tác thao tác này.",
     "roomSettingsClearMessagesQuestion": "Xóa tin nhắn của phòng này?",
     "roomSettingsClearRoomMessages": "Xóa tin nhắn phòng",
     "roomSettingsClearingRoomMessages": "Đang xóa tin nhắn phòng",

@@ -525,11 +525,8 @@ class BCSelfDestructBar extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Tooltip(
-              message: l10n?.selfDestructCopiesMayRemainNote ??
-                  'No guarantee: BareChat hides the message when the timer ends '
-                      'and asks the server to delete it if you have this chat '
-                      'open then or open it later. Copies may remain, and other '
-                      'apps may keep showing it.',
+              message: l10n?.selfDestructCopiesNote ??
+                  'No guarantee: copies of the message may remain.',
               child: Text(
                 l10n?.selfDestructBarText(selfDestructDurationLabel(duration, l10n)) ??
                     'Self-destruct: disappears ${selfDestructDurationLabel(duration)} after sending',

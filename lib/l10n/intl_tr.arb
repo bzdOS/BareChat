@@ -1618,7 +1618,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "Kaldırabileceğiniz her mesajı, bu odanın tüm geçmişi boyunca, her üye için kalıcı olarak düzenler. Geri alınamaz.",
     "roomSettingsClearLocalCacheConfirm": "Bu odanın önbelleğe alınmış mesajları bu aygıttan kaldırılsın mı? Sunucudan hiçbir şey silinmez ve odayı yeniden açmak her şeyi yeniden getirir.",
     "roomSettingsClearLocalTimelineCache": "Yerel zaman çizelgesi önbelleğini temizle",
-    "roomSettingsClearMessagesRequestExplanation": "Tüm üyelerin uygulamalarından, bu odada kaldırma izniniz olan her mesajı yalnızca yüklü kısımda değil, odanın TÜM geçmişinde silmesi istenir. Onları zaten almış olanlarda kopyalar kalabilir. Bu işlem geri alınamaz.",
+    "roomSettingsClearMessagesRequest": "Tüm üyelerin uygulamalarından, bu odada kaldırma izniniz olan her mesajı yalnızca yüklü kısımda değil, odanın TÜM geçmişinde silmesi istenir. Onları zaten almış olanlarda kopyalar kalabilir. Bu işlem geri alınamaz.",
     "roomSettingsClearMessagesQuestion": "Bu odanın mesajları temizlensin mi?",
     "roomSettingsClearRoomMessages": "Oda mesajlarını temizle",
     "roomSettingsClearingRoomMessages": "Oda mesajları temizleniyor",

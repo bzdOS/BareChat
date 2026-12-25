@@ -1617,7 +1617,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "이 방의 전체 기록에서 삭제할 수 있는 모든 메시지를 모든 멤버에 대해 영구적으로 삭제해요. 되돌릴 수 없어요.",
     "roomSettingsClearLocalCacheConfirm": "이 기기에서 이 방의 캐시된 메시지를 제거할까요? 서버에서는 아무것도 삭제되지 않으며, 방을 다시 열면 모두 다시 불러와요.",
     "roomSettingsClearLocalTimelineCache": "로컬 타임라인 캐시 지우기",
-    "roomSettingsClearMessagesRequestExplanation": "이 방에서 삭제 권한이 있는 모든 메시지를, 불러온 부분만이 아니라 방의 전체 기록에서 삭제하도록 모든 구성원의 앱에 요청합니다. 이미 받은 사람에게는 사본이 남을 수 있습니다. 되돌릴 수 없습니다.",
+    "roomSettingsClearMessagesRequest": "이 방에서 삭제 권한이 있는 모든 메시지를, 불러온 부분만이 아니라 방의 전체 기록에서 삭제하도록 모든 구성원의 앱에 요청합니다. 이미 받은 사람에게는 사본이 남을 수 있습니다. 되돌릴 수 없습니다.",
     "roomSettingsClearMessagesQuestion": "이 방의 메시지를 지울까요?",
     "roomSettingsClearRoomMessages": "방 메시지 지우기",
     "roomSettingsClearingRoomMessages": "방 메시지를 지우는 중",

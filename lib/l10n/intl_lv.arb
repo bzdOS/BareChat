@@ -1623,7 +1623,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "Neatgriezeniski rediģē katru ziņu, ko Tu vari noņemt, visā šīs istabas vēsturē, visiem dalībniekiem. Nevar atsaukt.",
     "roomSettingsClearLocalCacheConfirm": "Noņemt šīs istabas kešatmiņā saglabātās ziņas no šīs ierīces? No servera nekas netiek dzēsts, un istabas atkārtota atvēršana no jauna ielādē visu.",
     "roomSettingsClearLocalTimelineCache": "Notīrīt lokālo laika skalas kešatmiņu",
-    "roomSettingsClearMessagesRequestExplanation": "Visu dalībnieku lietotnēm tiks lūgts izdzēst katru šīs istabas ziņu, ko jums ir atļauts noņemt, VISĀ istabas vēsturē, ne tikai ielādētajā daļā. Tiem, kas tās jau saņēmuši, var palikt kopijas. Šo darbību nevar atsaukt.",
+    "roomSettingsClearMessagesRequest": "Visu dalībnieku lietotnēm tiks lūgts izdzēst katru šīs istabas ziņu, ko jums ir atļauts noņemt, VISĀ istabas vēsturē, ne tikai ielādētajā daļā. Tiem, kas tās jau saņēmuši, var palikt kopijas. Šo darbību nevar atsaukt.",
     "roomSettingsClearMessagesQuestion": "Notīrīt šīs istabas ziņas?",
     "roomSettingsClearRoomMessages": "Notīrīt istabas ziņas",
     "roomSettingsClearingRoomMessages": "Notīra istabas ziņas",

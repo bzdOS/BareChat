@@ -1567,7 +1567,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "永久刪除你可以剷走嘅每個訊息內容，涉及呢間房成個歷史記錄，對每個成員都係。做咗就返唔到轉頭。",
     "roomSettingsClearLocalCacheConfirm": "喺呢部裝置度清咗呢間房快取咗嘅訊息？Server度乜嘢都唔會刪除，重開間房會全部重新攞返。",
     "roomSettingsClearLocalTimelineCache": "清本機時間軸快取",
-    "roomSettingsClearMessagesRequestExplanation": "系統會要求所有成員嘅應用程式刪除呢個聊天室入面你有權移除嘅每一個訊息，範圍係聊天室嘅全部紀錄，唔止已載入嘅部分。已經收到嘅人可能仍然保留副本。呢個動作無法復原。",
+    "roomSettingsClearMessagesRequest": "系統會要求所有成員嘅應用程式刪除呢個聊天室入面你有權移除嘅每一個訊息，範圍係聊天室嘅全部紀錄，唔止已載入嘅部分。已經收到嘅人可能仍然保留副本。呢個動作無法復原。",
     "roomSettingsClearMessagesQuestion": "清呢間房嘅訊息？",
     "roomSettingsClearRoomMessages": "清房訊息",
     "roomSettingsClearingRoomMessages": "清緊房訊息",

@@ -1708,7 +1708,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "Redige permanentemente cata message que tu pote remover, trans tote le historia complete de iste sala, pro cata membro. Non pote esser disfacite.",
     "roomSettingsClearLocalCacheConfirm": "Remover le messages in cache de iste sala in iste apparato? Nihil es delite del servitor, e reaperir le sala recarga toto.",
     "roomSettingsClearLocalTimelineCache": "Rader le cache local del chronologia",
-    "roomSettingsClearMessagesRequestExplanation": "Isto demanda al applicationes de tote le membros de deler cata message de iste sala que vos ha le permission de remover, in TOTE le historia del sala e non solo in le parte cargate. Qui los ha jam recipite pote conservar copias. Isto non pote esser disfacite.",
+    "roomSettingsClearMessagesRequest": "Isto demanda al applicationes de tote le membros de deler cata message de iste sala que vos ha le permission de remover, in TOTE le historia del sala e non solo in le parte cargate. Qui los ha jam recipite pote conservar copias. Isto non pote esser disfacite.",
     "roomSettingsClearMessagesQuestion": "Rader le messages de iste sala?",
     "roomSettingsClearRoomMessages": "Rader messages del sala",
     "roomSettingsClearingRoomMessages": "Radente messages del sala",

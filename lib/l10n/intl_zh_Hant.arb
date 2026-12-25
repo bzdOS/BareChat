@@ -1618,7 +1618,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "永久刪除您有權移除的每則訊息，涵蓋此聊天室的完整歷史紀錄，適用於每位成員，此操作無法復原。",
     "roomSettingsClearLocalCacheConfirm": "要在此裝置上移除此聊天室的快取訊息嗎？伺服器上不會刪除任何內容，重新開啟聊天室會重新擷取全部內容。",
     "roomSettingsClearLocalTimelineCache": "清除本機時間軸快取",
-    "roomSettingsClearMessagesRequestExplanation": "系統會要求所有成員的應用程式刪除此聊天室中你有權移除的每一則訊息，範圍是聊天室的全部紀錄，而不僅是已載入的部分。已經收到的人可能仍保留副本。此操作無法復原。",
+    "roomSettingsClearMessagesRequest": "系統會要求所有成員的應用程式刪除此聊天室中你有權移除的每一則訊息，範圍是聊天室的全部紀錄，而不僅是已載入的部分。已經收到的人可能仍保留副本。此操作無法復原。",
     "roomSettingsClearMessagesQuestion": "要清除此聊天室的訊息嗎？",
     "roomSettingsClearRoomMessages": "清除聊天室訊息",
     "roomSettingsClearingRoomMessages": "正在清除聊天室訊息",

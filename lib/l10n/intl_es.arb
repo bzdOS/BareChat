@@ -1627,7 +1627,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "Redacta permanentemente cada mensaje que puedas eliminar, en todo el historial de esta sala, para todos los miembros. No se puede deshacer.",
     "roomSettingsClearLocalCacheConfirm": "¿Quitar los mensajes en caché de esta sala en este dispositivo? No se elimina nada del servidor, y al volver a abrir la sala se recupera todo de nuevo.",
     "roomSettingsClearLocalTimelineCache": "Borrar caché local de la línea de tiempo",
-    "roomSettingsClearMessagesRequestExplanation": "Se pedirá a las aplicaciones de todos los miembros que eliminen cada mensaje de esta sala que tengas permiso para quitar, en TODO el historial de la sala y no solo en lo cargado. Quienes ya los hayan recibido pueden conservar copias. Esto no se puede deshacer.",
+    "roomSettingsClearMessagesRequest": "Se pedirá a las aplicaciones de todos los miembros que eliminen cada mensaje de esta sala que tengas permiso para quitar, en TODO el historial de la sala y no solo en lo cargado. Quienes ya los hayan recibido pueden conservar copias. Esto no se puede deshacer.",
     "roomSettingsClearMessagesQuestion": "¿Borrar los mensajes de esta sala?",
     "roomSettingsClearRoomMessages": "Borrar mensajes de la sala",
     "roomSettingsClearingRoomMessages": "Borrando mensajes de la sala",

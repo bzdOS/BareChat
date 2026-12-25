@@ -131,7 +131,7 @@ class _TypeToConfirmDialogState extends State<_TypeToConfirmDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(l10n.roomSettingsClearMessagesRequestExplanation),
+          Text(l10n.roomSettingsClearMessagesRequest),
           const SizedBox(height: 16),
           Text.rich(
             TextSpan(

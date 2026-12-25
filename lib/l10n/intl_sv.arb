@@ -1620,7 +1620,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "Redigerar permanent bort varje meddelande du kan ta bort, genom hela rummets historik, för alla medlemmar. Kan inte ångras.",
     "roomSettingsClearLocalCacheConfirm": "Ta bort det här rummets cachade meddelanden på den här enheten? Inget raderas från servern, och att öppna rummet igen hämtar allt på nytt.",
     "roomSettingsClearLocalTimelineCache": "Rensa lokal tidslinjecache",
-    "roomSettingsClearMessagesRequestExplanation": "Alla medlemmars appar ombeds radera varje meddelande i det här rummet som du får ta bort, i HELA rummets historik och inte bara det inlästa. De som redan har fått dem kan behålla kopior. Detta kan inte ångras.",
+    "roomSettingsClearMessagesRequest": "Alla medlemmars appar ombeds radera varje meddelande i det här rummet som du får ta bort, i HELA rummets historik och inte bara det inlästa. De som redan har fått dem kan behålla kopior. Detta kan inte ångras.",
     "roomSettingsClearMessagesQuestion": "Rensa det här rummets meddelanden?",
     "roomSettingsClearRoomMessages": "Rensa rummets meddelanden",
     "roomSettingsClearingRoomMessages": "Rensar rummets meddelanden",

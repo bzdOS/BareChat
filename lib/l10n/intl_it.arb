@@ -1618,7 +1618,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "Rimuove permanentemente ogni messaggio che puoi rimuovere, in tutta la cronologia completa di questa stanza, per ogni membro. Non può essere annullato.",
     "roomSettingsClearLocalCacheConfirm": "Rimuovere i messaggi memorizzati nella cache di questa stanza su questo dispositivo? Nulla viene eliminato dal server, e riaprire la stanza recupera nuovamente tutto.",
     "roomSettingsClearLocalTimelineCache": "Cancella cache locale della cronologia",
-    "roomSettingsClearMessagesRequestExplanation": "Verrà chiesto alle app di tutti i membri di eliminare ogni messaggio di questa stanza che hai il permesso di rimuovere, in TUTTA la cronologia della stanza e non solo in quella caricata. Chi li ha già ricevuti potrebbe conservarne copie. L'azione non può essere annullata.",
+    "roomSettingsClearMessagesRequest": "Verrà chiesto alle app di tutti i membri di eliminare ogni messaggio di questa stanza che hai il permesso di rimuovere, in TUTTA la cronologia della stanza e non solo in quella caricata. Chi li ha già ricevuti potrebbe conservarne copie. L'azione non può essere annullata.",
     "roomSettingsClearMessagesQuestion": "Cancellare i messaggi di questa stanza?",
     "roomSettingsClearRoomMessages": "Cancella messaggi della stanza",
     "roomSettingsClearingRoomMessages": "Cancellazione dei messaggi della stanza in corso",

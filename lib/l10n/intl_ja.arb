@@ -1590,7 +1590,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "このルームの全履歴にわたり、削除可能なすべてのメッセージを全メンバーに対して恒久的に削除します。元に戻せません。",
     "roomSettingsClearLocalCacheConfirm": "このデバイス上のこのルームのキャッシュされたメッセージを削除しますか？サーバーからは何も削除されず、ルームを再度開くとすべて再取得されます。",
     "roomSettingsClearLocalTimelineCache": "ローカルのタイムラインキャッシュを消去",
-    "roomSettingsClearMessagesRequestExplanation": "このルームで削除する権限があるすべてのメッセージについて、読み込み済みの分だけでなくルームの全履歴を対象に、全メンバーのアプリへ削除を依頼します。すでに受信した人の手元にはコピーが残る場合があります。この操作は元に戻せません。",
+    "roomSettingsClearMessagesRequest": "このルームで削除する権限があるすべてのメッセージについて、読み込み済みの分だけでなくルームの全履歴を対象に、全メンバーのアプリへ削除を依頼します。すでに受信した人の手元にはコピーが残る場合があります。この操作は元に戻せません。",
     "roomSettingsClearMessagesQuestion": "このルームのメッセージを消去しますか？",
     "roomSettingsClearRoomMessages": "ルームのメッセージを消去",
     "roomSettingsClearingRoomMessages": "ルームのメッセージを消去中",

@@ -1620,7 +1620,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "Visam laikui pašalina visas žinutes, kurias galite pašalinti, visoje šio kambario istorijoje, visiems nariams. To atšaukti negalima.",
     "roomSettingsClearLocalCacheConfirm": "Pašalinti šio kambario podėlyje esančias žinutes šiame įrenginyje? Iš serverio nieko neištrinama, o iš naujo atvėrus kambarį viskas parsiunčiama iš naujo.",
     "roomSettingsClearLocalTimelineCache": "Išvalyti vietinį laiko juostos podėlį",
-    "roomSettingsClearMessagesRequestExplanation": "Visų narių programų bus paprašyta ištrinti kiekvieną šio kambario žinutę, kurią turite teisę pašalinti, per VISĄ kambario istoriją, ne tik įkeltą dalį. Tiems, kurie jas jau gavo, gali likti kopijos. Šio veiksmo atšaukti negalima.",
+    "roomSettingsClearMessagesRequest": "Visų narių programų bus paprašyta ištrinti kiekvieną šio kambario žinutę, kurią turite teisę pašalinti, per VISĄ kambario istoriją, ne tik įkeltą dalį. Tiems, kurie jas jau gavo, gali likti kopijos. Šio veiksmo atšaukti negalima.",
     "roomSettingsClearMessagesQuestion": "Išvalyti šio kambario žinutes?",
     "roomSettingsClearRoomMessages": "Išvalyti kambario žinutes",
     "roomSettingsClearingRoomMessages": "Valomos kambario žinutės",

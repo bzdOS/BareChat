@@ -1618,7 +1618,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "يحرّر بشكل دائم كل رسالة يمكنك إزالتها، عبر السجل الكامل لهذه الغرفة، لكل عضو. لا يمكن التراجع عنه.",
     "roomSettingsClearLocalCacheConfirm": "إزالة الرسائل المخزّنة مؤقتًا لهذه الغرفة على هذا الجهاز؟ لا يُحذف شيء من الخادم، وإعادة فتح الغرفة تُعيد جلب كل شيء.",
     "roomSettingsClearLocalTimelineCache": "مسح ذاكرة التخزين المؤقت المحلية للخط الزمني",
-    "roomSettingsClearMessagesRequestExplanation": "سيُطلب من تطبيقات جميع الأعضاء حذف كل رسالة في هذه الغرفة لديك صلاحية إزالتها، عبر سجل الغرفة بأكمله وليس المحمّل حاليًا فقط. قد يحتفظ من استلمها بالفعل بنسخ منها. لا يمكن التراجع عن هذا.",
+    "roomSettingsClearMessagesRequest": "سيُطلب من تطبيقات جميع الأعضاء حذف كل رسالة في هذه الغرفة لديك صلاحية إزالتها، عبر سجل الغرفة بأكمله وليس المحمّل حاليًا فقط. قد يحتفظ من استلمها بالفعل بنسخ منها. لا يمكن التراجع عن هذا.",
     "roomSettingsClearMessagesQuestion": "مسح رسائل هذه الغرفة؟",
     "roomSettingsClearRoomMessages": "مسح رسائل الغرفة",
     "roomSettingsClearingRoomMessages": "يمسح رسائل الغرفة",

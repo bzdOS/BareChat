@@ -1566,7 +1566,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "Permanenteng ire-redact ang bawat mensaheng maaari mong tanggalin, sa buong history ng room na ito, para sa bawat miyembro. Hindi na maibabalik.",
     "roomSettingsClearLocalCacheConfirm": "Tatanggalin ba ang cached na mga mensahe ng room na ito sa device na ito? Walang mabubura sa server, at bubuksan ulit ang lahat kapag muling binuksan ang room.",
     "roomSettingsClearLocalTimelineCache": "I-clear ang lokal na cache ng timeline",
-    "roomSettingsClearMessagesRequestExplanation": "Hihilingin sa app ng bawat miyembro na burahin ang bawat mensahe sa room na ito na may pahintulot kang alisin, sa BUONG kasaysayan ng room at hindi lang sa na-load. Ang mga nakatanggap na ay maaaring may maiwang mga kopya. Hindi na ito mababawi.",
+    "roomSettingsClearMessagesRequest": "Hihilingin sa app ng bawat miyembro na burahin ang bawat mensahe sa room na ito na may pahintulot kang alisin, sa BUONG kasaysayan ng room at hindi lang sa na-load. Ang mga nakatanggap na ay maaaring may maiwang mga kopya. Hindi na ito mababawi.",
     "roomSettingsClearMessagesQuestion": "I-clear ba ang mga mensahe ng room na ito?",
     "roomSettingsClearRoomMessages": "I-clear ang mga mensahe ng room",
     "roomSettingsClearingRoomMessages": "Kine-clear ang mga mensahe ng room",

@@ -1640,7 +1640,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "Redigiert dauerhaft jede Nachricht, die du entfernen kannst, über den gesamten Verlauf dieses Raums, für jedes Mitglied. Kann nicht rückgängig gemacht werden.",
     "roomSettingsClearLocalCacheConfirm": "Zwischengespeicherte Nachrichten dieses Raums auf diesem Gerät entfernen? Nichts wird vom Server gelöscht, und erneutes Öffnen des Raums ruft alles neu ab.",
     "roomSettingsClearLocalTimelineCache": "Lokalen Verlauf-Cache leeren",
-    "roomSettingsClearMessagesRequestExplanation": "Die Apps aller Mitglieder werden gebeten, jede Nachricht in diesem Raum zu löschen, die du entfernen darfst — im GESAMTEN Verlauf des Raums, nicht nur im geladenen Teil. Wer sie bereits erhalten hat, kann Kopien behalten. Dies kann nicht rückgängig gemacht werden.",
+    "roomSettingsClearMessagesRequest": "Die Apps aller Mitglieder werden gebeten, jede Nachricht in diesem Raum zu löschen, die du entfernen darfst — im GESAMTEN Verlauf des Raums, nicht nur im geladenen Teil. Wer sie bereits erhalten hat, kann Kopien behalten. Dies kann nicht rückgängig gemacht werden.",
     "roomSettingsClearMessagesQuestion": "Nachrichten dieses Raums löschen?",
     "roomSettingsClearRoomMessages": "Raumnachrichten löschen",
     "roomSettingsClearingRoomMessages": "Raumnachrichten werden gelöscht",

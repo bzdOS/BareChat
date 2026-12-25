@@ -1620,7 +1620,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "Trvale smaže každou zprávu, kterou můžete odstranit, napříč celou historií této místnosti, pro všechny členy. Nelze vzít zpět.",
     "roomSettingsClearLocalCacheConfirm": "Odebrat mezipaměť zpráv této místnosti na tomto zařízení? Ze serveru se nic nesmaže a opětovné otevření místnosti vše znovu načte.",
     "roomSettingsClearLocalTimelineCache": "Vymazat místní mezipaměť časové osy",
-    "roomSettingsClearMessagesRequestExplanation": "Aplikace všech členů budou požádány, aby smazaly každou zprávu v této místnosti, kterou máte oprávnění odstranit, v CELÉ historii místnosti, nejen v načtené části. Kdo je už dostal, může si ponechat kopie. Tuto akci nelze vrátit zpět.",
+    "roomSettingsClearMessagesRequest": "Aplikace všech členů budou požádány, aby smazaly každou zprávu v této místnosti, kterou máte oprávnění odstranit, v CELÉ historii místnosti, nejen v načtené části. Kdo je už dostal, může si ponechat kopie. Tuto akci nelze vrátit zpět.",
     "roomSettingsClearMessagesQuestion": "Vymazat zprávy této místnosti?",
     "roomSettingsClearRoomMessages": "Vymazat zprávy místnosti",
     "roomSettingsClearingRoomMessages": "Mažu zprávy místnosti",

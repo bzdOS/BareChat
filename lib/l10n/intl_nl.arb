@@ -1639,7 +1639,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "Redigeert permanent elk bericht dat je kunt verwijderen, over de volledige geschiedenis van deze chat, voor elk lid. Kan niet ongedaan worden gemaakt.",
     "roomSettingsClearLocalCacheConfirm": "Gecachte berichten van deze chat op dit apparaat verwijderen? Er wordt niets van de server verwijderd, en het heropenen van de chat haalt alles opnieuw op.",
     "roomSettingsClearLocalTimelineCache": "Lokale tijdlijncache wissen",
-    "roomSettingsClearMessagesRequestExplanation": "De apps van alle leden wordt gevraagd elk bericht in deze kamer te verwijderen dat jij mag verwijderen, in de HELE geschiedenis van de kamer en niet alleen het geladen deel. Wie ze al heeft ontvangen, kan kopieën houden. Dit kan niet ongedaan worden gemaakt.",
+    "roomSettingsClearMessagesRequest": "De apps van alle leden wordt gevraagd elk bericht in deze kamer te verwijderen dat jij mag verwijderen, in de HELE geschiedenis van de kamer en niet alleen het geladen deel. Wie ze al heeft ontvangen, kan kopieën houden. Dit kan niet ongedaan worden gemaakt.",
     "roomSettingsClearMessagesQuestion": "Berichten van deze chat wissen?",
     "roomSettingsClearRoomMessages": "Chatberichten wissen",
     "roomSettingsClearingRoomMessages": "Chatberichten worden gewist",

@@ -1640,7 +1640,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "永久编辑你可以移除的每一条消息，涉及此房间的全部历史记录，对每位成员生效。无法撤销。",
     "roomSettingsClearLocalCacheConfirm": "移除此设备上此房间的缓存消息？服务器上不会删除任何内容，重新打开房间会重新获取所有内容。",
     "roomSettingsClearLocalTimelineCache": "清除本地时间线缓存",
-    "roomSettingsClearMessagesRequestExplanation": "系统会要求所有成员的应用删除此房间中你有权移除的每一条消息，范围是房间的全部历史记录，而不仅是已加载的部分。已经收到的人可能仍保留副本。此操作无法撤销。",
+    "roomSettingsClearMessagesRequest": "系统会要求所有成员的应用删除此房间中你有权移除的每一条消息，范围是房间的全部历史记录，而不仅是已加载的部分。已经收到的人可能仍保留副本。此操作无法撤销。",
     "roomSettingsClearMessagesQuestion": "清除此房间的消息？",
     "roomSettingsClearRoomMessages": "清除房间消息",
     "roomSettingsClearingRoomMessages": "正在清除房间消息",

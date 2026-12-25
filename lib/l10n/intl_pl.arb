@@ -1640,7 +1640,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "Trwale redaguje każdą wiadomość, którą możesz usunąć, w całej historii tego pokoju, dla każdego członka. Nie można cofnąć.",
     "roomSettingsClearLocalCacheConfirm": "Usunąć zapisane w pamięci podręcznej wiadomości tego pokoju na tym urządzeniu? Nic nie zostanie usunięte z serwera, a ponowne otwarcie pokoju pobierze wszystko ponownie.",
     "roomSettingsClearLocalTimelineCache": "Wyczyść lokalną pamięć podręczną osi czasu",
-    "roomSettingsClearMessagesRequestExplanation": "Aplikacje wszystkich członków zostaną poproszone o usunięcie każdej wiadomości w tym pokoju, którą masz prawo usunąć, z CAŁEJ historii pokoju, nie tylko z wczytanej części. Osoby, które już je otrzymały, mogą zachować kopie. Tego nie można cofnąć.",
+    "roomSettingsClearMessagesRequest": "Aplikacje wszystkich członków zostaną poproszone o usunięcie każdej wiadomości w tym pokoju, którą masz prawo usunąć, z CAŁEJ historii pokoju, nie tylko z wczytanej części. Osoby, które już je otrzymały, mogą zachować kopie. Tego nie można cofnąć.",
     "roomSettingsClearMessagesQuestion": "Wyczyścić wiadomości tego pokoju?",
     "roomSettingsClearRoomMessages": "Wyczyść wiadomości pokoju",
     "roomSettingsClearingRoomMessages": "Czyszczenie wiadomości pokoju",

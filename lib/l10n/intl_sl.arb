@@ -1567,7 +1567,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "Trajno redigira vsako sporočilo, ki ga lahko odstraniš, v celotni zgodovini te sobe, za vse člane. Tega ni mogoče razveljaviti.",
     "roomSettingsClearLocalCacheConfirm": "Odstranim predpomnjena sporočila te sobe na tej napravi? Nič se ne izbriše s strežnika, ponovno odpiranje sobe pa vse znova pridobi.",
     "roomSettingsClearLocalTimelineCache": "Počisti lokalni predpomnilnik časovnice",
-    "roomSettingsClearMessagesRequestExplanation": "Aplikacije vseh članov bodo naprošene, naj izbrišejo vsako sporočilo v tej sobi, ki ga smete odstraniti, v CELOTNI zgodovini sobe, ne le v naloženem delu. Tistim, ki so jih že prejeli, lahko ostanejo kopije. Tega ni mogoče razveljaviti.",
+    "roomSettingsClearMessagesRequest": "Aplikacije vseh članov bodo naprošene, naj izbrišejo vsako sporočilo v tej sobi, ki ga smete odstraniti, v CELOTNI zgodovini sobe, ne le v naloženem delu. Tistim, ki so jih že prejeli, lahko ostanejo kopije. Tega ni mogoče razveljaviti.",
     "roomSettingsClearMessagesQuestion": "Počistim sporočila te sobe?",
     "roomSettingsClearRoomMessages": "Počisti sporočila sobe",
     "roomSettingsClearingRoomMessages": "Čiščenje sporočil sobe",

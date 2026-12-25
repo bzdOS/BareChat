@@ -1640,7 +1640,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "Rédige définitivement chaque message que vous pouvez retirer, sur tout l'historique de ce salon, pour chaque membre. Ne peut pas être annulé.",
     "roomSettingsClearLocalCacheConfirm": "Retirer les messages en cache de ce salon sur cet appareil ? Rien n'est supprimé du serveur, et rouvrir le salon récupère à nouveau tout.",
     "roomSettingsClearLocalTimelineCache": "Vider le cache local de la chronologie",
-    "roomSettingsClearMessagesRequestExplanation": "Les applications de tous les membres recevront la demande de supprimer chaque message de ce salon que vous avez le droit de retirer, dans TOUT l'historique du salon et pas seulement la partie chargée. Ceux qui les ont déjà reçus peuvent en garder des copies. Cette action est irréversible.",
+    "roomSettingsClearMessagesRequest": "Les applications de tous les membres recevront la demande de supprimer chaque message de ce salon que vous avez le droit de retirer, dans TOUT l'historique du salon et pas seulement la partie chargée. Ceux qui les ont déjà reçus peuvent en garder des copies. Cette action est irréversible.",
     "roomSettingsClearMessagesQuestion": "Effacer les messages de ce salon ?",
     "roomSettingsClearRoomMessages": "Effacer les messages du salon",
     "roomSettingsClearingRoomMessages": "Effacement des messages du salon",

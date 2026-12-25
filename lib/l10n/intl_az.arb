@@ -1180,7 +1180,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "Silə biləcəyiniz hər mesajı bu otağın tam tarixçəsi boyunca, hər üzv üçün daimi olaraq redaktə edir. Geri qaytarıla bilməz.",
     "roomSettingsClearLocalCacheConfirm": "Bu otağın bu cihazdakı keşlənmiş mesajları silinsin? Serverdən heç nə silinmir, otağı yenidən açmaq hər şeyi yenidən gətirir.",
     "roomSettingsClearLocalTimelineCache": "Yerli zaman xətti keşini təmizlə",
-    "roomSettingsClearMessagesRequestExplanation": "Bütün üzvlərin tətbiqlərindən bu otaqda silməyə icazəniz olan hər mesajı silmək xahiş ediləcək — yalnız yüklənmiş hissədə deyil, otağın BÜTÜN tarixçəsi üzrə. Mesajları artıq alanlarda nüsxələr qala bilər. Bunu geri qaytarmaq olmur.",
+    "roomSettingsClearMessagesRequest": "Bütün üzvlərin tətbiqlərindən bu otaqda silməyə icazəniz olan hər mesajı silmək xahiş ediləcək — yalnız yüklənmiş hissədə deyil, otağın BÜTÜN tarixçəsi üzrə. Mesajları artıq alanlarda nüsxələr qala bilər. Bunu geri qaytarmaq olmur.",
     "roomSettingsClearMessagesQuestion": "Bu otağın mesajları təmizlənsin?",
     "roomSettingsClearRoomMessages": "Otaq mesajlarını təmizlə",
     "roomSettingsClearingRoomMessages": "Otaq mesajları təmizlənir",

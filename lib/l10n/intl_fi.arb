@@ -1618,7 +1618,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "Poistaa pysyvästi jokaisen viestin, jonka voit poistaa, koko huoneen historiasta jokaiselta jäseneltä. Ei voida kumota.",
     "roomSettingsClearLocalCacheConfirm": "Poistetaanko tämän huoneen välimuistissa olevat viestit tältä laitteelta? Mitään ei poisteta palvelimelta, ja huoneen avaaminen uudelleen hakee kaiken uudestaan.",
     "roomSettingsClearLocalTimelineCache": "Tyhjennä paikallinen aikajanan välimuisti",
-    "roomSettingsClearMessagesRequestExplanation": "Kaikkien jäsenten sovelluksia pyydetään poistamaan jokainen tämän huoneen viesti, jonka saat poistaa, huoneen KOKO historiasta eikä vain ladatusta osasta. Ne jo saaneille voi jäädä kopioita. Tätä ei voi kumota.",
+    "roomSettingsClearMessagesRequest": "Kaikkien jäsenten sovelluksia pyydetään poistamaan jokainen tämän huoneen viesti, jonka saat poistaa, huoneen KOKO historiasta eikä vain ladatusta osasta. Ne jo saaneille voi jäädä kopioita. Tätä ei voi kumota.",
     "roomSettingsClearMessagesQuestion": "Tyhjennetäänkö tämän huoneen viestit?",
     "roomSettingsClearRoomMessages": "Tyhjennä huoneen viestit",
     "roomSettingsClearingRoomMessages": "Tyhjennetään huoneen viestejä",

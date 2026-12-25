@@ -1640,7 +1640,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "Kustutab jäädavalt iga sõnumi, mida saad eemaldada, kogu selle jututoa ajaloos, iga liikme jaoks. Seda ei saa tagasi võtta.",
     "roomSettingsClearLocalCacheConfirm": "Kas eemaldada selle jututoa puhverdatud sõnumid sellel seadmel? Serverist midagi ei kustutata ja jututoa uuesti avamine toob kõik uuesti alla.",
     "roomSettingsClearLocalTimelineCache": "Tühjenda kohalik ajajoone puhver",
-    "roomSettingsClearMessagesRequestExplanation": "Kõigi liikmete rakendustel palutakse kustutada iga selle jututoa sõnum, mida sul on õigus eemaldada, KOGU jututoa ajaloo ulatuses, mitte ainult laaditud osas. Kes on need juba saanud, võib koopiad alles jätta. Seda ei saa tagasi võtta.",
+    "roomSettingsClearMessagesRequest": "Kõigi liikmete rakendustel palutakse kustutada iga selle jututoa sõnum, mida sul on õigus eemaldada, KOGU jututoa ajaloo ulatuses, mitte ainult laaditud osas. Kes on need juba saanud, võib koopiad alles jätta. Seda ei saa tagasi võtta.",
     "roomSettingsClearMessagesQuestion": "Kas tühjendada selle jututoa sõnumid?",
     "roomSettingsClearRoomMessages": "Tühjenda jututoa sõnumid",
     "roomSettingsClearingRoomMessages": "Jututoa sõnumite tühjendamine",

@@ -1624,7 +1624,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "Redigerer permanent alle meldinger du kan fjerne, på tvers av rommets fulle historikk, for alle medlemmer. Kan ikke angres.",
     "roomSettingsClearLocalCacheConfirm": "Fjerne dette rommets mellomlagrede meldinger på denne enheten? Ingenting slettes fra serveren, og å åpne rommet på nytt henter alt igjen.",
     "roomSettingsClearLocalTimelineCache": "Tøm lokal tidslinjecache",
-    "roomSettingsClearMessagesRequestExplanation": "Appene til alle medlemmene blir bedt om å slette hver melding i dette rommet som du har lov til å fjerne, i HELE rommets historikk og ikke bare det som er lastet inn. De som allerede har mottatt dem, kan beholde kopier. Dette kan ikke angres.",
+    "roomSettingsClearMessagesRequest": "Appene til alle medlemmene blir bedt om å slette hver melding i dette rommet som du har lov til å fjerne, i HELE rommets historikk og ikke bare det som er lastet inn. De som allerede har mottatt dem, kan beholde kopier. Dette kan ikke angres.",
     "roomSettingsClearMessagesQuestion": "Tømme dette rommets meldinger?",
     "roomSettingsClearRoomMessages": "Tøm romets meldinger",
     "roomSettingsClearingRoomMessages": "Tømmer romets meldinger",

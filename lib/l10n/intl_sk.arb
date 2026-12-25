@@ -1591,7 +1591,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "Natrvalo zredaguje každú správu, ktorú môžete odstrániť, v rámci celej histórie tejto miestnosti, pre všetkých členov. Nedá sa vrátiť späť.",
     "roomSettingsClearLocalCacheConfirm": "Odstrániť uložené správy tejto miestnosti na tomto zariadení? Zo servera sa nič neodstráni a opätovné otvorenie miestnosti všetko znova načíta.",
     "roomSettingsClearLocalTimelineCache": "Vymazať lokálnu vyrovnávaciu pamäť časovej osi",
-    "roomSettingsClearMessagesRequestExplanation": "Aplikácie všetkých členov budú požiadané, aby vymazali každú správu v tejto miestnosti, ktorú máte oprávnenie odstrániť, v CELEJ histórii miestnosti, nielen v načítanej časti. Kto ich už dostal, môže si ponechať kópie. Toto sa nedá vrátiť späť.",
+    "roomSettingsClearMessagesRequest": "Aplikácie všetkých členov budú požiadané, aby vymazali každú správu v tejto miestnosti, ktorú máte oprávnenie odstrániť, v CELEJ histórii miestnosti, nielen v načítanej časti. Kto ich už dostal, môže si ponechať kópie. Toto sa nedá vrátiť späť.",
     "roomSettingsClearMessagesQuestion": "Vymazať správy tejto miestnosti?",
     "roomSettingsClearRoomMessages": "Vymazať správy miestnosti",
     "roomSettingsClearingRoomMessages": "Vymazávajú sa správy miestnosti",

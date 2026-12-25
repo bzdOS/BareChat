@@ -1619,7 +1619,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "Véglegesen redigálja minden eltávolítható üzenetet, ennek a szobának a teljes előzményében, minden tag számára. Nem vonható vissza.",
     "roomSettingsClearLocalCacheConfirm": "Eltávolítja ennek a szobának a gyorsítótárazott üzeneteit ezen az eszközön? Semmi sem törlődik a kiszolgálóról, és a szoba újranyitása mindent újra lekér.",
     "roomSettingsClearLocalTimelineCache": "Helyi idővonal-gyorsítótár törlése",
-    "roomSettingsClearMessagesRequestExplanation": "Az összes tag alkalmazását megkérjük, hogy törölje a szoba minden olyan üzenetét, amelyet jogosult vagy eltávolítani, a szoba TELJES előzményeiben, nem csak a betöltött részben. Aki már megkapta őket, annál maradhatnak másolatok. Ez nem vonható vissza.",
+    "roomSettingsClearMessagesRequest": "Az összes tag alkalmazását megkérjük, hogy törölje a szoba minden olyan üzenetét, amelyet jogosult vagy eltávolítani, a szoba TELJES előzményeiben, nem csak a betöltött részben. Aki már megkapta őket, annál maradhatnak másolatok. Ez nem vonható vissza.",
     "roomSettingsClearMessagesQuestion": "Törli ennek a szobának az üzeneteit?",
     "roomSettingsClearRoomMessages": "Szoba üzeneteinek törlése",
     "roomSettingsClearingRoomMessages": "Szoba üzeneteinek törlése folyamatban",

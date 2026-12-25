@@ -1583,7 +1583,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "משחית לצמיתות כל הודעה שביכולתך להסיר, לאורך כל ההיסטוריה של חדר זה, עבור כל חבר. לא ניתן לבטל.",
     "roomSettingsClearLocalCacheConfirm": "להסיר את ההודעות במטמון של חדר זה במכשיר זה? שום דבר לא נמחק מהשרת, ופתיחה מחדש של החדר תביא הכל מחדש.",
     "roomSettingsClearLocalTimelineCache": "נקה מטמון ציר זמן מקומי",
-    "roomSettingsClearMessagesRequestExplanation": "האפליקציות של כל החברים יתבקשו למחוק כל הודעה בחדר הזה שיש לך הרשאה להסיר, בכל ההיסטוריה של החדר ולא רק בחלק שנטען. ייתכן שלמי שכבר קיבל אותן יישארו עותקים. אי אפשר לבטל פעולה זו.",
+    "roomSettingsClearMessagesRequest": "האפליקציות של כל החברים יתבקשו למחוק כל הודעה בחדר הזה שיש לך הרשאה להסיר, בכל ההיסטוריה של החדר ולא רק בחלק שנטען. ייתכן שלמי שכבר קיבל אותן יישארו עותקים. אי אפשר לבטל פעולה זו.",
     "roomSettingsClearMessagesQuestion": "לנקות את הודעות החדר הזה?",
     "roomSettingsClearRoomMessages": "נקה הודעות חדר",
     "roomSettingsClearingRoomMessages": "מנקה הודעות חדר",

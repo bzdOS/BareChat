@@ -1624,7 +1624,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "Edita permanentment tots els missatges que puguis eliminar, a tot l'historial d'aquesta sala, per a tots els membres. No es pot desfer.",
     "roomSettingsClearLocalCacheConfirm": "Vols eliminar els missatges en memòria cau d'aquesta sala en aquest dispositiu? No s'elimina res del servidor, i tornar a obrir la sala torna a obtenir tot.",
     "roomSettingsClearLocalTimelineCache": "Neteja la memòria cau de línia de temps local",
-    "roomSettingsClearMessagesRequestExplanation": "Això demana a les aplicacions de tots els membres que suprimeixin cada missatge d'aquesta sala que tingueu permís per eliminar, en TOT l'historial de la sala i no només en la part carregada. Qui ja els hagi rebut pot conservar-ne còpies. No es pot desfer.",
+    "roomSettingsClearMessagesRequest": "Això demana a les aplicacions de tots els membres que suprimeixin cada missatge d'aquesta sala que tingueu permís per eliminar, en TOT l'historial de la sala i no només en la part carregada. Qui ja els hagi rebut pot conservar-ne còpies. No es pot desfer.",
     "roomSettingsClearMessagesQuestion": "Vols netejar els missatges d'aquesta sala?",
     "roomSettingsClearRoomMessages": "Neteja els missatges de la sala",
     "roomSettingsClearingRoomMessages": "Netejant els missatges de la sala",

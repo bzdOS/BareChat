@@ -1562,7 +1562,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "Redigerer permanent alle beskeder, du kan fjerne, på tværs af hele rummets historik, for alle medlemmer. Kan ikke fortrydes.",
     "roomSettingsClearLocalCacheConfirm": "Fjern dette rums cachede beskeder på denne enhed? Intet slettes fra serveren, og genåbning af rummet henter alt igen.",
     "roomSettingsClearLocalTimelineCache": "Ryd lokal tidslinjecache",
-    "roomSettingsClearMessagesRequestExplanation": "Alle medlemmers apps bliver bedt om at slette hver besked i dette rum, som du har lov til at fjerne, i HELE rummets historik og ikke kun det indlæste. De, der allerede har modtaget dem, kan beholde kopier. Dette kan ikke fortrydes.",
+    "roomSettingsClearMessagesRequest": "Alle medlemmers apps bliver bedt om at slette hver besked i dette rum, som du har lov til at fjerne, i HELE rummets historik og ikke kun det indlæste. De, der allerede har modtaget dem, kan beholde kopier. Dette kan ikke fortrydes.",
     "roomSettingsClearMessagesQuestion": "Ryd dette rums beskeder?",
     "roomSettingsClearRoomMessages": "Ryd rumbeskeder",
     "roomSettingsClearingRoomMessages": "Rydder rumbeskeder",

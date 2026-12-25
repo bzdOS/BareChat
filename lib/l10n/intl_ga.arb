@@ -1638,7 +1638,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "Athscríobhann sé seo go buan gach teachtaireacht is féidir leat a bhaint, ar fud stair iomlán an tseomra seo, do gach comhalta. Ní féidir é a chur ar ceal.",
     "roomSettingsClearLocalCacheConfirm": "Bain teachtaireachtaí taisce an tseomra seo ón ngléas seo? Ní scriostar aon rud ón bhfreastalaí, agus faigheann athoscailt an tseomra gach rud arís.",
     "roomSettingsClearLocalTimelineCache": "Glan taisce áitiúil na hamlíne",
-    "roomSettingsClearMessagesRequestExplanation": "Iarrtar ar aipeanna na mball go léir gach teachtaireacht sa seomra seo a bhfuil cead agat í a bhaint a scriosadh, ar fud stair IOMLÁN an tseomra, ní hamháin an chuid atá lódáilte. Féadfaidh cóipeanna a bheith ag na daoine a fuair iad cheana. Ní féidir é seo a chealú.",
+    "roomSettingsClearMessagesRequest": "Iarrtar ar aipeanna na mball go léir gach teachtaireacht sa seomra seo a bhfuil cead agat í a bhaint a scriosadh, ar fud stair IOMLÁN an tseomra, ní hamháin an chuid atá lódáilte. Féadfaidh cóipeanna a bheith ag na daoine a fuair iad cheana. Ní féidir é seo a chealú.",
     "roomSettingsClearMessagesQuestion": "Glan teachtaireachtaí an tseomra seo?",
     "roomSettingsClearRoomMessages": "Glan teachtaireachtaí an tseomra",
     "roomSettingsClearingRoomMessages": "Ag glanadh teachtaireachtaí an tseomra",

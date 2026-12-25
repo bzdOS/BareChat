@@ -1604,7 +1604,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "Permanentmen redacte omni missage que vu posse remover, trans ti-ci chambre's complet historie, por omni membre. Ne posse esser desfacet.",
     "roomSettingsClearLocalCacheConfirm": "Remover ti-ci chambre's cachat missages sur ti-ci aparate? Nequó es delet del servitor, e reaperir li chambre re-obtene omnicos.",
     "roomSettingsClearLocalTimelineCache": "Vacuar local cronologie-cache",
-    "roomSettingsClearMessagesRequestExplanation": "To peti li applicationes de omni membres remover chascun missage in ti-ci chambre quel vu have li permission remover, in li TOTAL historie del chambre, ne solmen in li cargat parte. Tis qui ja ha recivet les posse conservar copies. To ne posse esser anullat.",
+    "roomSettingsClearMessagesRequest": "To peti li applicationes de omni membres remover chascun missage in ti-ci chambre quel vu have li permission remover, in li TOTAL historie del chambre, ne solmen in li cargat parte. Tis qui ja ha recivet les posse conservar copies. To ne posse esser anullat.",
     "roomSettingsClearMessagesQuestion": "Vacuar ti-ci chambre's missages?",
     "roomSettingsClearRoomMessages": "Vacuar chambre-missages",
     "roomSettingsClearingRoomMessages": "Vacuante chambre-missages",

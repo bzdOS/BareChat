@@ -1621,7 +1621,7 @@
     "roomSettingsClearEntireRoomMessagesSubtitle": "Trajno redigira svaku poruku koju možeš ukloniti, u cijeloj povijesti ove sobe, za svakog člana. Ne može se poništiti.",
     "roomSettingsClearLocalCacheConfirm": "Ukloniti predmemorirane poruke ove sobe na ovom uređaju? Ništa se ne briše s poslužitelja, a ponovno otvaranje sobe ponovno dohvaća sve.",
     "roomSettingsClearLocalTimelineCache": "Očisti lokalnu predmemoriju vremenske crte",
-    "roomSettingsClearMessagesRequestExplanation": "Aplikacije svih članova bit će zamoljene da izbrišu svaku poruku u ovoj sobi koju smijete ukloniti, iz CIJELE povijesti sobe, a ne samo iz učitanog dijela. Onima koji su ih već primili mogu ostati kopije. To se ne može poništiti.",
+    "roomSettingsClearMessagesRequest": "Aplikacije svih članova bit će zamoljene da izbrišu svaku poruku u ovoj sobi koju smijete ukloniti, iz CIJELE povijesti sobe, a ne samo iz učitanog dijela. Onima koji su ih već primili mogu ostati kopije. To se ne može poništiti.",
     "roomSettingsClearMessagesQuestion": "Očistiti poruke ove sobe?",
     "roomSettingsClearRoomMessages": "Očisti poruke sobe",
     "roomSettingsClearingRoomMessages": "Čišćenje poruka sobe",
