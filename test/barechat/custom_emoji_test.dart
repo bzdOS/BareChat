@@ -10,6 +10,7 @@
 //  - shortcode-to-widget resolution (customEmojiSpans + a real BCMessageBubble
 //    widget test showing an actual Image for a known shortcode)
 //  - an unknown/unmatched shortcode falling back to plain, unrendered text
+import 'package:barechat/barechat/features/media_request.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_controller.dart'
@@ -329,7 +330,7 @@ void main() {
 
         expect(find.byType(Image), findsOneWidget);
         final image = tester.widget<Image>(find.byType(Image));
-        final provider = image.image as NetworkImage;
+        final provider = image.image as MediaImage;
         expect(provider.url, 'mxc://example.org/abc123');
 
         // The raw `:blob_cat:` token itself is gone from the message BODY's

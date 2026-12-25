@@ -10,9 +10,13 @@
 // glyph. This exercises the fix: computing the fallback letter from
 // `runes` (Unicode scalar values) instead, so the whole code point comes
 // through.
+import 'package:barechat/barechat/features/media_request.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+String _download(String mxc) =>
+    resolveMxcUrl(mxc, homeserver: 'https://example.org', userId: null);
 
 void main() {
   Future<String> fallbackLetterFor(WidgetTester tester, String name) async {
@@ -73,7 +77,8 @@ void main() {
               child: MaterialApp(
                 home: Scaffold(
                   body: BCAvatar(
-                    avatarUrl: 'https://example.org/avatar.png',
+                    avatarUrl: 'mxc://example.org/avatar',
+                    resolveMxc: _download,
                     radius: 20,
                   ),
                 ),
@@ -89,15 +94,15 @@ void main() {
             image,
             isA<ResizeImage>(),
             reason:
-                'a bare NetworkImage decodes at the source\'s full '
+                'a bare MediaImage decodes at the source\'s full '
                 'resolution on every repaint — expensive for an oversized or '
                 'continuously-repainting animated avatar',
           );
           final resize = image as ResizeImage;
-          expect(resize.imageProvider, isA<NetworkImage>());
+          expect(resize.imageProvider, isA<MediaImage>());
           expect(
-            (resize.imageProvider as NetworkImage).url,
-            'https://example.org/avatar.png',
+            (resize.imageProvider as MediaImage).url,
+            _download('mxc://example.org/avatar'),
           );
           // radius 20 -> 40 logical px diameter * devicePixelRatio 2.0 = 80px.
           expect(resize.width, 80);
@@ -114,7 +119,8 @@ void main() {
               child: MaterialApp(
                 home: Scaffold(
                   body: BCAvatar(
-                    avatarUrl: 'https://example.org/big.png',
+                    avatarUrl: 'mxc://example.org/big',
+                    resolveMxc: _download,
                     radius: 64,
                   ),
                 ),
@@ -145,7 +151,8 @@ void main() {
             const MaterialApp(
               home: Scaffold(
                 body: BCAvatar(
-                  avatarUrl: 'https://example.org/avatar.png',
+                  avatarUrl: 'mxc://example.org/avatar',
+                    resolveMxc: _download,
                   name: 'Alice',
                 ),
               ),

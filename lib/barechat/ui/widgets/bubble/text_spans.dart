@@ -8,6 +8,7 @@
 import 'dart:async';
 
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/features/media_request.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/bc_long_press.dart';
@@ -230,8 +231,8 @@ extension BubbleTextSpans on BCMessageBubbleInputs {
         message: ':$shortcode:',
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: BCTokens.space2),
-          child: Image.network(
-            resolveMxc(mxcUrl),
+          child: Image(
+            image: MediaImage(resolveMxc(mxcUrl)),
             width: size,
             height: size,
             fit: BoxFit.contain,
@@ -259,8 +260,8 @@ extension BubbleTextSpans on BCMessageBubbleInputs {
           maxWidth: kHtmlImageMaxExtent,
           maxHeight: kHtmlImageMaxExtent,
         ),
-        child: Image.network(
-          resolveMxc(mxcUrl),
+        child: Image(
+          image: MediaImage(resolveMxc(mxcUrl)),
           width: width,
           height: height,
           fit: BoxFit.contain,

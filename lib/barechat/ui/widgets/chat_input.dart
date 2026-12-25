@@ -355,8 +355,8 @@ class BCReplyBar extends StatelessWidget {
     // story was" — before this, replying to a story showed whatever `body`
     // happened to be (often empty) with no visual link back to the story
     // itself. Show its thumbnail, same as an image reply would, so the
-    // composer gives real context instead of a generic/blank preview.
-    final resolve = resolveMxc ?? ((s) => s);
+    // composer gives real context instead of a generic preview.
+    final resolve = resolveMxc ?? ((_) => '');
     final storyUrlRaw = event.content?['url']?.toString();
     final storyThumbUrl =
         isStory && storyUrlRaw != null && storyUrlRaw.isNotEmpty

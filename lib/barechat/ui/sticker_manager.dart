@@ -8,6 +8,7 @@
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:barechat/barechat/features/media_request.dart';
 import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/app/app_state.dart';
@@ -858,8 +859,8 @@ class _BCStickerManagerState extends State<BCStickerManager> {
                               child: Padding(
                                 padding: const EdgeInsets.all(4),
                                 child: url.isNotEmpty
-                                    ? Image.network(
-                                        url,
+                                    ? Image(
+                                        image: MediaImage(_facade.resolveMxc(url)),
                                         fit: BoxFit.contain,
                                         errorBuilder: (_, _, _) =>
                                             const BCIcon(BCIcons.imageOff),
@@ -1029,22 +1030,11 @@ class _BCStickerManagerState extends State<BCStickerManager> {
                                         _showSentSnack();
                                         Navigator.pop(context);
                                       },
-                                      // Incidental fix (REQ-THEME-019): this was
-                                      // the only one of the three sticker
-                                      // lists/grids in this file with no
-                                      // `errorBuilder` — a stale/expired recent-
-                                      // sticker URL would fall through to
-                                      // Flutter's default red error box (whose
-                                      // exception text also merges into the
-                                      // Semantics label above, corrupting the
-                                      // screen-reader announcement) instead of
-                                      // the same graceful broken-image icon the
-                                      // saved-stickers and room-emoji grids
-                                      // already show.
+                                      // Without it a stale URL shows the red error box.
                                       child: Padding(
                                         padding: const EdgeInsets.all(4),
-                                        child: Image.network(
-                                          url,
+                                        child: Image(
+                                          image: MediaImage(_facade.resolveMxc(url)),
                                           fit: BoxFit.contain,
                                           errorBuilder: (_, _, _) =>
                                               const BCIcon(BCIcons.imageOff),
@@ -1136,8 +1126,8 @@ class _BCStickerManagerState extends State<BCStickerManager> {
                                       onLongPress: () => _removeSaved(url),
                                       child: Padding(
                                         padding: const EdgeInsets.all(4),
-                                        child: Image.network(
-                                          url,
+                                        child: Image(
+                                          image: MediaImage(_facade.resolveMxc(url)),
                                           fit: BoxFit.contain,
                                           errorBuilder: (_, _, _) =>
                                               const BCIcon(BCIcons.imageOff),
@@ -1394,8 +1384,8 @@ class _BCStickerManagerState extends State<BCStickerManager> {
                                           child: Padding(
                                             padding: const EdgeInsets.all(4),
                                             child: url.isNotEmpty
-                                                ? Image.network(
-                                                    url,
+                                                ? Image(
+                                                    image: MediaImage(_facade.resolveMxc(url)),
                                                     fit: BoxFit.contain,
                                                     errorBuilder: (_, _, _) =>
                                                         const BCIcon(

@@ -10,6 +10,7 @@
 /// controller. Failures the controller reports without a bubble (a failed edit
 /// or reply) are shown here as a snackbar.
 // END_CHAT_VIEW
+import 'package:barechat/barechat/features/media_request.dart';
 import 'package:barechat/barechat/ui/widgets/day_divider.dart';
 import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 import 'package:barechat/barechat/ui/widgets/bc_state_icon.dart';
@@ -2013,7 +2014,7 @@ class BCChatViewController extends BCChatViewState
       // A failed/unreachable fetch here just means the image loads
       // normally (with its usual spinner) once actually rendered — not
       // worth surfacing as an error this far ahead of any visible bubble.
-      precacheImage(NetworkImage(resolved), context).catchError((_) {});
+      precacheImage(MediaImage(resolved), context).catchError((_) {});
     }
   }
 

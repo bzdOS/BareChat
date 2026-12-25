@@ -35,6 +35,10 @@ class _UploadBackend implements MatrixBackend {
   }
 
   @override
+  String? get userId => null;
+  @override
+  String? getAccessTokenSync() => null;
+  @override
   Future<String?> getUserImagePack() async => null;
   @override
   Future<String?> getRoomImagePack(String roomId) async => null;

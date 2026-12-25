@@ -13,6 +13,7 @@
 // The send-side plain-vs-encrypted decision itself (room.latest_encryption_state)
 // lives in Rust and is proven live against a real homeserver by
 // tool/e2e_server_check.dart, not here.
+import 'package:barechat/barechat/features/media_request.dart';
 import 'package:barechat/barechat/features/encrypted_media.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,8 +24,7 @@ import 'support/glyph_finder.dart';
 void main() {
   group('BCMediaImage', () {
     testWidgets(
-      'plain url renders a NetworkImage, unchanged from Image.network '
-      '(regression: unencrypted rooms must not be affected by this fix)',
+      'a plain url is loaded by MediaImage',
       (tester) async {
         await tester.pumpWidget(
           const MaterialApp(
@@ -33,9 +33,9 @@ void main() {
         );
 
         final image = tester.widget<Image>(find.byType(Image));
-        expect(image.image, isA<NetworkImage>());
+        expect(image.image, isA<MediaImage>());
         expect(
-          (image.image as NetworkImage).url,
+          (image.image as MediaImage).url,
           'https://example.invalid/pic.png',
         );
 

@@ -16,6 +16,7 @@
 ///   #2210 — double %-encoding (we decode once)
 /// END_MODULE_URL_PREVIEW
 
+import 'package:barechat/barechat/features/media_request.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -165,11 +166,11 @@ class _BCUrlPreviewState extends State<BCUrlPreview> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (widget.data.image != null && widget.resolvedImage != null)
+        if (widget.data.image != null && (widget.resolvedImage ?? '').isNotEmpty)
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
-            child: Image.network(
-              widget.resolvedImage!,
+            child: Image(
+              image: previewImage(widget.resolvedImage!),
               height: 80,
               width: double.infinity,
               fit: BoxFit.cover,

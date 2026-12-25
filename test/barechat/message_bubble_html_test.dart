@@ -4,6 +4,7 @@
 // Widget tests: formatted_body (org.matrix.custom.html) as rendered by
 // BCMessageBubble: headings, hr, data-mx-color, numeric entities, link scheme
 // allowlist, and <img> (only mxc:// becomes a picture).
+import 'package:barechat/barechat/features/media_request.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/widgets/message_bubble.dart';
@@ -164,7 +165,7 @@ void main() {
       ),
     );
     final img = tester.widget<Image>(find.byType(Image));
-    expect((img.image as NetworkImage).url, 'mxc://h.example/abc');
+    expect((img.image as MediaImage).url, 'mxc://h.example/abc');
     expect(img.width, 48);
     expect(img.height, 24);
   });

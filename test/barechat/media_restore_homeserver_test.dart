@@ -161,14 +161,14 @@ void main() {
       );
     });
 
-    test('a non-mxc URL is passed through untouched', () {
+    test('a non-mxc URL is not turned into an address', () {
       expect(
         resolveMxcUrl(
           'https://cdn.example/x.png',
           homeserver: standHs,
           userId: userA,
         ),
-        'https://cdn.example/x.png',
+        '',
       );
     });
   });

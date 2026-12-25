@@ -22,6 +22,7 @@ import 'package:barechat/barechat/diag_trace.dart';
 import 'package:barechat/barechat/features/encrypted_media.dart';
 import 'package:barechat/barechat/features/outgoing_preview.dart';
 import 'package:barechat/barechat/features/media_autosave.dart';
+import 'package:barechat/barechat/features/media_request.dart';
 import 'package:barechat/barechat/domain/sends_once.dart';
 import 'package:barechat/barechat/domain/sync_core_state.dart';
 import 'package:barechat/barechat/domain/auth_usecase.dart';
@@ -1398,7 +1399,7 @@ class SessionBackend implements BareChatBackend {
   String resolveMxc(String mxcUrl) => _real.resolveMxc(mxcUrl);
 
   @override
-  Map<String, String>? get mediaAuthHeaders => _real.mediaAuthHeaders;
+  MediaAccess get mediaAccess => _real.mediaAccess;
 
   @override
   Future<Map<String, dynamic>> downloadMedia(

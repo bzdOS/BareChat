@@ -29,6 +29,8 @@ import 'package:barechat/barechat/diag_trace.dart';
 import 'package:barechat/barechat/features/encrypted_media.dart';
 import 'package:barechat/barechat/features/outgoing_preview.dart';
 import 'package:barechat/barechat/features/media_autosave.dart';
+import 'package:barechat/barechat/features/media_request.dart';
+export 'package:barechat/barechat/features/media_request.dart' show resolveMxcUrl;
 import 'package:barechat/barechat/domain/sends_once.dart';
 import 'package:barechat/barechat/domain/sync_core_state.dart';
 import 'package:barechat/barechat/domain/auth_usecase.dart';
@@ -43,44 +45,6 @@ import 'package:barechat/barechat/domain/room_store.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-/// Resolves an `mxc://` URL to an https download URL. Shared by
-/// [BareChatBackend.resolveMxc] (the active account) and
-/// [BackgroundAccountSession] (REQ-AUTH-004/REQ-PUSH-008's per-account
-/// background sync sessions, see lib/barechat/app/background_account_session.dart)
-/// so both resolve avatars/media the same way without duplicating the
-/// parsing logic. [homeserver] is the account's own homeserver (falls back
-/// to deriving one from [userId]'s server-name part when null/empty, e.g.
-/// for a restored session that never went through an explicit login() call
-/// this process — see AuthUseCase.homeserver's doc comment for why that
-/// can be null even for a genuinely logged-in account).
-/// REQ-MEDIA-039/041: uses the authenticated media endpoint
-/// (the client v1 media download route, Matrix spec v1.11+) rather
-/// than the legacy unauthenticated media v3 download route this
-/// used to build. Confirmed live against this project's own test
-/// homeserver (Synapse 1.157.2, default config): the legacy path 404s
-/// outright ("M_NOT_FOUND") the moment authenticated media is enabled —
-/// which newer Synapse defaults to — so every plain (non-encrypted) image/
-/// avatar/file in the app silently failed to load ("Image failed to load")
-/// against any such server, never just a slow-network hiccup. The
-/// authenticated endpoint requires a bearer token on every request; see
-/// [BareChatBackend.mediaAuthHeaders], threaded into `Image.network`/
-/// `NetworkImage` wherever a `resolveMxc`-produced URL is actually
-/// rendered (BCMediaImage, BCAvatar).
-String resolveMxcUrl(
-  String mxcUrl, {
-  required String? homeserver,
-  required String? userId,
-}) {
-  if (!mxcUrl.startsWith('mxc://')) return mxcUrl;
-  final parts = mxcUrl.replaceFirst('mxc://', '').split('/');
-  if (parts.length < 2) return mxcUrl;
-  final hs = (homeserver != null && homeserver.isNotEmpty)
-      ? homeserver
-      : 'https://${userId?.split(':').last ?? 'matrix.org'}';
-  final base = hs.endsWith('/') ? hs.substring(0, hs.length - 1) : hs;
-  return '$base/_matrix/client/v1/media/download/${parts[0]}/${parts[1]}';
-}
 
 class BareChatBackend extends ChangeNotifier {
   static final BareChatBackend _instance = BareChatBackend._();
@@ -1574,17 +1538,11 @@ class BareChatBackend extends ChangeNotifier {
   String resolveMxc(String mxcUrl) =>
       resolveMxcUrl(mxcUrl, homeserver: _auth?.homeserver, userId: userId);
 
-  /// REQ-MEDIA-039/041: the `Authorization` header every `resolveMxc`-built
-  /// URL now needs (see [resolveMxcUrl]'s doc comment) — `null` whenever
-  /// there's no live session to read a token from (logged out, not yet
-  /// initialized), in which case callers should just omit the header
-  /// rather than send a request that can only 401.
-  Map<String, String>? get mediaAuthHeaders {
-    final token = _backend?.getAccessTokenSync();
-    return (token == null || token.isEmpty)
-        ? null
-        : {'Authorization': 'Bearer $token'};
-  }
+  /// What media_request needs to build a request for this account.
+  MediaAccess get mediaAccess => (
+    server: mediaServerUrl(homeserver: _auth?.homeserver, userId: userId),
+    token: _backend?.getAccessTokenSync(),
+  );
 
   /// REQ-MEDIA-039/041: downloads plain Matrix media through the core (the
   /// authenticated media endpoint, token refresh included) instead of a Dart

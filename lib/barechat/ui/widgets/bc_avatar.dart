@@ -6,10 +6,10 @@
 /// purpose: Shared avatar widget — resolves an mxc:// url and falls back
 ///   to the first letter of the name when there's no avatar.
 // END_BC_AVATAR
+import 'package:barechat/barechat/features/media_request.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart' show BCPalette;
 import 'dart:math' as math;
 
-import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:flutter/material.dart';
 
 class BCAvatar extends StatelessWidget {
@@ -46,12 +46,8 @@ class BCAvatar extends StatelessWidget {
     double devicePixelRatio,
   ) {
     final targetPx = (radius * 2 * devicePixelRatio).round().clamp(1, 4096);
-    // REQ-MEDIA-039/041: see resolveMxcUrl's doc comment in
-    // barechat_backend.dart — a `resolveMxc`-built URL now points at the
-    // authenticated media endpoint, which needs this header on every
-    // request or every avatar 401s.
     return ResizeImage(
-      NetworkImage(url, headers: BareChatBackend().mediaAuthHeaders),
+      MediaImage(url),
       width: targetPx,
       height: targetPx,
     );
@@ -74,11 +70,11 @@ class BCAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final url = avatarUrl;
-    final resolved = url != null && url.isNotEmpty
-        ? (resolveMxc != null && url.startsWith('mxc://')
-              ? resolveMxc!(url)
-              : url)
+    // A profile or room names its picture by mxc; anything else is not loaded.
+    final picture = url != null && url.startsWith('mxc://')
+        ? resolveMxc?.call(url)
         : null;
+    final resolved = picture != null && picture.isNotEmpty ? picture : null;
     // Use the first Unicode scalar value (`runes`), not the first UTF-16
     // code unit (`name![0]`) — a name starting with a non-BMP character
     // (e.g. many emoji) is encoded as a UTF-16 surrogate pair, and slicing

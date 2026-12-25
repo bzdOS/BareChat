@@ -26,6 +26,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:barechat/barechat/features/media_request.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:flutter/material.dart';
 
@@ -186,13 +187,8 @@ class BCMediaImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final f = file;
     if (f == null) {
-      return Image.network(
-        url ?? '',
-        // REQ-MEDIA-039/041: authenticated media (see resolveMxcUrl's doc
-        // comment in barechat_backend.dart) needs this on every request —
-        // without it, a `resolveMxc`-built URL 401s on any homeserver that
-        // requires it (the default on current Synapse).
-        headers: BareChatBackend().mediaAuthHeaders,
+      return Image(
+        image: MediaImage(url ?? ''),
         fit: fit,
         width: width,
         height: height,
