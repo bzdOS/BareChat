@@ -99,8 +99,13 @@ requires:
   - {lib: libgstapp-1.0, deb: libgstreamer-plugins-base1.0-0, rpm: gstreamer1-plugins-base, suse: libgstapp-1_0-0, arch: gst-plugins-base-libs}
   - {lib: libpulse libpulse-simple, deb: libpulse0, rpm: pulseaudio-libs, suse: libpulse0, arch: libpulse}
   # Pulls ayatana-ido3, ayatana-indicator3 and dbusmenu-glib in as its own
-  # dependencies on every family. RHEL/Alma 9 ships it only in EPEL.
-  - {lib: libayatana-appindicator3, deb: libayatana-appindicator3-1, rpm: libayatana-appindicator-gtk3, suse: libayatana-appindicator3-1, arch: libayatana-appindicator}
+  # dependencies on Debian and both rpm families. Arch's current appindicator no
+  # longer pulls the two ayatana libraries, so they are named here.
+  # RHEL/Alma 9 ships it only in EPEL.
+  - {lib: libayatana-appindicator3, deb: libayatana-appindicator3-1, rpm: libayatana-appindicator-gtk3, suse: libayatana-appindicator3-1, arch: libayatana-appindicator libayatana-indicator ayatana-ido}
+  # Not a linked library: the TLS roots the core loads at start. Without them the
+  # app aborts, and a minimal system does not have them.
+  - {lib: ca-certificates, deb: ca-certificates, rpm: ca-certificates, suse: ca-certificates-mozilla, arch: ca-certificates}
   - {lib: libc libm libdl, deb: libc6, rpm: glibc, suse: glibc, arch: glibc}
   - {lib: libstdc++, deb: libstdc++6, rpm: libstdc++, suse: libstdc++6, arch: gcc-libs}
   - {lib: libgcc_s, deb: libgcc-s1, rpm: libgcc, suse: libgcc_s1, arch: gcc-libs}
@@ -116,7 +121,8 @@ requires:
 # scripts/check_bundle_dlopen.py fails the build when a soname string in the
 # bundle's ELF files is neither NEEDED, bundled nor listed here.
 dlopen:
-  - {soname: libEGL.so.1, need: required, why: "the Flutter engine (libflutter_linux_gtk.so) dlopens EGL for rendering", deb: libegl1, rpm: libglvnd-egl, suse: libEGL1, arch: libglvnd}
+  - {soname: libEGL.so.1, need: required, why: "the Flutter engine (libflutter_linux_gtk.so) dlopens EGL for rendering", deb: libegl1, rpm: libglvnd-egl, suse: libglvnd, arch: libglvnd}
+  - {soname: libGLESv2.so.2, need: required, why: "libepoxy opens OpenGL ES at start-up; without it the app aborts", deb: libgles2, rpm: libglvnd-gles, suse: libglvnd, arch: libglvnd}
   - {soname: libasound.so.2, need: optional, why: "ALSA audio output, opened at run time by the audio plugins", deb: libasound2, rpm: alsa-lib, suse: libasound2, arch: alsa-lib}
   - {soname: libpipewire-0.3.so.0, need: optional, why: "PipeWire audio/screen capture backend, opened at run time", deb: libpipewire-0.3-0, rpm: pipewire-libs, suse: libpipewire-0_3-0, arch: libpipewire}
   - {soname: "libonnxruntime_providers_*.so", need: ignore, why: "optional ONNX Runtime GPU providers (cann, cuda, dnnl, migraphx, openvino, qnn, rocm, tensorrt, vitisai ...), never needed on desktop"}
