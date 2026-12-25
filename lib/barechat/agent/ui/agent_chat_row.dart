@@ -25,8 +25,7 @@ class AgentChatRow extends StatelessWidget {
     this.preview = '',
     this.updatedAt = 0,
     this.trailing,
-    this.icon = Icons.smart_toy_outlined,
-    this.glyph,
+    this.glyph = BCIcons.bot,
     this.accent = false,
     this.selected = false,
     this.onLongPress,
@@ -45,10 +44,7 @@ class AgentChatRow extends StatelessWidget {
   final Widget? trailing;
 
   /// The avatar's picture.
-  final IconData icon;
-
-  /// An icon of the design, drawn in place of [icon].
-  final BCGlyph? glyph;
+  final BCGlyph glyph;
 
   /// The avatar in the accent colour: a row that starts something (a new chat).
   final bool accent;
@@ -87,9 +83,7 @@ class AgentChatRow extends StatelessWidget {
                     // the agent and the hub carry the accent, as in the design
                     backgroundColor: accent ? p.acc : p.accSoft,
                     foregroundColor: accent ? p.accInk : p.acc2,
-                    child: glyph == null
-                        ? Icon(icon, size: 20)
-                        : BCIcon(glyph!, size: 20),
+                    child: BCIcon(glyph, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

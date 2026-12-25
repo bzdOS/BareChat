@@ -37,11 +37,11 @@ class HubReviewMarks extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (final check in checks)
-            Icon(
+            BCIcon(
               switch (check) {
-                'agree' => Icons.check_circle,
-                'object' => Icons.cancel,
-                _ => Icons.radio_button_unchecked,
+                'agree' => BCIcons.checkCircle,
+                'object' => BCIcons.xCircle,
+                _ => BCIcons.circle,
               },
               size: 14,
               color: switch (check) {
@@ -172,7 +172,7 @@ class HubDigestButton extends StatelessWidget {
   });
 
   final String semanticsId;
-  final IconData icon;
+  final BCGlyph icon;
   final String title;
   final List<String> lines;
 
@@ -185,7 +185,7 @@ class HubDigestButton extends StatelessWidget {
         foregroundColor: _palette(context).ink,
         side: BorderSide(color: _palette(context).bd),
       ),
-      icon: Icon(icon, size: 16),
+      icon: BCIcon(icon, size: 16),
       onPressed: () => showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(

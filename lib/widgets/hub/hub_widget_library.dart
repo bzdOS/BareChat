@@ -12,7 +12,6 @@
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/ui/utils.dart' show formatTimestamp;
 import 'package:barechat/l10n/l10n.dart';
-import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/widgets.dart';
 import 'package:rfw/rfw.dart';
 
@@ -296,7 +295,7 @@ Widget _journalRows(BuildContext context, DataSource source) {
 
   if (!source.isList(['entries'])) return row(const <Object>[]);
   return HubPanel(
-    icon: Icons.menu_book_outlined,
+    icon: BCIcons.book,
     title: l10n?.hubJournalTitle ?? '',
     // the newest line first on screen, the rows in the order they came
     child: Column(
@@ -349,7 +348,7 @@ Widget _graph(BuildContext context, DataSource source) {
     container: true,
     explicitChildNodes: true,
     child: HubPanel(
-      icon: Icons.account_tree_outlined,
+      icon: BCIcons.tree,
       title: l10n?.hubDepGraph ?? '',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -500,7 +499,7 @@ LocalWidgetLibrary createHubWidgetLibrary() {
       final path = source.v<int>(['critical_path']) ?? 0;
       return HubDigestButton(
         semanticsId: HubOverviewIds.morningReport,
-        icon: Icons.wb_sunny_outlined,
+        icon: BCIcons.sun,
         title: l10n?.hubMorningReport ?? '',
         lines: [
           if (today != null) l10n?.hubClosedToday(today) ?? '$today',
@@ -513,7 +512,7 @@ LocalWidgetLibrary createHubWidgetLibrary() {
 
     'WhatsNew': (BuildContext context, DataSource source) => HubDigestButton(
       semanticsId: HubOverviewIds.whatsNew,
-      icon: Icons.notifications_none,
+      icon: BCIcons.bell,
       title: Localizations.of<L10n>(context, L10n)?.userSettingsWhatsNew ?? '',
       lines: _digestLines(source),
     ),

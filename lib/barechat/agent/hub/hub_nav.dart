@@ -12,6 +12,8 @@
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// purpose: the lines of the laws and of the journal in a view package; null
 ///   when the view has no such part.
@@ -94,7 +96,7 @@ class HubNav extends StatelessWidget {
       if (laws case final lines? when lines.isNotEmpty)
         (
           HubOverviewIds.navLaws,
-          Icons.balance_outlined,
+          BCIcons.scale,
           l10n.hubLaws,
           lines.length as int?,
           () => _show(context, l10n.hubLaws, lines),
@@ -102,7 +104,7 @@ class HubNav extends StatelessWidget {
       if (journal case final lines? when lines.isNotEmpty)
         (
           HubOverviewIds.navJournal,
-          Icons.menu_book_outlined,
+          BCIcons.book,
           l10n.hubNavJournal,
           null,
           () => _show(context, l10n.hubNavJournal, lines),
@@ -110,7 +112,7 @@ class HubNav extends StatelessWidget {
       if (resources case final count?)
         (
           HubOverviewIds.navResources,
-          Icons.hub_outlined,
+          BCIcons.network,
           l10n.hubNavResources,
           count as int?,
           onResources,
@@ -130,7 +132,7 @@ class HubNav extends StatelessWidget {
                 identifier: id,
                 button: true,
                 child: ActionChip(
-                  avatar: Icon(icon, size: 16),
+                  avatar: BCIcon(icon, size: 16),
                   label: Text(count == null ? name : '$name · $count'),
                   onPressed: open,
                 ),
@@ -156,7 +158,7 @@ class HubNav extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Icon(
+                    BCIcon(
                       icon,
                       size: 16,
                       color: theme.colorScheme.onSurfaceVariant,

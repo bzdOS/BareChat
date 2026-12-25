@@ -72,11 +72,11 @@ class _AgentStepRowState extends State<AgentStepRow> {
                       _field(
                         AgentChatKeys.agentToolOutcome(widget.step),
                         AgentChatIds.agentToolOutcome,
-                        Icon(
+                        BCIcon(
                           switch (widget.refused) {
-                            true => Icons.error_outline,
-                            false => Icons.check_circle_outline,
-                            null => Icons.history,
+                            true => BCIcons.alert,
+                            false => BCIcons.checkCircle,
+                            null => BCIcons.history,
                           },
                           size: 14,
                           color: widget.refused == false ? p.acc : p.ink3,

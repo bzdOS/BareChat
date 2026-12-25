@@ -472,7 +472,7 @@ class HubPanel extends StatelessWidget {
     required this.child,
   });
 
-  final IconData icon;
+  final BCGlyph icon;
   final String title;
   final Widget child;
 
@@ -493,7 +493,7 @@ class HubPanel extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, size: 16, color: p.acc),
+              BCIcon(icon, size: 16, color: p.acc),
               const SizedBox(width: 8),
               Flexible(
                 child: Text(

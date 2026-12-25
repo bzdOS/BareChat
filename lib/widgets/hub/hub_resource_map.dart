@@ -333,7 +333,7 @@ class _HubResourceMapState extends State<HubResourceMap> {
       container: true,
       explicitChildNodes: true,
       child: HubPanel(
-        icon: Icons.hub_outlined,
+        icon: BCIcons.network,
         title: l10n?.hubResourcesTitle ?? '',
         child: rows.isEmpty
             ? Semantics(

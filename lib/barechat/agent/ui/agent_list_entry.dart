@@ -287,7 +287,7 @@ class _AgentListEntryState extends State<AgentListEntry>
           withSemanticsId(AgentListEntryIds.agentListNewChat, AgentChatRow(
             key: AgentListEntryKeys.agentListNewChat,
             title: l10n.agentNewChat,
-            icon: Icons.add_comment_outlined,
+            glyph: BCIcons.pencil,
             accent: true,
             onTap: () => _open(null),
           )),

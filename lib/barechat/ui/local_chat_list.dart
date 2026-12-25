@@ -126,7 +126,7 @@ class _BCLocalChatListState extends State<BCLocalChatList> {
                 key: LocalHomeKeys.localAddAccount,
                 title: l10n.addAccount,
                 preview: l10n.localHomeAddAccountHint,
-                icon: Icons.person_add_alt_1,
+                glyph: BCIcons.userPlus,
                 onTap: _addAccount,
               ),
             ),
