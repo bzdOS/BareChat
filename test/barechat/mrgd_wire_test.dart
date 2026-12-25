@@ -34,6 +34,59 @@ Future<void> registerOn(RustSdkBackend be, String user) async {
   await be.register(homeserver, user, 'pw-123456');
 }
 
+// mrgd_wire:keys_published:start
+//   purpose: whether the server holds a device key of [userId]. A sign-in
+//            returns before the device's keys are uploaded (the first sync
+//            round sends them), and a send into an encrypted room is refused
+//            while no other member has a key there. Asked over plain HTTP by an
+//            account of its own, so neither client under test learns anything.
+//   sideEffects: registers that account.
+Future<bool> _keysPublished(String userId, String probe) async {
+  // the test binding answers every HttpClient request itself
+  HttpOverrides.global = null;
+  final client = HttpClient();
+  try {
+    Future<Map<String, dynamic>> post(
+      String path,
+      Map<String, Object?> body, [
+      String? token,
+    ]) async {
+      final request = await client.postUrl(Uri.parse('$homeserver$path'));
+      request.headers.contentType = ContentType.json;
+      if (token != null) {
+        request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+      }
+      request.write(jsonEncode(body));
+      final response = await request.close();
+      return jsonDecode(await utf8.decodeStream(response))
+          as Map<String, dynamic>;
+    }
+
+    final wanted = {'username': probe, 'password': 'pw-123456'};
+    var account = await post('/_matrix/client/v3/register', wanted);
+    // the dummy stage of the interactive auth, under the session just opened
+    if (account['access_token'] == null) {
+      account = await post('/_matrix/client/v3/register', {
+        ...wanted,
+        'auth': {'type': 'm.login.dummy', 'session': account['session']},
+      });
+    }
+    final token = account['access_token'] as String;
+    for (var i = 0; i < 600; i++) {
+      final answer = await post('/_matrix/client/v3/keys/query', {
+        'device_keys': {userId: <String>[]},
+      }, token);
+      final devices = (answer['device_keys'] as Map?)?[userId] as Map?;
+      if (devices != null && devices.isNotEmpty) return true;
+      await Future.delayed(const Duration(milliseconds: 100));
+    }
+    return false;
+  } finally {
+    client.close();
+  }
+}
+// mrgd_wire:keys_published:end
+
 /// Whether a homeserver is actually listening where [homeserver] points.
 ///
 /// A short timeout on purpose: the answer is "is the process up", and a slow
@@ -131,6 +184,13 @@ void main() {
       for (var i = 0; i < 300 && await alice.getRoom(roomId!) == null; i++) {
         await Future.delayed(const Duration(milliseconds: 100));
       }
+
+      // The room is encrypted: Bob can be written to once his key is there.
+      expect(
+        await _keysPublished('@$bobName:localhost', 'bcwire_p$run'),
+        isTrue,
+        reason: 'bob published no device key',
+      );
 
       // ── 3. Alice sends a message ──────────────────────────────────────────
       final ev1 = await alice.sendMessage(
