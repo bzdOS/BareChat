@@ -8,10 +8,7 @@
 // END_MESSAGE_BUBBLE
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:audioplayers/audioplayers.dart';
-import 'package:barechat/barechat/features/dev_media_seek.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/ui/widgets/bubble_shape.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
@@ -19,7 +16,6 @@ import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/encrypted_media.dart';
 import 'package:barechat/barechat/features/image_download.dart';
 import 'package:barechat/barechat/features/long_press_timeout.dart';
-import 'package:barechat/barechat/features/motion_prefs.dart';
 import 'package:barechat/barechat/features/video_thumbnailer.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
@@ -37,70 +33,36 @@ import 'package:barechat/barechat/ui/maybe_l10n.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 // Prefixed: intl exports its own TextDirection, which would otherwise
 // collide with dart:ui/material's TextDirection (already used unqualified
 // throughout this file for RTL/LTR text rendering).
-import 'package:intl/intl.dart' as intl;
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatIds, ChatKeys;
 import 'package:barechat/barechat/features/video_note.dart' show isVideoNoteContent;
 import 'package:barechat/barechat/ui/widgets/video_note_bubble.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:barechat/barechat/ui/room_location.dart';
+import 'package:barechat/barechat/ui/widgets/bubble/audio_player.dart';
+import 'package:barechat/barechat/ui/widgets/bubble/avatar_ring.dart';
+import 'package:barechat/barechat/ui/widgets/bubble/edit_history.dart';
+import 'package:barechat/barechat/ui/widgets/bubble/format.dart';
+import 'package:barechat/barechat/ui/widgets/bubble/gestures.dart';
+import 'package:barechat/barechat/ui/widgets/bubble/image_content.dart';
+import 'package:barechat/barechat/ui/widgets/bubble/info_sheet.dart';
+import 'package:barechat/barechat/ui/widgets/bubble/link_cards.dart';
+import 'package:barechat/barechat/ui/widgets/bubble/location_content.dart';
+import 'package:barechat/barechat/ui/widgets/bubble/permalink.dart';
+import 'package:barechat/barechat/ui/widgets/bubble/status_icon.dart';
+import 'package:barechat/barechat/ui/widgets/bubble/text_widgets.dart';
+import 'package:barechat/barechat/ui/widgets/bubble/time_hit.dart';
+import 'package:barechat/barechat/ui/widgets/bubble/video_content.dart';
+import 'package:barechat/barechat/ui/widgets/bubble/video_platform.dart';
 
-/// Build a matrix.to permalink for a room, or (when [eventId] is given) a
-/// specific event inside it. REQ-ROOM-012: the room-only form (no event id)
-/// is what the composer's `@`-autocomplete inserts when a room/space
-/// suggestion is picked (chat_view.dart's `_acceptSuggestion`) — reusing
-/// this same permalink convention rather than hand-rolling a second one.
-String permalinkFor(String roomId, [String? eventId]) => eventId == null
-    ? 'https://matrix.to/#/$roomId'
-    : 'https://matrix.to/#/$roomId/$eventId';
-
-/// Parses a matrix.to permalink into its room id and (if present) event
-/// id, or null if [url] isn't one. Handles both `matrix.to/#/<roomId>` and
-/// `matrix.to/#/<roomId>/<eventId>` — including a trailing `?via=<server>`
-/// on the event id, which the permalink spec allows and which is not part
-/// of the event id itself (stripped here, same as ruma/other Matrix
-/// clients do when resolving one). A top-level, pure function — like
-/// [permalinkFor] above — so it's directly unit-testable without a widget;
-/// see test/barechat/permalink_test.dart.
-({String roomId, String? eventId})? matrixToTarget(String url) {
-  final uri = Uri.tryParse(url);
-  if (uri == null ||
-      uri.host != 'matrix.to' ||
-      uri.path != '/' ||
-      uri.fragment.isEmpty ||
-      !uri.fragment.startsWith('/')) {
-    return null;
-  }
-  final parts = uri.fragment.split('/');
-  if (parts.length < 2 || parts[1].isEmpty) return null;
-  String? eventId;
-  if (parts.length > 2 && parts[2].isNotEmpty) {
-    final stripped = parts[2].split('?').first;
-    if (stripped.isNotEmpty) eventId = stripped;
-  }
-  return (roomId: parts[1], eventId: eventId);
-}
-
-/// REQ-CHAT-039: true exactly when a parsed matrix.to permalink ([parsed],
-/// via [matrixToTarget]) names a specific event inside [currentRoomId] — the
-/// room already on screen. [BCMessageBubble._openUrl] uses this to decide
-/// whether to jump in place (via `onJumpToEvent`, re-armable so the exact
-/// same link can be clicked again and still jump) instead of navigating via
-/// `context.go()`, which only resets the *initial-open* jump's one-shot
-/// state on a real room change — clicking the same permalink a second time
-/// while already viewing that room would otherwise silently do nothing.
-/// Pulled out as a pure function (unlike the rest of `_openUrl`, which needs
-/// a live `BareChatBackend().rooms` membership check first) so this
-/// decision is unit-testable without a live backend or room list.
-bool permalinkTargetsCurrentRoomEvent(
-  ({String roomId, String? eventId}) parsed,
-  String currentRoomId,
-) => parsed.roomId == currentRoomId && parsed.eventId != null;
+export 'package:barechat/barechat/ui/widgets/bubble/permalink.dart';
+export 'package:barechat/barechat/ui/widgets/bubble/audio_player.dart' show AudioSeekTimeoutException;
+export 'package:barechat/barechat/ui/widgets/bubble/read_marker.dart';
+export 'package:barechat/barechat/ui/widgets/bubble/edit_history.dart';
 
 class BCMessageBubble extends StatelessWidget {
   final BCEvent event;
@@ -145,7 +107,7 @@ class BCMessageBubble extends StatelessWidget {
 
   /// REQ-CHAT-033: entering selection mode AND selecting this message, in
   /// one hover+click — offered as a hover-only affordance (desktop/mouse,
-  /// see [_HoverSelectRegion]) so a user isn't forced to activate
+  /// see [HoverSelectRegion]) so a user isn't forced to activate
   /// selection mode globally via the toolbar toggle/keyboard shortcut
   /// first, the only way in before this. Null while already in selection
   /// mode ([onMessageTap] non-null) — see its use in chat_view.dart.
@@ -363,7 +325,7 @@ class BCMessageBubble extends StatelessWidget {
     // English — see lib/l10n/l10n.dart's `deferred as` imports), so on a
     // freshly-mounted widget tree the delegate hasn't resolved yet on the
     // very first frame; `L10n.of` force-unwraps and would throw exactly
-    // then. `_relativeTime`/`discordStyleTimestamp` below fall back to the
+    // then. `relativeTime`/`discordStyleTimestamp` below fall back to the
     // same hardcoded English literals this code always used whenever
     // `l10n` is null (no delegate registered at all, e.g. most of this
     // file's own widget tests — or one registered but not yet resolved),
@@ -381,7 +343,7 @@ class BCMessageBubble extends StatelessWidget {
         ? ''
         : AppState().boolOf(SettingKeys.discordTimestamps)
         ? discordStyleTimestamp(time, l10n, locale)
-        : _relativeTime(time, locale, l10n);
+        : relativeTime(time, locale, l10n);
     final fullTs = DateTime.fromMillisecondsSinceEpoch(
       event.originServerTs,
     ).toLocal();
@@ -437,9 +399,9 @@ class BCMessageBubble extends StatelessWidget {
     final bridgeName = isDirectRoom ? null : _bridgeName(event);
     final fileMeta = _fileMeta(event);
     final fileExt = _extBadge(event.body);
-    final mimeType = _fileMimeType(event);
+    final mimeType = fileMimeType(event);
     final sizeInfo = event.content?['info']?['size'];
-    final fileSizeText = sizeInfo is num ? _formatSize(sizeInfo) : '';
+    final fileSizeText = sizeInfo is num ? formatSize(sizeInfo) : '';
     final fileIconColor =
         _fileTypeColor(mimeType, event.body ?? '', BCPalette.of(context)) ??
         (outgoing ? theme.colorScheme.onPrimary : theme.colorScheme.primary);
@@ -450,7 +412,7 @@ class BCMessageBubble extends StatelessWidget {
             l10n,
             _fileTooltip(
             event.messageType == 'm.sticker' ? _stickerName() : _imageAltText(),
-            _ImageContent(
+            ImageContent(
               maxWidth: event.messageType == 'm.sticker'
                   ? stickerMaxExtent
                   : null,
@@ -513,7 +475,7 @@ class BCMessageBubble extends StatelessWidget {
             durationSeconds: _videoDurationSeconds(event),
           )
         : event.messageType == 'm.video'
-        ? _VideoContent(
+        ? VideoContent(
             thumbnailUrl: _videoThumbnailUrl(),
             thumbnailFile: _videoThumbnailFile(),
             jobId: '${event.id}:thumb',
@@ -566,7 +528,7 @@ class BCMessageBubble extends StatelessWidget {
           // as image_filter_editor.dart's filter chips); the
           // presence dot keeps its own nested Tooltip label
           // since that's independent, not-always-present info.
-          child: _AvatarFocusRing(
+          child: AvatarFocusRing(
             semanticsButton: onViewProfile != null,
             semanticsLabel: _avatarSemanticsLabel(
               onViewProfile,
@@ -590,7 +552,7 @@ class BCMessageBubble extends StatelessWidget {
             // `focusColor` choice could ever make the
             // default highlight visible here, unlike the
             // color-only fixes elsewhere for this same
-            // requirement. `_AvatarFocusRing` below paints an
+            // requirement. `AvatarFocusRing` below paints an
             // explicit ring driven by `InkWell`'s own
             // `onFocusChange` instead.
               onTap: () => onViewProfile?.call(),
@@ -818,7 +780,7 @@ class BCMessageBubble extends StatelessWidget {
           // with a growing reply icon + the bubble sliding along as visual
           // feedback during the drag. Disabled during selection mode (when
           // onMessageTap is set) so it can't fight the tap-to-select gesture.
-          _SwipeToReplyGesture(
+          SwipeToReplyGesture(
             onReply: onMessageTap == null ? onReply : null,
             child: BCLongPress(
               // REQ-PLAT-020: this is the canonical "long-press a message"
@@ -903,13 +865,13 @@ class BCMessageBubble extends StatelessWidget {
                     ? 0.7
                     : 1.0,
                 // REQ-CHAT-033: reveal a hover checkbox (desktop/mouse only —
-                // see _HoverSelectRegion) so a message can be selected without
+                // see HoverSelectRegion) so a message can be selected without
                 // first activating selection mode globally via the toolbar
                 // toggle/keyboard shortcut. Only offered when not already in
                 // selection mode (onMessageTap is how that's expressed here —
                 // see BCMessageBubble.onMessageTap's use in chat_view.dart)
                 // and when the caller actually wired one up.
-                child: _HoverSelectRegion(
+                child: HoverSelectRegion(
                   onHoverSelect: onMessageTap == null ? onHoverSelect : null,
                   child: Stack(
                     clipBehavior: Clip.none,
@@ -994,7 +956,7 @@ class BCMessageBubble extends StatelessWidget {
                                 ),
                           boxShadow: bubbleShadow,
                         ),
-                        child: _TimeHitSurface(child: SelectionArea(
+                        child: TimeHitSurface(child: SelectionArea(
                           // The app's own message panel handles right-click and
                           // long-press; on desktop the stock selection menu
                           // ("Select all") would open on top of it.
@@ -1497,7 +1459,7 @@ class BCMessageBubble extends StatelessWidget {
                                             ],
                                           ),
                                         ),
-                                      _AudioMessagePlayer(
+                                      AudioMessagePlayer(
                                         url: event.content?['file'] == null
                                             ? resolveMxc(
                                                 event.content?['url']
@@ -1566,7 +1528,7 @@ class BCMessageBubble extends StatelessWidget {
                                     ],
                                   )
                                 else if (event.messageType == 'm.location')
-                                  _LocationContent(
+                                  LocationContent(
                                     geoUri:
                                         event.content?['geo_uri']?.toString() ??
                                         '',
@@ -1583,7 +1545,7 @@ class BCMessageBubble extends StatelessWidget {
                                     // map (lib/barechat/ui/widgets/location_map_view.dart)
                                     // instead of always launching an external
                                     // OpenStreetMap browser tab — 'Open in Maps' (the
-                                    // navigation IconButton inside _LocationContent
+                                    // navigation IconButton inside LocationContent
                                     // itself, plus the long-press context menu's own
                                     // entry below) remains as the explicit "still open
                                     // externally" action.
@@ -1677,7 +1639,7 @@ class BCMessageBubble extends StatelessWidget {
                                               ),
                                             ),
                                           )
-                                        : _ExpandableText(
+                                        : ExpandableText(
                                             text: displayBody,
                                             maxLines:
                                                 AppState().doubleOf(
@@ -1766,7 +1728,7 @@ class BCMessageBubble extends StatelessWidget {
                                 else if (_beaconInfoEventTypes.contains(
                                   event.eventType,
                                 ))
-                                  _BeaconInfoContent(
+                                  BeaconInfoContent(
                                     senderName:
                                         event.senderName ??
                                         shortSenderId(event.senderId ?? ''),
@@ -1784,7 +1746,7 @@ class BCMessageBubble extends StatelessWidget {
                                   )
                                 // REQ-CHAT-046/REQ-MISC-006: one `m.beacon` position
                                 // update — same OSM-backed rendering as the one-shot
-                                // `m.location` pin ([_LocationContent]), plus a "LIVE"
+                                // `m.location` pin ([LocationContent]), plus a "LIVE"
                                 // tag so it doesn't read as just another static pin.
                                 else if (_beaconEventTypes.contains(
                                   event.eventType,
@@ -1831,7 +1793,7 @@ class BCMessageBubble extends StatelessWidget {
                                           ],
                                         ),
                                       ),
-                                      _LocationContent(
+                                      LocationContent(
                                         // REQ-CHAT-046/REQ-MISC-006: an `m.beacon`'s
                                         // location sub-object is ruma's `LocationContent`
                                         // (see ruma-events-0.34's location.rs), whose geo
@@ -2041,7 +2003,7 @@ class BCMessageBubble extends StatelessWidget {
                                                 hint:
                                                     l10n?.chatViewCopyPlainTextTooltip ??
                                                     'Copy plain text',
-                                                child: _ExpandableText(
+                                                child: ExpandableText(
                                                   text: displayBody,
                                                   maxLines:
                                                       AppState().doubleOf(
@@ -2128,7 +2090,7 @@ class BCMessageBubble extends StatelessWidget {
                                                           : '$threadReplyCount replies')) +
                                                   (threadLastReply == null
                                                       ? ''
-                                                      : ' \u00b7 ${_fullTimestamp(DateTime.fromMillisecondsSinceEpoch(threadLastReply!.originServerTs).toLocal(), locale)}') +
+                                                      : ' \u00b7 ${fullTimestamp(DateTime.fromMillisecondsSinceEpoch(threadLastReply!.originServerTs).toLocal(), locale)}') +
                                                   (threadLastReply == null ||
                                                           (threadLastReply!
                                                                       .body ??
@@ -2335,7 +2297,7 @@ class BCMessageBubble extends StatelessWidget {
                                       Align(
                                         heightFactor: 1 / 3,
                                         widthFactor: 1,
-                                        child: _TimeHitAnchor(child: Semantics(
+                                        child: TimeHitAnchor(child: Semantics(
                                         button: true,
                                         // The raw event ID is deliberately not
                                         // part of the spoken label; it stays in
@@ -2343,20 +2305,20 @@ class BCMessageBubble extends StatelessWidget {
                                         label:
                                             (outgoing
                                                 ? l10n?.chatViewSentTimestampDetailsLabel(
-                                                    _fullTimestamp(
+                                                    fullTimestamp(
                                                           fullTs,
                                                           locale,
                                                         ) +
                                                         editedSuffix,
                                                   )
                                                 : l10n?.chatViewReceivedTimestampDetailsLabel(
-                                                    _fullTimestamp(
+                                                    fullTimestamp(
                                                           fullTs,
                                                           locale,
                                                         ) +
                                                         editedSuffix,
                                                   )) ??
-                                            '${outgoing ? 'Sent' : 'Received'} ${_fullTimestamp(fullTs, locale) + editedSuffix}',
+                                            '${outgoing ? 'Sent' : 'Received'} ${fullTimestamp(fullTs, locale) + editedSuffix}',
                                         hint:
                                             l10n?.chatViewTimestampDetailsHint ??
                                             'Tap to view details',
@@ -2413,7 +2375,7 @@ class BCMessageBubble extends StatelessWidget {
                                                       message:
                                                           (outgoing
                                                               ? l10n?.chatViewSentTimestampTooltip(
-                                                                  _fullTimestamp(
+                                                                  fullTimestamp(
                                                                         fullTs,
                                                                         locale,
                                                                       ) +
@@ -2421,14 +2383,14 @@ class BCMessageBubble extends StatelessWidget {
                                                                   event.id,
                                                                 )
                                                               : l10n?.chatViewReceivedTimestampTooltip(
-                                                                  _fullTimestamp(
+                                                                  fullTimestamp(
                                                                         fullTs,
                                                                         locale,
                                                                       ) +
                                                                       editedSuffix,
                                                                   event.id,
                                                                 )) ??
-                                                          '${outgoing ? 'Sent' : 'Received'} ${_fullTimestamp(fullTs, locale) + editedSuffix}\nID: ${event.id}',
+                                                          '${outgoing ? 'Sent' : 'Received'} ${fullTimestamp(fullTs, locale) + editedSuffix}\nID: ${event.id}',
                                                       // REQ-CHAT-027: Opacity (not a conditional
                                                       // omission) so the layout footprint, the
                                                       // Tooltip's own hover region and the
@@ -2537,12 +2499,12 @@ class BCMessageBubble extends StatelessWidget {
                                         Tooltip(
                                           message:
                                               l10n?.chatViewDisappearsAtTooltip(
-                                                _fullTimestamp(
+                                                fullTimestamp(
                                                   selfDestructAt,
                                                   locale,
                                                 ),
                                               ) ??
-                                              'Disappears at ${_fullTimestamp(selfDestructAt, locale)} — '
+                                              'Disappears at ${fullTimestamp(selfDestructAt, locale)} — '
                                                   'client-side timer, not a server-enforced guarantee',
                                           child: Row(
                                             mainAxisSize: MainAxisSize.min,
@@ -2708,7 +2670,7 @@ class BCMessageBubble extends StatelessWidget {
                                                           message:
                                                               l10n?.chatViewNotSentTapToRetry ??
                                                               'Not sent — tap to retry',
-                                                          child: _StatusIcon(
+                                                          child: StatusIcon(
                                                             event.status,
                                                             color: theme.colorScheme.onPrimary,
                                                             delivery: deliveryState,
@@ -2719,7 +2681,7 @@ class BCMessageBubble extends StatelessWidget {
                                                     ),
                                                   ),
                                                 )
-                                              : _StatusIcon(event.status, color: theme.colorScheme.onPrimary, delivery: deliveryState, deleted: event.isRemoteDeleted),
+                                              : StatusIcon(event.status, color: theme.colorScheme.onPrimary, delivery: deliveryState, deleted: event.isRemoteDeleted),
                                         )),
                                         if (event.status ==
                                             BCEventStatus.sending) ...[
@@ -2918,7 +2880,7 @@ class BCMessageBubble extends StatelessWidget {
           // Previews off: one muted "Show preview · domain" row for the first
           // link, which reveals that single link on demand.
           if (!isImage && !linkPreviewsOn && previewUrl != null)
-            _CollapsedLinkHint(
+            CollapsedLinkHint(
               url: previewUrl,
               domain: _hostOf(previewUrl),
               ogData: ogData,
@@ -3024,7 +2986,7 @@ class BCMessageBubble extends StatelessWidget {
     final newContent = event.content?['m.new_content'];
     final ts = newContent is Map ? newContent['timestamp'] : null;
     if (ts is! num || ts.toInt() <= 0) return null;
-    return _fullTimestamp(
+    return fullTimestamp(
       DateTime.fromMillisecondsSinceEpoch(ts.toInt()),
       locale,
     );
@@ -3078,7 +3040,7 @@ class BCMessageBubble extends StatelessWidget {
   /// "Copy code" button beneath it; non-code bodies pass through unchanged.
   Widget _codeBody(Widget child) {
     if (!_hasCodeBlock) return child;
-    return _CodeBlock(
+    return CodeBlock(
       copyText: event.body ?? '',
       language: _codeLanguage(event.formattedBody ?? ''),
       child: child,
@@ -3630,7 +3592,7 @@ class BCMessageBubble extends StatelessWidget {
         WidgetSpan(
           alignment: PlaceholderAlignment.baseline,
           baseline: TextBaseline.alphabetic,
-          child: _SpoilerReveal(text: match.group(1)!, style: baseStyle),
+          child: SpoilerReveal(text: match.group(1)!, style: baseStyle),
         ),
       );
       lastEnd = match.end;
@@ -3834,7 +3796,7 @@ class BCMessageBubble extends StatelessWidget {
           child: InkWell(
             onTap: () {
               if (isGeo) {
-                _openOsm(token);
+                openOsm(token);
               } else if (isEmail) {
                 _openEmail(token);
               } else {
@@ -4313,48 +4275,17 @@ class BCMessageBubble extends StatelessWidget {
     return ext.toUpperCase();
   }
 
-  static String _formatSize(num? bytes) {
-    if (bytes == null || bytes < 0) return '';
-    final v = bytes.toDouble();
-    if (v < 1024) return '${v.toStringAsFixed(0)} B';
-    if (v < 1024 * 1024) {
-      final kb = v / 1024;
-      return '${kb.toStringAsFixed(kb >= 100 ? 0 : 1)} KB';
-    }
-    if (v < 1024 * 1024 * 1024) {
-      final mb = v / (1024 * 1024);
-      return '${mb.toStringAsFixed(mb >= 100 ? 0 : 1)} MB';
-    }
-    final gb = v / (1024 * 1024 * 1024);
-    return '${gb.toStringAsFixed(gb >= 100 ? 0 : 1)} GB';
-  }
-
   static String _fileMeta(BCEvent event) {
     final parts = <String>[];
     final ext = _extBadge(event.body);
     if (ext.isNotEmpty) parts.add(ext);
     final sizeInfo = event.content?['info']?['size'];
     if (sizeInfo is num) {
-      final size = _formatSize(sizeInfo);
+      final size = formatSize(sizeInfo);
       if (size.isNotEmpty) parts.add(size);
     }
     return parts.join(' · ');
   }
-
-  /// MIME type from the event's `info` block (e.g. 'application/pdf'),
-  /// or empty string when absent.
-  static String _fileMimeType(BCEvent event) {
-    final mime = event.content?['info']?['mimetype'];
-    if (mime is String && mime.isNotEmpty) return mime;
-    return '';
-  }
-
-  /// Whether [text] is a content/fetch URL rather than a caption — used to
-  /// decide if an m.image body is a meaningful alt-text description.
-  static bool _isUrl(String text) =>
-      text.startsWith('mxc://') ||
-      text.startsWith('http://') ||
-      text.startsWith('https://');
 
   /// File-icon color for the m.file row, keyed by MIME type or file
   /// extension: images → green, video → blue, audio → purple. When no MIME
@@ -4415,22 +4346,6 @@ class BCMessageBubble extends StatelessWidget {
     return null;
   }
 
-  /// OpenStreetMap URL for a Matrix geo-uri (e.g. 'geo:lat,lon'), or the
-  /// OSM homepage when the uri can't be parsed.
-  static String _osmUrl(String geoUri) {
-    final match = RegExp(r'geo:([-0-9.]+),([-0-9.]+)').firstMatch(geoUri);
-    if (match != null) {
-      return 'https://www.openstreetmap.org/?mlat=${match.group(1)}&mlon=${match.group(2)}#map=15/${match.group(1)}/${match.group(2)}';
-    }
-    return 'https://www.openstreetmap.org/';
-  }
-
-  /// Open the OpenStreetMap page for a geo-uri in the external browser.
-  static Future<void> _openOsm(String geoUri) async {
-    final url = _osmUrl(geoUri);
-    if (await canLaunchUrl(Uri.parse(url))) await launchUrl(Uri.parse(url));
-  }
-
   /// Open the video content URL in the external browser. This is the
   /// fallback used on platforms with no `video_player` backend (Linux,
   /// Windows — see [inAppVideoSupported]); everywhere else the fullscreen
@@ -4450,51 +4365,6 @@ class BCMessageBubble extends StatelessWidget {
         : Uri.parse(resolveMxc(event.content?['url']?.toString() ?? ''));
     if (uri != null && await canLaunchUrl(uri)) await launchUrl(uri);
   }
-
-  /// Whether this platform has a working `video_player` backend. `video_player`
-  /// ships native code for Android, iOS and macOS, plus an HTML backend for
-  /// web; Linux and Windows have no federated implementation, so video there
-  /// keeps the pre-existing external-launch behavior rather than throwing a
-  /// MissingPluginException. Mirrors the identical check in
-  /// [VoiceUseCase.isSupported] for the same reason.
-  static bool get inAppVideoSupported =>
-      kIsWeb || Platform.isAndroid || Platform.isIOS || Platform.isMacOS;
-
-  /// REQ-MEDIA-009: true on the two platforms where `video_player` delegates
-  /// to Apple's AVFoundation (iOS, macOS) — the one native backend among
-  /// [inAppVideoSupported]'s platforms with no WebM (VP8/VP9-in-Matroska)
-  /// decoder at all, unlike Android's ExoPlayer or Chromium's web backend.
-  /// A plain getter (not gated behind `inAppVideoSupported`, so it stays
-  /// correct if that check's platform list ever changes) used only to decide
-  /// whether to skip the in-app player for a WebM video specifically.
-  static bool get _appleVideoBackend =>
-      !kIsWeb && (Platform.isIOS || Platform.isMacOS);
-
-  /// Whether [event] is (or very likely is) a WebM-container video, from its
-  /// declared MIME type or filename extension — the same two signals
-  /// [_fileTypeColor] already uses for file-type icons.
-  static bool _isWebmVideo(BCEvent event) {
-    if (_fileMimeType(event) == 'video/webm') return true;
-    return (event.body ?? '').toLowerCase().endsWith('.webm');
-  }
-
-  /// REQ-MEDIA-009: whether opening [event] should skip the in-app player
-  /// and fall back to the external-launch path instead, given
-  /// [appleBackend] (normally [_appleVideoBackend] — a parameter so this
-  /// pure decision is unit-testable independent of the actual `Platform.is*`
-  /// values, which are fixed by whatever OS the test happens to run on).
-  /// AVFoundation has no native WebM decoder, so pushing the in-app player
-  /// for a WebM video on iOS/macOS previously always hit
-  /// `VideoPlayerController.initialize()`'s error path, showing a "Failed to
-  /// load video" widget — exactly what this requirement's own `<verify>`
-  /// says must not happen. Falling back to the external launch here (the
-  /// same behavior Linux/Windows already have for every video, since
-  /// `video_player` has no backend there at all) means the OS's own
-  /// (possibly WebM-capable) default player gets a chance instead of a
-  /// guaranteed in-app failure.
-  @visibleForTesting
-  static bool shouldFallbackForWebm(bool appleBackend, BCEvent event) =>
-      appleBackend && _isWebmVideo(event);
 
   /// Resolved poster-frame URL for an `m.video` message (FC #518), or null
   /// when the sender didn't attach one (older client, or a platform without
@@ -4547,7 +4417,7 @@ class BCMessageBubble extends StatelessWidget {
   /// to the external launch used before this platform had one.
   void _openVideoFullscreen(BuildContext context) {
     if (!inAppVideoSupported ||
-        shouldFallbackForWebm(_appleVideoBackend, event)) {
+        shouldFallbackForWebm(appleVideoBackend, event)) {
       _openVideo();
       return;
     }
@@ -4568,7 +4438,7 @@ class BCMessageBubble extends StatelessWidget {
   /// rather than a content/fetch URL, or null otherwise.
   String? _imageAltText() {
     final body = event.body;
-    if (body == null || body.isEmpty || _isUrl(body)) return null;
+    if (body == null || body.isEmpty || isUrl(body)) return null;
     return body;
   }
 
@@ -4577,7 +4447,7 @@ class BCMessageBubble extends StatelessWidget {
   /// Matrix has no multi-image standard, so a gallery only appears when a
   /// client attaches a list under `content['images']`. Otherwise we fall back
   /// to counting the primary `url` and any `info.thumbnail_url` as separate
-  /// attachment slots, mirroring how [_ImageContent] renders them.
+  /// attachment slots, mirroring how [ImageContent] renders them.
   static int _imageCount(BCEvent event) {
     final content = event.content;
     final images = content?['images'];
@@ -4806,57 +4676,6 @@ class BCMessageBubble extends StatelessWidget {
     );
   }
 
-  /// REQ-E2EE-010: human "time left" label for the self-destruct countdown
-  /// badge, e.g. '45s', '3m', '2h', '1d'. [now] is a parameter rather than
-  /// reading `DateTime.now()` internally so this is unit-testable without a
-  /// real clock. Public (no leading underscore) so it can be exercised
-  /// directly from tests without going through a full widget pump.
-  static String selfDestructCountdownLabel(DateTime expiresAt, DateTime now) {
-    final remaining = expiresAt.difference(now);
-    if (remaining.isNegative) return '0s';
-    if (remaining.inSeconds < 60) return '${remaining.inSeconds}s';
-    if (remaining.inMinutes < 60) return '${remaining.inMinutes}m';
-    if (remaining.inHours < 24) return '${remaining.inHours}h';
-    return '${remaining.inDays}d';
-  }
-
-  /// REQ-L10N-003/REQ-SMALL-003: relative "2m ago" style timestamp. The
-  /// relative *wording* ('just now'/'m ago'/'h ago'/'d ago') goes through
-  /// [l10n] (lib/l10n/intl_en.arb's `justNow`/`minutesAgo`/`hoursAgo`/
-  /// `daysAgo` keys) instead of hardcoded English literals when available —
-  /// see those ARB entries' `@`-metadata for the exact ICU plural forms.
-  /// [l10n] is nullable (see its call site's doc comment: the generated
-  /// `L10n` delegate is deferred-loaded, so it may genuinely not have
-  /// resolved yet on a widget's very first frame) — the `??` fallback on
-  /// each branch below is the exact same English literal this function
-  /// always returned before this pass, so a null [l10n] is a no-op, not a
-  /// regression. Once a message is more than a week old this falls back to
-  /// an absolute day/month, which goes through [DateFormat] for [locale]
-  /// instead of a hardcoded 'D/M' (e.g. that reads as day-then-month in
-  /// most locales, but month-then-day in e.g. en_US).
-  static String _relativeTime(DateTime dt, Locale locale, L10n? l10n) {
-    final diff = DateTime.now().difference(dt);
-    if (diff.inSeconds < 60) return l10n?.justNow ?? 'just now';
-    if (diff.inMinutes < 60)
-      return l10n?.minutesAgo(diff.inMinutes) ?? '${diff.inMinutes}m ago';
-    if (diff.inHours < 24)
-      return l10n?.hoursAgo(diff.inHours) ?? '${diff.inHours}h ago';
-    if (diff.inDays < 7)
-      return l10n?.daysAgo(diff.inDays) ?? '${diff.inDays}d ago';
-    return intl.DateFormat.Md(locale.toString()).format(dt);
-  }
-
-  /// REQ-L10N-003/REQ-SMALL-003: full date/time for the timestamp tooltip,
-  /// e.g. 'Aug 2, 2:30 PM' in en_US or a 24h '2 août, 14:30'-style rendering
-  /// in fr_FR — via intl's [DateFormat] for [locale], which picks the
-  /// locale-appropriate month name, day/month order, and 12h/24h clock
-  /// convention, instead of the single hardcoded English/24h format this
-  /// used to always produce regardless of the device's locale.
-  static String _fullTimestamp(DateTime dt, Locale locale) {
-    final tag = locale.toString();
-    return '${intl.DateFormat.MMMd(tag).format(dt)}, ${intl.DateFormat.jm(tag).format(dt)}';
-  }
-
   /// Inclusive Unicode ranges that count as emoji for the large-emoji
   /// rendering: pictographs, dingbats, misc symbols, arrows, keycaps and
   /// regional indicators, plus © ® ™ ℹ.
@@ -4982,7 +4801,7 @@ class BCMessageBubble extends StatelessWidget {
         ? (event.content?['geo_uri']?.toString() ?? '')
         : (event.content?['org.matrix.msc3488.location']?['uri']?.toString() ??
               '');
-    final mimeType = _fileMimeType(event);
+    final mimeType = fileMimeType(event);
     showModalBottomSheet(
       context: context,
       // The action list is long and grows as more message types add
@@ -5008,7 +4827,7 @@ class BCMessageBubble extends StatelessWidget {
                         l10n?.chatViewMessageTypeTooltip(_messageTypeLabel(ctx)) ??
                         'Message type: ${_messageTypeLabel(ctx)}',
                     child: Text(
-                      '${_messageTypeLabel(ctx)} · ${_fullTimestamp(DateTime.fromMillisecondsSinceEpoch(event.originServerTs).toLocal(), Localizations.localeOf(ctx))}',
+                      '${_messageTypeLabel(ctx)} · ${fullTimestamp(DateTime.fromMillisecondsSinceEpoch(event.originServerTs).toLocal(), Localizations.localeOf(ctx))}',
                       style: TextStyle(
                         fontSize: 11,
                         color: Theme.of(ctx).colorScheme.onSurfaceVariant,
@@ -5277,7 +5096,7 @@ class BCMessageBubble extends StatelessWidget {
                   onTap: () {
                     Clipboard.setData(
                       ClipboardData(
-                        text: _fullTimestamp(
+                        text: fullTimestamp(
                           DateTime.fromMillisecondsSinceEpoch(
                             event.originServerTs,
                           ).toLocal(),
@@ -5312,7 +5131,7 @@ class BCMessageBubble extends StatelessWidget {
                         context: context,
                         isScrollControlled: true,
                         builder: (_) =>
-                            _MessageInfoSheet(roomId: roomId, event: event),
+                            MessageInfoSheet(roomId: roomId, event: event),
                       );
                     },
                   ),
@@ -5544,7 +5363,7 @@ class BCMessageBubble extends StatelessWidget {
                 if (event.messageType == 'm.image' &&
                     event.body != null &&
                     event.body!.isNotEmpty &&
-                    !_isUrl(event.body!))
+                    !isUrl(event.body!))
                   Tooltip(
                     message:
                         l10n?.chatViewCopyAltTextTooltip ??
@@ -5638,7 +5457,7 @@ class BCMessageBubble extends StatelessWidget {
                 if (event.messageType == 'm.sticker' &&
                     event.body != null &&
                     event.body!.isNotEmpty &&
-                    !_isUrl(event.body!))
+                    !isUrl(event.body!))
                   ListTile(
                     leading: const Icon(Icons.notes),
                     title: Text(
@@ -5846,7 +5665,7 @@ class BCMessageBubble extends StatelessWidget {
                       ),
                       onTap: () {
                         Clipboard.setData(
-                          ClipboardData(text: _osmUrl(menuGeoUri)),
+                          ClipboardData(text: osmUrl(menuGeoUri)),
                         );
                         Navigator.pop(ctx);
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -5863,7 +5682,7 @@ class BCMessageBubble extends StatelessWidget {
                   ),
                   // REQ-CHAT-046/REQ-MISC-006: the primary way to view a
                   // location is now tapping the bubble itself (opens the
-                  // in-app map — see _LocationContent's `onTap`); this stays
+                  // in-app map — see LocationContent's `onTap`); this stays
                   // as the explicit "still open externally too" action, same
                   // as this app already offers for other media (e.g. a
                   // video's fallback external-player launch).
@@ -5872,7 +5691,7 @@ class BCMessageBubble extends StatelessWidget {
                     title: Text(l10n?.openInMaps ?? 'Open in Maps'),
                     onTap: () {
                       Navigator.pop(ctx);
-                      _openOsm(menuGeoUri);
+                      openOsm(menuGeoUri);
                     },
                   ),
                 ],
@@ -6907,7 +6726,7 @@ class BCMessageBubble extends StatelessWidget {
                       message:
                           l10n?.chatViewOriginalTimeTooltip ?? 'Original time',
                       child: Text(
-                        _fullTimestamp(
+                        fullTimestamp(
                           DateTime.fromMillisecondsSinceEpoch(
                             original.originServerTs,
                           ).toLocal(),
@@ -7038,7 +6857,7 @@ class BCMessageBubble extends StatelessWidget {
   /// quote) when the body is missing or just a content/fetch URL.
   static String _quoteMediaFilename(BCEvent original) {
     final name = original.body ?? '';
-    if (name.isNotEmpty && !_isUrl(name)) return name;
+    if (name.isNotEmpty && !isUrl(name)) return name;
     return '';
   }
 
@@ -7060,2982 +6879,16 @@ class BCMessageBubble extends StatelessWidget {
       child: child,
     );
   }
-}
 
-/// REQ-CHAT-013: "Message Info" — sent time plus per-recipient public read
-/// receipts, fetched via `BareChatBackend.getReceipts`. Matrix has no
-/// separate server-ack "delivered" state distinct from the homeserver simply
-/// accepting the event (that moment IS the "Sent" timestamp shown here, no
-/// extra round trip needed) — the piece this sheet actually adds over the
-/// existing per-message status icon is "who has read it, and when", which
-/// nothing else in the app surfaces. Polls while open so a receipt that
-/// arrives while the sheet is on screen appears without having to reopen it.
-class _MessageInfoSheet extends StatefulWidget {
-  final String roomId;
-  final BCEvent event;
-  const _MessageInfoSheet({required this.roomId, required this.event});
+  /// The countdown text of a self-destruct timer.
+  static String selfDestructCountdownLabel(DateTime expiresAt, DateTime now) =>
+      selfDestructLabel(expiresAt, now);
 
-  @override
-  State<_MessageInfoSheet> createState() => _MessageInfoSheetState();
-}
+  /// Whether this platform plays video inside the app.
+  static bool get inAppVideoSupported => inAppVideoAvailable;
 
-class _MessageInfoSheetState extends State<_MessageInfoSheet> {
-  List<Map<String, dynamic>>? _receipts;
-  bool _loading = true;
-  Timer? _refreshTimer;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-    _refreshTimer = Timer.periodic(const Duration(seconds: 4), (_) => _load());
-  }
-
-  @override
-  void dispose() {
-    _refreshTimer?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _load() async {
-    try {
-      final receipts = await BareChatBackend.screen().getReceipts(
-        widget.roomId,
-        widget.event.id,
-      );
-      if (!mounted) return;
-      setState(() {
-        _receipts = receipts;
-        _loading = false;
-      });
-    } catch (_) {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final locale = Localizations.localeOf(context);
-    final l10n = Localizations.of<L10n>(context, L10n);
-    final sentTs = DateTime.fromMillisecondsSinceEpoch(
-      widget.event.originServerTs,
-    ).toLocal();
-    final receipts = _receipts ?? const <Map<String, dynamic>>[];
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l10n?.messageInfo ?? 'Message Info',
-              style: theme.textTheme.titleMedium,
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Icon(Icons.send, size: 16, color: theme.colorScheme.primary),
-                const SizedBox(width: 8),
-                Text(
-                  l10n?.chatViewMessageInfoSentAt(
-                        BCMessageBubble._fullTimestamp(sentTs, locale),
-                      ) ??
-                      'Sent · ${BCMessageBubble._fullTimestamp(sentTs, locale)}',
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              l10n?.chatViewReadByLabel ?? 'Read by',
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 4),
-            if (_loading)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              )
-            else if (receipts.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Text(
-                  l10n?.chatViewNoReadReceiptsLabel ??
-                      'No one has read this message yet.',
-                  style: TextStyle(
-                    fontStyle: FontStyle.italic,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              )
-            else
-              ...receipts.map((r) {
-                final uid = r['user_id']?.toString() ?? '';
-                final ts = (r['ts'] as num?)?.toInt() ?? 0;
-                final tsLabel = ts > 0
-                    ? BCMessageBubble._fullTimestamp(
-                        DateTime.fromMillisecondsSinceEpoch(ts).toLocal(),
-                        locale,
-                      )
-                    : 'unknown time';
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.done_all,
-                        size: 14,
-                        color: theme.colorScheme.primary,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          '${shortSenderId(uid)} · $tsLabel',
-                          style: const TextStyle(fontSize: 13),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }),
-            const SizedBox(height: 10),
-            Text(
-              l10n?.chatViewDeliveredExplanationNote ??
-                  'Matrix has no separate "delivered" state beyond the homeserver '
-                      'accepting the message (Sent, above) — only public read '
-                      'receipts are shown here.',
-              style: TextStyle(
-                fontSize: 10,
-                fontStyle: FontStyle.italic,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// REQ-CHAT-017: a deliberate left swipe on a message opens the reply
-/// composer, with the bubble sliding along and a reply icon growing behind
-/// it as visual feedback during the drag — ordinary vertical scrolling and a
-/// plain (stationary) long-press never trigger it.
-///
-/// Built on raw [Listener] pointer events rather than
-/// [GestureDetector.onHorizontalDragUpdate]/`End` on purpose: the message
-/// body is wrapped in a [SelectionArea] (REQ-CHAT-031, select-and-copy
-/// text) for most of its area, and `SelectionArea` owns its own drag
-/// recognizer for click/touch-drag text selection — in Flutter's gesture
-/// arena, that recognizer (being the more deeply nested competitor for the
-/// same pointer) reliably wins over an ancestor `GestureDetector`'s
-/// `HorizontalDragGestureRecognizer`, so an arena-based swipe recognizer
-/// here would silently never fire over most of the bubble (verified via a
-/// standalone repro: an ordinary `GestureDetector(onHorizontalDragUpdate:
-/// ...)` wrapping a `SelectionArea` never receives drag callbacks at all).
-/// `Listener` sits outside the arena entirely — it always sees every
-/// pointer event that hit-tests through it, regardless of which recognizer
-/// elsewhere ends up "winning" — so it works over selectable text too.
-/// To stay safe against being triggered by an ordinary (or diagonal)
-/// vertical scroll, movement is direction-locked by hand: the first
-/// [_lockSlop] pixels of net movement decide whether this pointer is being
-/// used as a horizontal swipe (only if movement is predominantly
-/// horizontal) at all; once locked as "not horizontal", no amount of
-/// further sideways wobble during that same scroll can trigger a reply.
-class _SwipeToReplyGesture extends StatefulWidget {
-  final Widget child;
-  final VoidCallback? onReply;
-  const _SwipeToReplyGesture({required this.child, required this.onReply});
-
-  @override
-  State<_SwipeToReplyGesture> createState() => _SwipeToReplyGestureState();
-}
-
-class _SwipeToReplyGestureState extends State<_SwipeToReplyGesture> {
-  static const double _triggerThreshold = 56.0;
-  static const double _maxDrag = 88.0;
-  static const double _lockSlop = 10.0;
-
-  double _dragExtent = 0;
-  bool _animateReset = false;
-  Offset? _downPosition;
-  // null = not yet decided; true = this pointer is a horizontal swipe;
-  // false = this pointer turned out to be a vertical/diagonal scroll, so
-  // swipe tracking is disabled for the rest of this gesture.
-  bool? _isHorizontal;
-
-  void _onPointerDown(PointerDownEvent event) {
-    _downPosition = event.position;
-    _isHorizontal = null;
-  }
-
-  void _onPointerMove(PointerMoveEvent event) {
-    final down = _downPosition;
-    if (down == null) return;
-    final total = event.position - down;
-    _isHorizontal ??= total.distance >= _lockSlop
-        ? total.dx.abs() > total.dy.abs()
-        : null;
-    if (_isHorizontal != true) return;
-    setState(() {
-      _animateReset = false;
-      _dragExtent = total.dx.clamp(-_maxDrag, 0.0);
-    });
-  }
-
-  void _onPointerUp(PointerUpEvent event) => _finish();
-  void _onPointerCancel(PointerCancelEvent event) => _finish();
-
-  void _finish() {
-    final triggered =
-        _isHorizontal == true && -_dragExtent >= _triggerThreshold;
-    _downPosition = null;
-    _isHorizontal = null;
-    if (_dragExtent != 0) {
-      setState(() {
-        _animateReset = true;
-        _dragExtent = 0;
-      });
-    }
-    if (triggered) widget.onReply?.call();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (widget.onReply == null) return widget.child;
-    final progress = (-_dragExtent / _triggerThreshold).clamp(0.0, 1.0);
-    return Listener(
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: _onPointerDown,
-      onPointerMove: _onPointerMove,
-      onPointerUp: _onPointerUp,
-      onPointerCancel: _onPointerCancel,
-      child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.centerRight,
-        children: [
-          if (_dragExtent < 0)
-            Padding(
-              // REQ-L10N-002: deliberately left physical — this whole
-              // gesture is anchored to a raw negative `dx` (a physical
-              // leftward drag, see `_onPointerMove`/`_finish` above) and
-              // this Stack's `alignment: Alignment.centerRight` is
-              // likewise physical, not Directionality-aware; mirroring
-              // just this icon's padding while the gesture and its reveal
-              // position stay physical would make the icon land on the
-              // wrong side of where the finger actually is under RTL.
-              padding: const EdgeInsets.only(right: 12),
-              child: Opacity(
-                opacity: progress,
-                child: Icon(
-                  Icons.reply,
-                  size: 16 + 6 * progress,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-              ),
-            ),
-          AnimatedContainer(
-            // REQ-PLAT-038: the 150ms snap-back after a released swipe is
-            // purely decorative visual feedback, not load-bearing for the
-            // gesture itself — `_finish()` above already resets
-            // `_dragExtent`/`_downPosition`/`_isHorizontal` and fires
-            // `onReply` synchronously in the same frame, regardless of how
-            // long (or whether) this transform animates back to identity
-            // afterwards. So an instant snap under reduce-motion is safe:
-            // it can't strand the gesture recognizer mid-animation or
-            // change when `onReply` fires, only how the bubble looks while
-            // returning to rest.
-            duration: _animateReset && !reduceMotionOf(context)
-                ? const Duration(milliseconds: 150)
-                : Duration.zero,
-            transform: Matrix4.translationValues(_dragExtent, 0, 0),
-            child: widget.child,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// REQ-THEME-019 (focus visibility, WCAG 2.1 SC 2.4.7): wraps a tappable
-/// [child] whose own painted content is fully opaque and exactly fills the
-/// tap target — the sender avatar (border ring + badges) being the
-/// motivating case. Flutter's `Material` paints `InkWell`'s ink features
-/// (splashes, hover tint, and the focus highlight) *underneath* its child,
-/// never on top (`_RenderInkFeatures.paint` in the Flutter SDK's
-/// material.dart draws ink features first, then calls `super.paint` for
-/// the child) — so when the child is fully opaque with no exposed margin,
-/// no `focusColor` choice can ever make the default highlight visible,
-/// confirmed empirically (before this fix) by
-/// test/barechat/focus_visibility_test.dart capturing zero differing
-/// pixels within the avatar's own bounds between an unfocused and a
-/// Tab-focused frame. This widget paints a real, explicit ring instead,
-/// driven by `InkWell`'s own `onFocusChange` (not a second, competing
-/// `Focus` node — Tab traversal still sees exactly the one focus stop
-/// `InkWell` already creates). Small dedicated StatefulWidget, same
-/// convention as `_SpoilerReveal`/`_HoverSelectRegion` elsewhere in this
-/// otherwise-Stateless bubble.
-class _AvatarFocusRing extends StatefulWidget {
-  final Widget child;
-  final VoidCallback? onTap;
-  final Color ringColor;
-  final bool semanticsButton;
-  final String semanticsLabel;
-  const _AvatarFocusRing({
-    required this.child,
-    required this.onTap,
-    required this.ringColor,
-    required this.semanticsButton,
-    required this.semanticsLabel,
-  });
-
-  @override
-  State<_AvatarFocusRing> createState() => _AvatarFocusRingState();
-}
-
-class _AvatarFocusRingState extends State<_AvatarFocusRing> {
-  bool _focused = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: widget.semanticsButton,
-      label: widget.semanticsLabel,
-      child: Material(
-        type: MaterialType.circle,
-        color: Color(0x00000000),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: widget.onTap,
-          onFocusChange: (focused) => setState(() => _focused = focused),
-          child: Container(
-            padding: _focused ? const EdgeInsets.all(2) : EdgeInsets.zero,
-            decoration: _focused
-                ? ShapeDecoration(
-                    shape: CircleBorder(
-                      side: BorderSide(color: widget.ringColor, width: 2),
-                    ),
-                  )
-                : null,
-            child: widget.child,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// purpose: Code-block body inside a message bubble: subtle surfaceVariant
-/// background for clarity with a small "Copy code" button beneath it.
-/// REQ-CHAT-036: one `||spoiler||` segment inside a message body — hidden
-/// (black-on-black, matching [parseSpoilers]'s existing mask) until
-/// tapped, then reveals in place; tapping again re-hides it. Deliberately
-/// its own tiny widget (rather than mutable state threaded through
-/// [BCMessageBubble], which is a [StatelessWidget]) so each spoiler in a
-/// message — and each spoiler across different messages — toggles
-/// independently, and naturally resets to hidden if the bubble scrolls far
-/// enough to be disposed and rebuilt later (no explicit reset needed).
-class _SpoilerReveal extends StatefulWidget {
-  final String text;
-  final TextStyle style;
-  const _SpoilerReveal({required this.text, required this.style});
-
-  @override
-  State<_SpoilerReveal> createState() => _SpoilerRevealState();
-}
-
-class _SpoilerRevealState extends State<_SpoilerReveal> {
-  bool _revealed = false;
-  bool _focused = false;
-
-  @override
-  Widget build(BuildContext context) {
-    // REQ-THEME-019: was a bare GestureDetector — reachable by mouse/touch
-    // only, invisible to keyboard focus traversal despite being the only
-    // way to reveal a spoiler. Material + InkWell is focusable and
-    // Enter/Space-activatable by default. The label is also a small,
-    // in-scope accessibility improvement beyond the keyboard-focus fix
-    // itself: a bare GestureDetector's default semantics always exposed
-    // the real spoiler [Text] as its label regardless of the visual
-    // black-on-black mask (Flutter's Text semantics ignore foreground
-    // color), leaking the hidden content to screen readers before it was
-    // ever revealed — the explicit label here tracks [_revealed] instead,
-    // and the real Text is excluded from semantics so it can't leak
-    // through underneath it.
-    return Semantics(
-      button: true,
-      label: _revealed ? widget.text : (maybeL10n(context)?.messageSpoilerHidden ?? 'Hidden spoiler — tap to reveal'),
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: () => setState(() => _revealed = !_revealed),
-          onFocusChange: (f) => setState(() => _focused = f),
-          // The ink focus highlight paints under the opaque spoiler bar and
-          // is invisible there, so focus draws an accent outline on top.
-          child: DecoratedBox(
-            position: DecorationPosition.foreground,
-            decoration: BoxDecoration(
-              border: _focused
-                  ? Border.all(color: BCPalette.of(context).acc, width: 2)
-                  : null,
-            ),
-            child: ExcludeSemantics(
-              child: Text(
-                widget.text,
-                style: _revealed
-                    ? widget.style
-                    : widget.style.copyWith(
-                        // Fixed on purpose: an opaque black bar hides the
-                        // spoiler text in every theme.
-                        backgroundColor: Color(0xFF000000),
-                        color: Color(0x00000000),
-                      ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// REQ-CHAT-033 (desktop/mouse hover-to-select): wraps a message bubble's
-/// content so hovering it (real mouse hover — [MouseRegion], not touch)
-/// reveals a small unfilled-checkbox affordance; clicking it calls
-/// [onHoverSelect] (enters selection mode and selects this message in one
-/// action — see [BCMessageBubble.onHoverSelect]'s doc comment) instead of
-/// requiring the toolbar's global "Select messages" toggle or its
-/// Ctrl+Shift+A shortcut first, previously the only way in. A null
-/// [onHoverSelect] (e.g. already in selection mode, or a platform/caller
-/// that doesn't wire one) renders [child] completely unchanged — no
-/// MouseRegion, no extra Stack — so this never affects hit-testing/layout
-/// when unused, and costs touch-only platforms nothing.
-class _HoverSelectRegion extends StatefulWidget {
-  final Widget child;
-  final VoidCallback? onHoverSelect;
-  const _HoverSelectRegion({required this.child, required this.onHoverSelect});
-
-  @override
-  State<_HoverSelectRegion> createState() => _HoverSelectRegionState();
-}
-
-class _HoverSelectRegionState extends State<_HoverSelectRegion> {
-  bool _hovering = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final onHoverSelect = widget.onHoverSelect;
-    if (onHoverSelect == null) return widget.child;
-    final l10n = Localizations.of<L10n>(context, L10n);
-    final theme = Theme.of(context);
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovering = true),
-      onExit: (_) => setState(() => _hovering = false),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          widget.child,
-          if (_hovering)
-            Positioned(
-              top: -5,
-              left: -5,
-              // REQ-THEME-019: was a bare GestureDetector — reachable by
-              // mouse/touch only, invisible to keyboard focus traversal.
-              // Material + InkWell is focusable and Enter/Space-activatable
-              // by default, same fix as elsewhere in this file. Note this
-              // only closes part of the gap: this whole affordance is still
-              // gated behind `_hovering` (real mouse hover only, see the
-              // class doc comment above), so a keyboard-only user still has
-              // no way to make it appear in the first place — fixing that
-              // would mean redesigning when this checkbox renders at all,
-              // out of scope for this pass's narrow GestureDetector fix.
-              child: Semantics(
-                button: true,
-                label:
-                    l10n?.chatViewSelectMessageTooltip ?? 'Select this message',
-                child: Material(
-                  type: MaterialType.circle,
-                  color: Color(0x00000000),
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: onHoverSelect,
-                    child: Tooltip(
-                      message:
-                          l10n?.chatViewSelectMessageTooltip ??
-                          'Select this message',
-                      child: ExcludeSemantics(
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.surface,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: theme.colorScheme.outline,
-                              width: 1.5,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                // Fixed on purpose: a neutral black drop shadow.
-                                color: BCTokens.dark.scrim.withValues(
-                                  alpha: 38 / 255,
-                                ),
-                                blurRadius: 3,
-                              ),
-                            ],
-                          ),
-                          padding: const EdgeInsets.all(1),
-                          child: Icon(
-                            Icons.radio_button_unchecked,
-                            size: 14,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CodeBlock extends StatelessWidget {
-  final Widget child;
-  final String copyText;
-  final String? language;
-  const _CodeBlock({
-    required this.child,
-    required this.copyText,
-    this.language,
-  });
-
-  void _copy(BuildContext context) {
-    final l10n = Localizations.of<L10n>(context, L10n);
-    Clipboard.setData(ClipboardData(text: copyText));
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(l10n?.chatViewCodeCopiedMessage ?? 'Code copied'),
-          duration: Duration(seconds: 2),
-        ),
-      );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final l10n = Localizations.of<L10n>(context, L10n);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (language != null && language!.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 1,
-                  ),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerLowest,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    language!,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontFamily: 'monospace',
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          // REQ-MISC-004 (FC #922): a plain, unwrapped `child` here always
-          // soft-wrapped or clipped a long code line instead of letting it
-          // scroll — a horizontal `SingleChildScrollView` gives the child an
-          // unbounded width constraint along the scroll axis, so text/code
-          // widgets inside it naturally render each explicit line (still
-          // split on real "\n"s, so multi-line code layout/preview-line
-          // truncation is untouched) without soft-wrapping it, and any line
-          // wider than the bubble simply scrolls instead of wrapping or
-          // being clipped.
-          SingleChildScrollView(scrollDirection: Axis.horizontal, child: child),
-          Align(
-            alignment: Alignment.centerRight,
-            child: Tooltip(
-              message: language != null && language!.isNotEmpty
-                  ? (maybeL10n(context)?.messageCopyCodeBlockLanguageTooltip(language!) ?? 'Copy the $language code block')
-                  : (maybeL10n(context)?.messageCopyCodeBlockTooltip ?? 'Copy the code block'),
-              child: TextButton.icon(
-                onPressed: () => _copy(context),
-                icon: const Icon(Icons.copy, size: 14),
-                label: Text(l10n?.chatViewCopyCodeAction ?? 'Copy code'),
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  foregroundColor: theme.colorScheme.primary,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Collapsible plain-text body: renders up to [maxLines] with an ellipsis and,
-/// when truncated, a "Show more"/"Show less" toggle that expands to full text.
-class _ExpandableText extends StatefulWidget {
-  final String text;
-  final int maxLines;
-  final TextStyle style;
-  final TextDirection? textDirection;
-
-  const _ExpandableText({
-    required this.text,
-    required this.maxLines,
-    required this.style,
-    this.textDirection,
-  });
-
-  @override
-  State<_ExpandableText> createState() => _ExpandableTextState();
-}
-
-class _ExpandableTextState extends State<_ExpandableText>
-    with AutomaticKeepAliveClientMixin<_ExpandableText> {
-  bool _expanded = false;
-
-  // REQ-CHAT-048 ("open a chat with expanded details... scroll and confirm
-  // the element stays expanded"): without this, an expanded long message's
-  // `_expanded` flag lived only in this State object, which the enclosing
-  // timeline ListView.builder disposes once the bubble scrolls far enough
-  // off-screen — scrolling back created a brand-new State with `_expanded`
-  // back to its `false` default, silently re-collapsing a message the user
-  // had deliberately expanded. Only keeps the (comparatively rare) expanded
-  // bubbles alive off-screen, not every message in the timeline.
-  @override
-  bool get wantKeepAlive => _expanded;
-
-  @override
-  Widget build(BuildContext context) {
-    super.build(context); // required by AutomaticKeepAliveClientMixin
-    final maxLines = widget.maxLines;
-    final style = widget.style;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final painter = TextPainter(
-          text: TextSpan(text: widget.text, style: style),
-          maxLines: maxLines,
-          textDirection: widget.textDirection ?? Directionality.of(context),
-          textScaler: MediaQuery.textScalerOf(context),
-        )..layout(maxWidth: constraints.maxWidth);
-        final isTruncated = painter.didExceedMaxLines;
-        painter.dispose();
-        // How many lines the ellipsis is hiding, measured from an actual full
-        // layout of the text. Only measured when the message is truncated, so
-        // the common short-message case pays no extra layout cost.
-        var hiddenLines = 0;
-        if (isTruncated) {
-          final full = TextPainter(
-            text: TextSpan(text: widget.text, style: style),
-            textDirection: widget.textDirection ?? Directionality.of(context),
-            textScaler: MediaQuery.textScalerOf(context),
-          )..layout(maxWidth: constraints.maxWidth);
-          final totalLines = full.computeLineMetrics().length;
-          hiddenLines = totalLines > maxLines ? totalLines - maxLines : 0;
-          full.dispose();
-        }
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              widget.text,
-              maxLines: _expanded ? null : maxLines,
-              overflow: TextOverflow.ellipsis,
-              textDirection: widget.textDirection,
-              style: style,
-            ),
-            if (isTruncated || _expanded)
-              Tooltip(
-                message: _expanded
-                    ? (maybeL10n(context)?.messageCollapseTooltip ?? 'Tap to collapse message')
-                    : hiddenLines > 0
-                    ? (maybeL10n(context)?.messageExpandHiddenLinesTooltip(hiddenLines) ?? 'Tap to expand full message — $hiddenLines more ${hiddenLines == 1 ? 'line' : 'lines'} hidden')
-                    : (maybeL10n(context)?.messageExpandTooltip ?? 'Tap to expand full message'),
-                child: TextButton(
-                  onPressed: () => setState(() {
-                    _expanded = !_expanded;
-                    // Tells AutomaticKeepAliveClientMixin that
-                    // wantKeepAlive's value may just have changed.
-                    updateKeepAlive();
-                  }),
-                  style: TextButton.styleFrom(
-                    foregroundColor: style.color,
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(0, 32),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: Text(
-                    _expanded
-                        ? Localizations.of<L10n>(context, L10n)?.showLess ??
-                              'Show less'
-                        : Localizations.of<L10n>(context, L10n)?.showMore ??
-                              'Show more',
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-/// purpose: Location bubble (FC #2018): shows coordinates and a map link.
-/// In-app voice message player (FC #3125): play/pause + progress bar.
-class _AudioMessagePlayer extends StatefulWidget {
-  /// Exactly one of [url]/[file] is expected — see BCMessageBubble.imageFile's
-  /// doc comment for the same plain-vs-encrypted split (a voice message is
-  /// just m.audio, subject to the exact same encrypted-attachment fix as
-  /// image/video/file).
-  final String? url;
-  final Map<String, dynamic>? file;
-  final String? jobId;
-  final String duration;
-  final int? durationSeconds;
-  final String meta;
-  final bool outgoing;
-  final String sizeText;
-  const _AudioMessagePlayer({
-    this.url,
-    this.file,
-    this.jobId,
-    required this.duration,
-    this.durationSeconds,
-    this.meta = '',
-    required this.outgoing,
-    this.sizeText = '',
-  });
-
-  @override
-  State<_AudioMessagePlayer> createState() => _AudioMessagePlayerState();
-}
-
-class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
-  static const _rates = <double>[1.0, 1.5, 2.0];
-  static const double _barWidth = 80;
-
-  // Created lazily by _ensurePlayer on the first user action that needs it:
-  // a native player (on Linux the first one runs gst_init on the UI thread,
-  // seconds with a cold registry) must not exist for a bubble that was only
-  // built, scrolled or disposed.
-  AudioPlayer? _player;
-  bool _playing = false;
-  bool _ready = false;
-  bool _muted = false;
-  bool _loop = false;
-  double _volume = 1.0;
-  bool _loadError = false;
-  int _retryCount = 0;
-  double _rate = 1.0;
-  Duration _position = Duration.zero;
-  Duration? _total;
-  // Token identifying this bubble's ownership of DevMediaSeek's audio slots;
-  // see initState/dispose. Null until initState runs.
-  Object? _seekOwner;
-
-  static const Duration _seekTimeout = Duration(seconds: 5);
-  Future<void>? _seekInFlight;
-
-  @override
-  void initState() {
-    super.initState();
-    _seekOwner = Object();
-    _publishSeekRegistry();
-  }
-
-  void _publishSeekRegistry() {
-    DevMediaSeek.audioOwner = _seekOwner;
-    DevMediaSeek.audioSeek = _safeSeek;
-    DevMediaSeek.audioPosition = () => _position;
-    DevMediaSeek.audioDuration = () => _total;
-  }
-
-  /// The player, created on first use with the current volume/mute, rate
-  /// and loop state applied (setters called earlier only changed the fields).
-  AudioPlayer _ensurePlayer() {
-    final existing = _player;
-    if (existing != null) return existing;
-    final player = AudioPlayer();
-    _player = player;
-    _attachPlayer(player);
-    final volume = _muted ? 0.0 : _volume;
-    if (volume != 1.0) unawaited(player.setVolume(volume).catchError((_) {}));
-    if (_rate != 1.0) {
-      unawaited(player.setPlaybackRate(_rate).catchError((_) {}));
-    }
-    if (_loop) {
-      unawaited(player.setReleaseMode(ReleaseMode.loop).catchError((_) {}));
-    }
-    return player;
-  }
-
-  void _attachPlayer(AudioPlayer player) {
-    _publishSeekRegistry();
-    player.eventStream.listen(
-      (_) {},
-      onError: (Object _, [StackTrace? _]) {
-        if (!mounted) return;
-        setState(() {
-          _loadError = true;
-          _playing = false;
-          _ready = false;
-        });
-      },
-    );
-    player.onDurationChanged.listen((d) {
-      if (!mounted) return;
-      setState(() {
-        _total = d;
-        _ready = true;
-      });
-    });
-    player.onPlayerStateChanged.listen((state) {
-      if (!mounted || state == PlayerState.stopped) return;
-      setState(() => _ready = true);
-    });
-    player.onPositionChanged.listen((p) {
-      if (!mounted) return;
-      setState(() => _position = p);
-    });
-    player.onPlayerComplete.listen((_) async {
-      if (_loop) {
-        try {
-          await _safeSeek(Duration.zero);
-        } catch (_) {}
-        return;
-      }
-      try {
-        await _safeSeek(Duration.zero);
-      } catch (_) {}
-      if (mounted) {
-        setState(() {
-          _playing = false;
-          _position = Duration.zero;
-        });
-      }
-    });
-  }
-
-  Future<void> _safeSeek(Duration position) async {
-    final seekFuture = _ensurePlayer().seek(position);
-    final wrapped = seekFuture.timeout(_seekTimeout);
-    _seekInFlight = wrapped;
-    try {
-      await wrapped;
-    } on TimeoutException {
-      // Prevent the underlying (possibly 30s) seek future from surfacing as an
-      // unhandled exception after we have already timed out and recovered.
-      unawaited(seekFuture.catchError((_) {}));
-      await _recoverAfterSeekTimeout(position);
-      throw AudioSeekTimeoutException(
-        'Audio seek timed out after ${_seekTimeout.inSeconds}s',
-        position: position,
-      );
-    } finally {
-      if (identical(_seekInFlight, wrapped)) _seekInFlight = null;
-    }
-  }
-
-  Future<void> _recoverAfterSeekTimeout(Duration position) async {
-    final wasPlaying = _playing;
-    final restore = position;
-    _seekInFlight = null;
-    final old = _player;
-    try {
-      await old?.release();
-    } catch (_) {}
-    try {
-      await old?.dispose();
-    } catch (_) {}
-    final fresh = AudioPlayer();
-    _player = fresh;
-    _attachPlayer(fresh);
-    await _applyPlayerConfig();
-    if (mounted) {
-      setState(() {
-        _loadError = false;
-        _playing = false;
-        _position = restore;
-      });
-    }
-    if (wasPlaying) {
-      final source = await _source();
-      if (source != null) {
-        try {
-          await fresh.play(source);
-        } catch (_) {
-          if (mounted) setState(() => _loadError = true);
-          return;
-        }
-        try {
-          await fresh.seek(restore).timeout(_seekTimeout);
-        } catch (_) {}
-        if (mounted) setState(() => _playing = true);
-      }
-    }
-  }
-
-  Future<void> _applyPlayerConfig() async {
-    final player = _player;
-    if (player == null) return;
-    try {
-      await player.setVolume(_muted ? 0.0 : _volume);
-      await player.setPlaybackRate(_rate);
-      await player.setReleaseMode(_loop ? ReleaseMode.loop : ReleaseMode.stop);
-    } catch (_) {}
-  }
-
-  @override
-  void didUpdateWidget(covariant _AudioMessagePlayer oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.url != widget.url || oldWidget.file != widget.file) {
-      _rate = 1.0;
-      _player?.setPlaybackRate(1.0);
-    }
-  }
-
-  @override
-  void dispose() {
-    // Clear the registry slot only if this bubble still owns it (see the
-    // audioOwner comment in initState): a chat view can have several voice
-    // bars, and the newest registration is the seek target.
-    if (identical(DevMediaSeek.audioOwner, _seekOwner)) {
-      DevMediaSeek.audioSeek = null;
-      DevMediaSeek.audioPosition = null;
-      DevMediaSeek.audioDuration = null;
-      DevMediaSeek.audioOwner = null;
-    }
-    _player?.dispose();
-    super.dispose();
-  }
-
-  /// Plain (network) source for an unencrypted voice message, or a decrypted
-  /// local-file source for an encrypted one (matching the recording's own
-  /// encrypted-upload treatment — see ChatController.sendVoiceMessage). Returns
-  /// null if the encrypted attachment couldn't be decrypted.
-  Future<Source?> _source() async {
-    final file = widget.file;
-    if (file == null) return UrlSource(widget.url ?? '');
-    final path = await EncryptedMediaCache.resolve(
-      widget.jobId ?? file['url']?.toString() ?? '',
-      file,
-    );
-    return path != null ? DeviceFileSource(path) : null;
-  }
-
-  Future<void> _toggle() async {
-    if (_playing) {
-      await _ensurePlayer().pause();
-      if (mounted) setState(() => _playing = false);
-    } else {
-      final source = await _source();
-      if (source == null) {
-        if (mounted) setState(() => _loadError = true);
-        return;
-      }
-      await _ensurePlayer().play(source);
-      if (mounted) setState(() => _playing = true);
-    }
-  }
-
-  Future<void> _retry() async {
-    setState(() {
-      _loadError = false;
-      _playing = true;
-      _retryCount++;
-    });
-    final source = await _source();
-    if (source == null) {
-      if (mounted)
-        setState(() {
-          _loadError = true;
-          _playing = false;
-        });
-      return;
-    }
-    await _ensurePlayer().play(source);
-  }
-
-  Future<void> _toggleMute() async {
-    final muted = !_muted;
-    setState(() {
-      _muted = muted;
-      if (!muted && _volume <= 0) _volume = 1.0;
-    });
-    await _player?.setVolume(muted ? 0.0 : _volume);
-  }
-
-  /// Toggle loop mode: `ReleaseMode.loop` makes the platform restart the
-  /// track after it finishes; switching back to `ReleaseMode.stop` returns
-  /// to the normal stop-at-the-end behavior.
-  Future<void> _toggleLoop() async {
-    final loop = !_loop;
-    setState(() => _loop = loop);
-    await _player?.setReleaseMode(
-      loop ? ReleaseMode.loop : ReleaseMode.stop,
-    );
-  }
-
-  Future<void> _setVolume(double v) async {
-    final value = v.clamp(0.0, 1.0);
-    setState(() {
-      _volume = value;
-      _muted = value <= 0.0;
-    });
-    await _player?.setVolume(value);
-  }
-
-  /// Seek to the tapped position on the progress bar: the local tap offset
-  /// over the bar width gives the fraction of the total duration.
-  Future<void> _seekTo(Offset localPosition) async {
-    final total = _total;
-    if (total == null || total.inMilliseconds <= 0) return;
-    final ratio = (localPosition.dx / _barWidth).clamp(0.0, 1.0);
-    try {
-      await _safeSeek(
-        Duration(milliseconds: (total.inMilliseconds * ratio).round()),
-      );
-    } on AudioSeekTimeoutException {
-      if (mounted) setState(() => _playing = false);
-    } catch (_) {}
-  }
-
-  Future<void> _cycleRate() async {
-    final idx = _rates.indexOf(_rate);
-    final next = _rates[(idx + 1) % _rates.length];
-    setState(() => _rate = next);
-    await _player?.setPlaybackRate(next);
-  }
-
-  /// Seek 10 seconds back from the current position, clamped at the start
-  /// of the track so the seek never goes negative.
-  Future<void> _skipBack10() async {
-    try {
-      final currentMs = _position.inMilliseconds - 10000;
-      await _safeSeek(Duration(milliseconds: currentMs < 0 ? 0 : currentMs));
-    } on AudioSeekTimeoutException {
-      if (mounted) setState(() => _playing = false);
-    } catch (_) {}
-  }
-
-  /// Seek 10 seconds forward from the current position, clamped at the total
-  /// duration when it is known so the seek never overshoots the track end.
-  Future<void> _skipForward10() async {
-    try {
-      final total = _total;
-      final targetMs = _position.inMilliseconds + 10000;
-      final maxMs = total != null ? total.inMilliseconds : targetMs;
-      await _safeSeek(
-        Duration(milliseconds: targetMs < maxMs ? targetMs : maxMs),
-      );
-    } on AudioSeekTimeoutException {
-      if (mounted) setState(() => _playing = false);
-    } catch (_) {}
-  }
-
-  /// Remaining playback time as '−N s' while playing, clamped at zero.
-  String _remainingLabel() {
-    final total = _total;
-    if (total == null || total.inMilliseconds <= 0) return '';
-    final remainingMs = total.inMilliseconds - _position.inMilliseconds;
-    final secs = remainingMs < 0 ? 0 : (remainingMs / 1000).round();
-    return '−$secs s';
-  }
-
-  /// A duration as 'M:SS' (e.g. '0:12'), used for the progress-bar tooltip.
-  static String _fmtMmSs(Duration d) {
-    final totalSecs = d.inSeconds;
-    final m = totalSecs ~/ 60;
-    final s = totalSecs % 60;
-    return '$m:${s.toString().padLeft(2, '0')}';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = Localizations.of<L10n>(context, L10n);
-    final color = widget.outgoing
-        ? Theme.of(context).colorScheme.onPrimary
-        : Theme.of(context).colorScheme.primary;
-    if (_loadError) {
-      final muted = color.withValues(alpha: 0.6);
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.error_outline, size: 16, color: muted),
-              const SizedBox(width: 6),
-              Text(
-                l10n?.chatViewAudioLoadFailedLabel ?? 'Could not load audio',
-                style: TextStyle(fontSize: 12, color: muted),
-              ),
-              if (_retryCount > 0) ...[
-                const SizedBox(width: 4),
-                Text(
-                  l10n?.messageBubbleRetryAttempt(_retryCount) ??
-                      'Attempt $_retryCount',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: muted.withValues(alpha: 0.8),
-                  ),
-                ),
-              ],
-              const SizedBox(width: 4),
-              Tooltip(
-                message: l10n?.retry ?? 'Retry',
-                child: IconButton(
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(Icons.refresh, size: 18, color: muted),
-                  onPressed: _retry,
-                ),
-              ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Text(
-              l10n?.chatViewCheckConnectionLabel ?? 'Check your connection',
-              style: TextStyle(
-                fontSize: 11,
-                fontStyle: FontStyle.italic,
-                color: muted.withValues(alpha: 0.8),
-              ),
-            ),
-          ),
-        ],
-      );
-    }
-    return withTooltipBoundary(Tooltip(
-      message: widget.durationSeconds != null
-          ? (maybeL10n(context)?.messageVoiceDurationTooltip(widget.durationSeconds!) ?? 'Voice message (${widget.durationSeconds}s)')
-          : (maybeL10n(context)?.voiceMessage ?? 'Voice message'),
-      // A Wrap, not a Row: the controls are many fixed-size buttons, so at a
-      // narrow bubble width they wrap onto a second line instead of overflowing.
-      child: Wrap(
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          withTooltipBoundary(Tooltip(
-            message: widget.durationSeconds != null
-                ? (maybeL10n(context)?.messageVoicePlayPauseDurationTooltip(widget.durationSeconds!) ?? 'Play/pause voice message (${widget.durationSeconds} s)')
-                : (maybeL10n(context)?.messageVoicePlayPauseTooltip ?? 'Play/pause voice message'),
-            child: IconButton(
-              visualDensity: VisualDensity.compact,
-              // No player yet means nothing is loading (it is created on the
-              // first play): show play, not a spinner that would animate for as
-              // long as the bubble is on screen.
-              icon: _ready || _player == null
-                  ? Icon(
-                      _playing ? Icons.pause : Icons.play_arrow,
-                      color: color,
-                    )
-                  : SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: color,
-                      ),
-                    ),
-              onPressed: _toggle,
-            ),
-          )),
-          withTooltipBoundary(Tooltip(
-            message: l10n?.chatViewSkipBackTooltip ?? 'Skip back 10 seconds',
-            child: IconButton(
-              visualDensity: VisualDensity.compact,
-              icon: Icon(
-                Icons.replay_10,
-                size: 18,
-                color: color.withValues(alpha: 0.8),
-              ),
-              onPressed: _skipBack10,
-            ),
-          )),
-          withTooltipBoundary(Tooltip(
-            message:
-                l10n?.chatViewSkipForwardTooltip ?? 'Skip forward 10 seconds',
-            child: IconButton(
-              visualDensity: VisualDensity.compact,
-              icon: Icon(
-                Icons.forward_10,
-                size: 18,
-                color: color.withValues(alpha: 0.8),
-              ),
-              onPressed: _skipForward10,
-            ),
-          )),
-          withTooltipBoundary(Tooltip(
-            message: _muted
-                ? (maybeL10n(context)?.messageAudioUnmute ?? 'Unmute')
-                : (maybeL10n(context)?.messageAudioMute ?? 'Mute'),
-            child: IconButton(
-              visualDensity: VisualDensity.compact,
-              icon: Icon(
-                _muted ? Icons.volume_off : Icons.volume_up,
-                size: 18,
-                color: color.withValues(alpha: _muted ? 0.6 : 1.0),
-              ),
-              onPressed: _toggleMute,
-            ),
-          )),
-          withTooltipBoundary(Tooltip(
-            message: (maybeL10n(context)?.audioVolumeTooltip((_volume * 100).round()) ?? 'Volume: ${(_volume * 100).round()}%'),
-            child: SizedBox(
-              width: 60,
-              height: 28,
-              child: SliderTheme(
-                data: SliderTheme.of(context).copyWith(
-                  trackHeight: 2,
-                  thumbShape: const RoundSliderThumbShape(
-                    enabledThumbRadius: 6,
-                  ),
-                  overlayShape: const RoundSliderOverlayShape(
-                    overlayRadius: 10,
-                  ),
-                ),
-                // Own node: this Slider's value-indicator OverlayPortal and the
-                // enclosing Tooltip's each flag their semantics node as a
-                // traversal parent; merged into one node only the first flag
-                // survives and the Slider's overlay node is sent with no
-                // parent listing it (UIA tree collapse on Windows).
-                child: withTooltipBoundary(BCSlider(
-                  value: _volume,
-                  onChanged: _setVolume,
-                  activeColor: color,
-                  inactiveColor: color.withValues(alpha: 0.2),
-                )),
-              ),
-            ),
-          )),
-          withTooltipBoundary(Tooltip(
-            message:
-                Localizations.of<L10n>(context, L10n)?.messageBubbleSpeedTooltip(_rate.toStringAsFixed(_rate == 1.0 ? 0 : 1)) ??
-                'Speed: ${_rate.toStringAsFixed(_rate == 1.0 ? 0 : 1)}× — tap to cycle',
-            child: IconButton(
-              visualDensity: VisualDensity.compact,
-              icon: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.speed,
-                    size: 16,
-                    color: color.withValues(alpha: _rate == 1.0 ? 0.6 : 1.0),
-                  ),
-                  Text(
-                    '${_rate.toStringAsFixed(_rate == 1.0 ? 0 : 1)}×',
-                    style: TextStyle(
-                      fontSize: 9,
-                      height: 1,
-                      color: color.withValues(alpha: _rate == 1.0 ? 0.6 : 1.0),
-                    ),
-                  ),
-                ],
-              ),
-              onPressed: _cycleRate,
-            ),
-          )),
-          withTooltipBoundary(Tooltip(
-            message: l10n?.chatViewLoopTooltip ?? 'Loop',
-            child: IconButton(
-              visualDensity: VisualDensity.compact,
-              icon: Icon(
-                Icons.repeat,
-                size: 18,
-                color: color.withValues(alpha: _loop ? 1.0 : 0.6),
-              ),
-              onPressed: _toggleLoop,
-            ),
-          )),
-          withTooltipBoundary(Tooltip(
-            message: widget.sizeText.isEmpty
-                ? (maybeL10n(context)?.messageDownloadAudioTooltip ?? 'Download audio')
-                : (maybeL10n(context)?.messageDownloadAudioSizeTooltip(widget.sizeText) ?? 'Download audio (${widget.sizeText})'),
-            child: IconButton(
-              visualDensity: VisualDensity.compact,
-              icon: Icon(
-                Icons.download,
-                size: 18,
-                color: color.withValues(alpha: 0.8),
-              ),
-              onPressed: () async {
-                // Encrypted attachment: there is no plaintext URL to open
-                // externally — decrypt to a local temp file first (same
-                // EncryptedMediaCache path playback itself uses) and open that.
-                final file = widget.file;
-                final uri = file != null
-                    ? await EncryptedMediaCache.resolve(
-                        widget.jobId ?? file['url']?.toString() ?? '',
-                        file,
-                      ).then((path) => path != null ? Uri.file(path) : null)
-                    : Uri.parse(widget.url ?? '');
-                if (uri != null && await canLaunchUrl(uri))
-                  await launchUrl(uri);
-              },
-            ),
-          )),
-          if (_total != null && _total!.inSeconds > 0) ...[
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // REQ-THEME-019: NOT converted this pass. This is an audio
-                // scrubber — `onTapDown`'s `d.localPosition` is a continuous
-                // position along the bar, not a single discrete action, so
-                // the established Semantics(button)+Material+InkWell pattern
-                // used everywhere else in this file doesn't fit: InkWell's
-                // `onTap` carries no position information to seek to, and
-                // Enter/Space has no natural "where" to seek. Making this
-                // genuinely keyboard-accessible would mean a real slider
-                // widget/semantics (increase/decrease actions, a value
-                // label) — a bigger, separate redesign, not a mechanical
-                // GestureDetector->InkWell swap. See REQ-THEME-019.
-                Tooltip(
-                  message: '${_fmtMmSs(_position)} / ${_fmtMmSs(_total!)}',
-                  child: GestureDetector(
-                    onTapDown: (d) => _seekTo(d.localPosition),
-                    child: SizedBox(
-                      width: _barWidth,
-                      child: LinearProgressIndicator(
-                        value:
-                            _position.inMilliseconds / _total!.inMilliseconds,
-                        color: color,
-                        backgroundColor: color.withValues(alpha: 0.2),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${_fmtMmSs(_position)} / ${_fmtMmSs(_total!)}',
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: color.withValues(alpha: 0.6),
-                  ),
-                ),
-              ],
-            ),
-            if (_playing) ...[
-              const SizedBox(width: 6),
-              Tooltip(
-                message:
-                    l10n?.chatViewEqualizerAnimationTooltip ??
-                    'Equalizer animation',
-                child: _AudioEqualizer(color: color),
-              ),
-            ],
-            const SizedBox(width: 6),
-            Tooltip(
-              message: l10n?.chatViewTimeLeftTooltip ?? 'Time left',
-              child: Text(
-                _remainingLabel(),
-                style: TextStyle(
-                  fontSize: 11,
-                  color: color.withValues(alpha: 0.7),
-                ),
-              ),
-            ),
-          ] else
-            Text(widget.duration, style: TextStyle(fontSize: 12, color: color)),
-          if (widget.meta.isNotEmpty) ...[
-            const SizedBox(width: 8),
-            Text(
-              widget.meta,
-              style: TextStyle(
-                fontSize: 11,
-                color: color.withValues(alpha: 0.7),
-              ),
-            ),
-          ],
-        ],
-      ),
-    ));
-  }
-}
-
-/// Small animated equalizer row shown while an audio message is playing,
-/// alongside (not replacing) the progress bar.
-class _AudioEqualizer extends StatefulWidget {
-  final Color color;
-  const _AudioEqualizer({required this.color});
-
-  @override
-  State<_AudioEqualizer> createState() => _AudioEqualizerState();
-}
-
-class _AudioEqualizerState extends State<_AudioEqualizer>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  bool? _reduceMotion;
-
-  /// Phase offsets per bar so the bars move independently (equalizer feel).
-  static const _phases = <double>[0.0, 0.35, 0.6, 0.2];
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 700),
-    );
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // REQ-PLAT-038: this indefinitely-repeating pulse is purely decorative
-    // (the audio itself plays regardless) — exactly the kind of continuous
-    // motion the system "reduce motion" preference is meant to suppress.
-    // didChangeDependencies (rather than initState) both runs before the
-    // first build and re-fires if the user toggles the setting while this
-    // is on screen, via the MediaQuery dependency reduceMotionOf creates.
-    final reduceMotion = reduceMotionOf(context);
-    if (reduceMotion != _reduceMotion) {
-      _reduceMotion = reduceMotion;
-      if (reduceMotion) {
-        _controller
-          ..stop()
-          ..value =
-              0.5; // static, mid-height bars instead of a frozen mid-pulse frame
-      } else {
-        _controller.repeat(reverse: true);
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  /// Triangular wave in [0,1] per bar: smoothly rises and falls.
-  double _barHeight(double t, int i) {
-    final shifted = (t + _phases[i % _phases.length]) % 1.0;
-    return shifted < 0.5 ? shifted * 2 : (1 - shifted) * 2;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, _) {
-        final t = _controller.value;
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            for (var i = 0; i < _phases.length; i++)
-              // REQ-L10N-002: deliberately left physical — a uniform gap
-              // between visually-identical decorative bars carries no
-              // reading-order meaning, so mirroring it under RTL (moving
-              // the trailing gap after the last bar to a leading gap
-              // before the first) would be visually indistinguishable
-              // from leaving it alone.
-              Padding(
-                padding: const EdgeInsets.only(right: 2),
-                child: Container(
-                  width: 3,
-                  height: 4 + 8 * _barHeight(t, i),
-                  decoration: BoxDecoration(
-                    color: widget.color.withValues(alpha: 0.8),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-/// REQ-CHAT-046/REQ-MISC-006: renders one `m.beacon_info` state-event
-/// change — "X started/stopped sharing their live location" — with a
-/// live/ended distinction computed from that event's own content, per
-/// MSC3489's `live && ts + timeout > now` liveness rule (the same
-/// computation ruma's own `BeaconInfoEventContent::is_live()` does
-/// server/client-side; duplicated here in Dart since this is the render
-/// side of the FFI boundary, not a place that can call into ruma).
-class _BeaconInfoContent extends StatelessWidget {
-  final String senderName;
-  final bool live;
-  final int tsMs;
-  final int timeoutMs;
-  final bool outgoing;
-  const _BeaconInfoContent({
-    required this.senderName,
-    required this.live,
-    required this.tsMs,
-    required this.timeoutMs,
-    required this.outgoing,
-  });
-
-  bool get _isLive =>
-      live && DateTime.now().millisecondsSinceEpoch < tsMs + timeoutMs;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = outgoing
-        ? theme.colorScheme.onPrimary
-        : theme.colorScheme.onSurface;
-    final mutedColor = outgoing
-        ? theme.colorScheme.onPrimary
-        : theme.colorScheme.onSurfaceVariant;
-    if (!live) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.location_off_outlined, size: 16, color: mutedColor),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              (maybeL10n(context)?.messageLiveLocationStopped(senderName) ?? '$senderName stopped sharing their live location'),
-              style: TextStyle(
-                fontSize: 13,
-                color: color,
-                fontStyle: FontStyle.italic,
-              ),
-            ),
-          ),
-        ],
-      );
-    }
-    if (!_isLive) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.location_off_outlined, size: 16, color: mutedColor),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              (maybeL10n(context)?.messageLiveLocationEnded(senderName) ?? '$senderName\'s live location share has ended'),
-              style: TextStyle(
-                fontSize: 13,
-                color: color,
-                fontStyle: FontStyle.italic,
-              ),
-            ),
-          ),
-        ],
-      );
-    }
-    final expiresAt = DateTime.fromMillisecondsSinceEpoch(tsMs + timeoutMs);
-    final until =
-        '${expiresAt.hour.toString().padLeft(2, '0')}:${expiresAt.minute.toString().padLeft(2, '0')}';
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          Icons.location_on,
-          size: 16,
-          color: outgoing ? color : BCPalette.of(context).red,
-        ),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(
-            (maybeL10n(context)?.messageLiveLocationSharing(senderName, until) ?? '$senderName is sharing their live location · until $until'),
-            style: TextStyle(fontSize: 13, color: color),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _LocationContent extends StatelessWidget {
-  final String geoUri;
-  final String label;
-  final Object? uncertainty;
-  final bool outgoing;
-  // REQ-CHAT-046/REQ-MISC-006: opens the in-app map
-  // (lib/barechat/ui/widgets/location_map_view.dart) — the call sites in
-  // build() above wire this to `context.push('/bc/map', extra: {...})`
-  // with either a static (`live: false`) or live-beacon (`live: true`)
-  // payload, so this widget itself stays presentation-only and doesn't
-  // need to know which case it's rendering.
-  final VoidCallback onTap;
-  const _LocationContent({
-    required this.geoUri,
-    this.label = '',
-    this.uncertainty,
-    required this.outgoing,
-    required this.onTap,
-  });
-
-  /// Muted '±N m' suffix for the MSC3488 location uncertainty, or null when
-  /// absent/unparseable.
-  String? get _uncertaintyLabel {
-    final u = uncertainty;
-    if (u == null) return null;
-    final numVal = u is num ? u : double.tryParse(u.toString());
-    if (numVal == null) return null;
-    return '±${numVal.round()} m';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final l10n = Localizations.of<L10n>(context, L10n);
-    final color = outgoing
-        ? theme.colorScheme.onPrimary
-        : theme.colorScheme.onSurface;
-    final match = RegExp(r'geo:([-0-9.]+),([-0-9.]+)').firstMatch(geoUri);
-    final label = match != null
-        ? '${match.group(1)}, ${match.group(2)}'
-        : geoUri.isEmpty
-        ? (maybeL10n(context)?.locationNoCoordinates ?? 'No coordinates')
-        : (maybeL10n(context)?.location ?? 'Location');
-    final copyLabel = label.isNotEmpty ? label : geoUri;
-    return Tooltip(
-      message: l10n?.chatViewViewMapTooltip ?? 'View map',
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.location_on, color: theme.colorScheme.primary),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: Tooltip(
-                                message:
-                                    l10n?.chatViewTapToCopyTooltip ??
-                                    'Tap to copy',
-                                child: SelectableText(
-                                  label,
-                                  maxLines: 1,
-                                  style: TextStyle(color: color, fontSize: 13),
-                                ),
-                              ),
-                            ),
-                            if (_uncertaintyLabel != null) ...[
-                              const SizedBox(width: 4),
-                              Tooltip(
-                                message:
-                                    Localizations.of<L10n>(context, L10n)?.messageBubbleLocationAccuracyTooltip(_uncertaintyLabel!) ??
-                                    'Location accuracy: ${_uncertaintyLabel!}',
-                                child: Text(
-                                  _uncertaintyLabel!,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        Tooltip(
-                          message:
-                              l10n?.chatViewOpenInMapAppTooltip ??
-                              'Open in a map app',
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.zoom_in,
-                                size: 14,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                              const SizedBox(width: 3),
-                              Text(
-                                l10n?.chatViewOpenMapLabel ?? 'Open map',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (match != null) ...[
-                    Tooltip(
-                      message:
-                          l10n?.chatViewOpenInMapsAppTooltip ??
-                          'Open in maps app',
-                      child: IconButton(
-                        icon: Icon(
-                          Icons.navigation,
-                          size: 18,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        // REQ-PLAT-039: 48dp minimum tap target. No
-                        // `visualDensity: VisualDensity.compact` — it would
-                        // shrink this same constraint back below the minimum
-                        // (see VisualDensity.effectiveConstraints); the icon
-                        // stays visually the same size regardless.
-                        padding: const EdgeInsets.all(4),
-                        constraints: const BoxConstraints(
-                          minWidth: 48,
-                          minHeight: 48,
-                        ),
-                        onPressed: () async {
-                          final uri = Uri.parse(geoUri);
-                          if (await canLaunchUrl(uri)) await launchUrl(uri);
-                        },
-                      ),
-                    ),
-                    Tooltip(
-                      message:
-                          l10n?.chatViewCopyCoordinatesAction ??
-                          'Copy coordinates',
-                      child: IconButton(
-                        icon: Icon(
-                          Icons.copy,
-                          size: 18,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        // REQ-PLAT-039: see the "Open in maps app" button above.
-                        padding: const EdgeInsets.all(4),
-                        constraints: const BoxConstraints(
-                          minWidth: 48,
-                          minHeight: 48,
-                        ),
-                        onPressed: () {
-                          Clipboard.setData(ClipboardData(text: label));
-                          ScaffoldMessenger.of(context)
-                            ..hideCurrentSnackBar()
-                            ..showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  l10n?.chatViewCoordinatesCopiedMessage ??
-                                      'Coordinates copied',
-                                ),
-                                duration: Duration(seconds: 2),
-                              ),
-                            );
-                        },
-                      ),
-                    ),
-                  ],
-                  if (copyLabel.isNotEmpty)
-                    Tooltip(
-                      message:
-                          l10n?.chatViewCopyLocationLabelAction ??
-                          'Copy location label',
-                      child: IconButton(
-                        icon: Icon(
-                          Icons.edit_location_alt,
-                          size: 18,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        // REQ-PLAT-039: see the location-row buttons above.
-                        padding: const EdgeInsets.all(4),
-                        constraints: const BoxConstraints(
-                          minWidth: 48,
-                          minHeight: 48,
-                        ),
-                        onPressed: () {
-                          Clipboard.setData(ClipboardData(text: copyLabel));
-                          ScaffoldMessenger.of(context)
-                            ..hideCurrentSnackBar()
-                            ..showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  l10n?.chatViewLocationCopiedMessage ??
-                                      'Location copied',
-                                ),
-                                duration: Duration(seconds: 2),
-                              ),
-                            );
-                        },
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    l10n?.chatViewTapToOpenLabel ?? 'Tap to open',
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: theme.colorScheme.onSurfaceVariant.withValues(
-                        alpha: 0.6,
-                      ),
-                    ),
-                  ),
-                  if (match != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 1),
-                      child: Text(
-                        l10n?.chatViewTapToCopyCoordinatesLabel ??
-                            'Tap to copy coordinates',
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: theme.colorScheme.onSurfaceVariant.withValues(
-                            alpha: 0.5,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// purpose: Image content with optional lazy-loading (#1747): when the
-/// user disabled auto-load, show a placeholder that loads on tap.
-class _ImageContent extends StatefulWidget {
-  /// Exactly one of [imageUrl]/[imageFile] is non-null — see
-  /// [BCMessageBubble.imageFile]'s doc comment.
-  final String? imageUrl;
-  final Map<String, dynamic>? imageFile;
-  final String? jobId;
-  final String eventId;
-  final bool autoLoad;
-  final String displayBody;
-  final String? alt;
-  final num? size;
-  final int imageCount;
-  final Map<dynamic, dynamic>? info;
-
-  /// Upper bound of the picture's width (a sticker's size setting); null for
-  /// the usual cap of what the bubble can offer.
-  final double? maxWidth;
-
-  /// REQ-CHAT-040: the sender-declared `info.mimetype` (e.g. 'image/heic'),
-  /// used only to give a HEIC/HEIF decode failure a specific, honest error
-  /// message instead of the generic "tap to retry" — Flutter's `Image`
-  /// widget has no built-in HEIC decoder on Android/Linux, so a HEIC photo
-  /// sent from an iOS device fails to decode there no matter how many times
-  /// it's retried. Empty string when the event carries no mimetype.
-  final String mimeType;
-  final VoidCallback onFullscreen;
-
-  /// REQ-CHAT-026 (#665/#1559/#2242): opens the same fullscreen viewer as
-  /// [onFullscreen] but pre-zoomed — the thumbnail itself has no room to
-  /// "zoom" in place, so a double-tap here opens straight into an animated
-  /// zoom-in instead. Null when there's no fullscreen viewer to open at all
-  /// (defensive default; the one real call site below always provides it
-  /// alongside [onFullscreen]).
-  final VoidCallback? onDoubleTapZoom;
-  const _ImageContent({
-    this.maxWidth,
-    this.imageUrl,
-    this.imageFile,
-    this.jobId,
-    required this.eventId,
-    required this.autoLoad,
-    required this.displayBody,
-    this.alt,
-    this.size,
-    this.imageCount = 1,
-    this.info,
-    this.mimeType = '',
-    required this.onFullscreen,
-    this.onDoubleTapZoom,
-  });
-
-  @override
-  _ImageContentState createState() => _ImageContentState();
-}
-
-class _ImageContentState extends State<_ImageContent> {
-  late bool _load = widget.autoLoad;
-  int _attempt = 0;
-
-  /// B5: width of the media block itself — the image's own declared width
-  /// (`info.w`) once loading is on, capped by what the bubble can offer
-  /// (the same 0.75×-screen the bubble Container allows, minus its 2px
-  /// side padding); the not-loaded/failed placeholders get the same
-  /// content-derived width but never shrink below 96px or grow past the
-  /// 320px default when the event declares no dimensions. The old
-  /// `width: double.infinity` made every media bubble — including a
-  /// failed 1×1 image — stretch to the full feed width; the bubble now
-  /// hugs this width instead.
-  double _mediaWidth(BuildContext context) {
-    final cap = widget.maxWidth;
-    final w = _uncappedMediaWidth(context);
-    return cap != null && w > cap ? cap : w;
-  }
-
-  double _uncappedMediaWidth(BuildContext context) {
-    final avail = MediaQuery.sizeOf(context).width * 0.75 - 4;
-    final infoW = widget.info?['w'];
-    final intrinsic = infoW is num && infoW > 0 ? infoW.toDouble() : null;
-    if (_load) {
-      if (intrinsic == null) return avail;
-      return intrinsic > avail ? avail : intrinsic;
-    }
-    const placeholderDefault = 320.0;
-    final base = intrinsic ?? placeholderDefault;
-    final floored = base < 96.0 ? 96.0 : base;
-    return floored > avail ? avail : floored;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final sizeStr = BCMessageBubble._formatSize(widget.size);
-    final image = _buildImage(context);
-    final countStr = widget.imageCount > 1
-        ? '${widget.imageCount} attachments'
-        : '';
-    final infoW = widget.info?['w'];
-    final infoH = widget.info?['h'];
-    final dimsStr = infoW is num && infoH is num
-        ? '${infoW.toInt()} × ${infoH.toInt()} px'
-        : '';
-    final alt = widget.alt;
-    final altStr = alt == null || alt.isEmpty || BCMessageBubble._isUrl(alt)
-        ? ''
-        : alt;
-    if (sizeStr.isEmpty &&
-        countStr.isEmpty &&
-        dimsStr.isEmpty &&
-        altStr.isEmpty)
-      return image;
-    final captionStyle = TextStyle(
-      fontSize: 11,
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
-    );
-    // B5: caption rows sit inset from the bubble's left edge (the bubble
-    // Container's own padding is only 2px for media), so the filename /
-    // size / dimensions line reads as text inside the bubble.
-    const captionPad = EdgeInsets.symmetric(horizontal: 8);
-    final mediaW = _mediaWidth(context);
-    return SizedBox(
-      width: mediaW,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          image,
-          if (altStr.isNotEmpty) ...[
-            const SizedBox(height: 2),
-            Padding(
-              padding: captionPad,
-              child: Text(altStr, style: captionStyle),
-            ),
-          ],
-          if (sizeStr.isNotEmpty) ...[
-            const SizedBox(height: 2),
-            Padding(
-              padding: captionPad,
-              child: Text(sizeStr, style: captionStyle),
-            ),
-          ],
-          if (dimsStr.isNotEmpty) ...[
-            const SizedBox(height: 2),
-            Padding(
-              padding: captionPad,
-              child: Text(dimsStr, style: captionStyle),
-            ),
-          ],
-          if (countStr.isNotEmpty) ...[
-            const SizedBox(height: 2),
-            Padding(
-              padding: captionPad,
-              child: Text(countStr, style: captionStyle),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildImage(BuildContext context) {
-    final l10n = Localizations.of<L10n>(context, L10n);
-    if (!_load) {
-      // B5: the "tap to load" card is content-sized, not feed-wide — the
-      // SizedBox is what gives the placeholder (and the error/loading cards
-      // further down, which ask for `width: double.infinity` inside
-      // BCMediaImage) their width; without it they stretch to the bubble's
-      // full 0.75×-screen allowance.
-      return SizedBox(
-        width: _mediaWidth(context),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: InkWell(
-            onTap: () => setState(() => _load = true),
-            child: Container(
-              width: double.infinity,
-              height: 120,
-              color: Theme.of(context).colorScheme.surfaceContainerHigh,
-              alignment: Alignment.center,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.image_outlined,
-                    size: 28,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    l10n?.chatViewTapToLoadImageLabel ?? 'Tap to load image',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-    // REQ-THEME-019: this outer GestureDetector (long-press → save-image
-    // sheet) is NOT converted this pass. It's onLongPress-only, same shape
-    // as the sender-name copy actions elsewhere in this file, and the same
-    // InkWell-keyboard-activation limitation applies (Enter/Space only ever
-    // invokes `onTap`); on top of that, converting it would nest a SECOND
-    // focusable InkWell directly around the one below (onTap/onDoubleTap,
-    // which IS converted), producing two Tab stops for what's visually one
-    // image. The inner GestureDetector (tap → fullscreen, double-tap →
-    // zoom) is fixed instead — see its own comment below — which is the
-    // actually-load-bearing, single most-used action here anyway. See
-    // REQ-THEME-019.
-    //
-    // REQ-THEME-037: that "not converted" decision was about keyboard Tab
-    // stops, a separate axis from this — this GestureDetector's own default
-    // Semantics contribution has never carried a `label`, so it is its own,
-    // separate, genuinely unlabeled actionable SemanticsNode (confirmed with
-    // a real semantics-tree dump: sibling to, not merged with, "View full
-    // image" below). Adding a label here does not add a Tab stop or touch
-    // gesture wiring at all, so the tradeoff that ruled out full conversion
-    // does not apply to it.
-    void showSaveImageSheet() {
-      bcHapticFeedback(); // REQ-PLAT-020
-      showModalBottomSheet(
-        context: context,
-        builder: (ctx) => SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Tooltip(
-                message:
-                    l10n?.chatViewSaveImageTooltip ?? 'Save the image to disk',
-                child: ListTile(
-                  leading: const Icon(Icons.download),
-                  title: Text(l10n?.imagePreviewSaveImage ?? 'Save image'),
-                  onTap: () async {
-                    Navigator.pop(ctx);
-                    try {
-                      final String saved;
-                      final file = widget.imageFile;
-                      if (file != null) {
-                        final decryptedPath = await EncryptedMediaCache.resolve(
-                          widget.jobId!,
-                          file,
-                        );
-                        if (decryptedPath == null)
-                          throw Exception('decrypt failed');
-                        saved = await saveLocalFileToDisk(
-                          decryptedPath,
-                          suggestedName: widget.displayBody,
-                        );
-                      } else {
-                        saved = await saveImageToDisk(widget.imageUrl!);
-                      }
-                      if (ctx.mounted) {
-                        ScaffoldMessenger.of(ctx).showSnackBar(
-                          SnackBar(content: Text(Localizations.of<L10n>(ctx, L10n)?.imagePreviewSavedTo(saved) ?? 'Saved to $saved')),
-                        );
-                      }
-                    } catch (e) {
-                      if (ctx.mounted) {
-                        ScaffoldMessenger.of(ctx).showSnackBar(
-                          SnackBar(content: Text(Localizations.of<L10n>(ctx, L10n)?.imagePreviewFailedToSave('$e') ?? 'Failed to save image: $e')),
-                        );
-                      }
-                    }
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    // B5: the loaded/attempting image is bounded by _mediaWidth — its own
-    // declared size (capped by the feed) — so the bubble hugs the media
-    // instead of stretching the image to the bubble's maximum width.
-    return SizedBox(
-      width: _mediaWidth(context),
-      child: Semantics(
-        label:
-            l10n?.chatViewLongPressSaveImageLabel ?? 'Long-press to save image',
-        onLongPress: showSaveImageSheet,
-        child: GestureDetector(
-          onLongPress: showSaveImageSheet,
-          // REQ-THEME-037: this GestureDetector's own default Semantics
-          // contribution has never carried a label, so — left at its default —
-          // it is its own, separate, genuinely unlabeled actionable
-          // SemanticsNode (confirmed with a real semantics-tree dump: a
-          // duplicate of the outer Semantics above, not the same node as it, and
-          // not merged with "View full image" further down either). Excluding
-          // it loses nothing since the outer Semantics above already declares
-          // the same onLongPress explicitly; this does not add or remove a Tab
-          // stop or touch gesture wiring, so the tradeoff that ruled out full
-          // Material/InkWell conversion above does not apply to it.
-          excludeFromSemantics: true,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: BCHoverTip(
-              semanticsTooltip: true,
-              message: widget.onDoubleTapZoom != null
-                  ? (maybeL10n(context)?.messageImageTapToViewZoom ?? 'Tap to view full image\nDouble-tap to zoom in\nLong-press to save image')
-                  : (maybeL10n(context)?.messageImageTapToView ?? 'Tap to view full image\nLong-press to save image'),
-              // REQ-THEME-019: was a bare GestureDetector — reachable by mouse/
-              // touch only, invisible to keyboard focus traversal despite being
-              // the only way to open the fullscreen viewer. Material + InkWell
-              // is focusable and Enter/Space-activatable by default (firing
-              // `onTap`; `onDoubleTap`'s zoom-in shortcut stays mouse/touch-
-              // only, same tradeoff as the reaction chip/link span above).
-              child: Semantics(
-                button: true,
-                label: l10n?.chatViewViewFullImageLabel ?? 'View full image',
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: InkWell(
-                    onTap: widget.onFullscreen,
-                    onDoubleTap: widget.onDoubleTapZoom,
-                    child: KeyedSubtree(
-                      key: ValueKey<int>(_attempt),
-                      // B5: the SizedBox around the whole image widget (see
-                      // _buildImage) now fixes this block's width — the
-                      // image's declared size, capped by the feed — so
-                      // `width: double.infinity` below fills THAT box instead
-                      // of stretching the media bubble to the bubble
-                      // Container's full 0.75×-screen allowance (the old
-                      // REQ-MEDIA-008/FC #553 fill-the-bubble behavior,
-                      // superseded by the content-width media bubble).
-                      // Leaving `height` null makes Image compute it from the
-                      // image's natural aspect ratio once `width` is fixed, so
-                      // nothing is stretched or squeezed.
-                      child: BCMediaImage(
-                        url: widget.imageUrl,
-                        file: widget.imageFile,
-                        jobId: widget.jobId,
-                        fit: BoxFit.contain,
-                        width: double.infinity,
-                        errorBuilder: (_, _, _) {
-                          final muted = Theme.of(
-                            context,
-                          ).colorScheme.onSurfaceVariant;
-                          // REQ-CHAT-040 (issues #2539/#3268): a HEIC/HEIF photo
-                          // sent from an iOS device has no built-in decoder in
-                          // Flutter's `Image` widget on Android/Linux — retrying
-                          // can never succeed there, so telling the user to "tap to
-                          // retry" is actively misleading. Name the real cause
-                          // instead once decoding has genuinely failed for one of
-                          // those two mimetypes.
-                          final isHeic =
-                              widget.mimeType == 'image/heic' ||
-                              widget.mimeType == 'image/heif';
-                          return Tooltip(
-                            message: isHeic
-                                ? (maybeL10n(context)?.messageHeicUnsupportedTooltip ?? "This device can't display HEIC photos")
-                                : (maybeL10n(context)?.messageImageLoadFailedTooltip ?? 'Failed to load image — tap to retry'),
-                            child: InkWell(
-                              onTap: isHeic
-                                  ? null
-                                  : () => setState(() => _attempt++),
-                              child: Container(
-                                width: double.infinity,
-                                height: 120,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.surfaceContainerHigh,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: LayoutBuilder(
-                                  builder: (context, box) {
-                                    final errIcon = Icon(
-                                      isHeic
-                                          ? Icons.image_not_supported_outlined
-                                          : Icons.refresh,
-                                      size: 24,
-                                      color: muted,
-                                    );
-                                    // A small box (a sticker): the two text
-                                    // lines would wrap and overflow, so only
-                                    // the icon is drawn; the tooltip and the
-                                    // tap still carry the message.
-                                    if (box.maxWidth < 140) return errIcon;
-                                    return Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    errIcon,
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      isHeic
-                                          ? (maybeL10n(context)?.messageHeicUnsupportedTitle ?? 'HEIC photo not supported')
-                                          : (maybeL10n(context)?.messageImageLoadFailedTitle ?? 'Image failed to load'),
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: muted,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      isHeic
-                                          ? (maybeL10n(context)?.messageHeicUnsupportedDetail ?? "This device can't decode HEIC images")
-                                          : (maybeL10n(context)?.messageTapToRetry ?? 'Tap to retry'),
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontStyle: FontStyle.italic,
-                                        color: muted.withValues(alpha: 0.8),
-                                      ),
-                                    ),
-                                  ],
-                                    );
-                                  },
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                        loadingBuilder: (context, child, progress) {
-                          if (progress == null) return child;
-                          return Container(
-                            width: double.infinity,
-                            height: 120,
-                            decoration: BoxDecoration(
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.surfaceContainerHighest,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// purpose: Video content in the timeline (REQ-MEDIA-009/011/018/040): shows
-/// the extracted poster frame at the video's own aspect ratio when the
-/// sender attached one, or a themed placeholder card otherwise — either way
-/// sized via [AspectRatio] so nothing is ever stretched, cropped, or
-/// squeezed into a square (FC #1962). Tapping opens the in-app fullscreen
-/// player where supported ([BCMessageBubble.inAppVideoSupported]); on
-/// platforms without a `video_player` backend (Linux, Windows) [onTap]
-/// falls back to the pre-existing external-launch behavior instead.
-class _VideoContent extends StatefulWidget {
-  final String? thumbnailUrl;
-  final Map<String, dynamic>? thumbnailFile;
-  final String? jobId;
-  final double aspectRatio;
-  final int? durationSeconds;
-  final VoidCallback onTap;
-  // The file name (event body, same source as the image bubble's label) so a
-  // screen reader can tell which video the play/open button belongs to.
-  final String? name;
-  // REQ-MEDIA-034: 'autoImages' ("Auto-load images") previously only gated
-  // _ImageContent — a video's poster-frame thumbnail always fetched
-  // regardless of the toggle, so turning it off didn't stop video preview
-  // frames from loading the way it stopped images. Mirrors _ImageContent's
-  // own `autoLoad`/`_load` gate exactly: a "Tap to load" placeholder is
-  // shown first, and tapping it only reveals the thumbnail (a second tap —
-  // widget.onTap — is what actually opens the fullscreen player), just like
-  // an image's first tap loads and a second tap opens the viewer.
-  final bool autoLoad;
-  const _VideoContent({
-    required this.thumbnailUrl,
-    this.thumbnailFile,
-    this.jobId,
-    required this.aspectRatio,
-    required this.durationSeconds,
-    required this.onTap,
-    this.name,
-    this.autoLoad = true,
-  });
-
-  @override
-  State<_VideoContent> createState() => _VideoContentState();
-}
-
-class _VideoContentState extends State<_VideoContent> {
-  bool _thumbnailErrored = false;
-  late bool _load = widget.autoLoad;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final l10n = Localizations.of<L10n>(context, L10n);
-    final ratio = widget.aspectRatio > 0 ? widget.aspectRatio : 16 / 9;
-    final durationSeconds = widget.durationSeconds;
-    if (!_load) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: InkWell(
-          onTap: () => setState(() => _load = true),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 280),
-            child: AspectRatio(
-              aspectRatio: ratio,
-              child: Container(
-                color: theme.colorScheme.surfaceContainerHigh,
-                alignment: Alignment.center,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.videocam_outlined,
-                      size: 28,
-                      color: theme.colorScheme.primary,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      l10n?.chatViewTapToLoadVideoPreviewLabel ??
-                          'Tap to load video preview',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-    final videoName = widget.name;
-    final playLabel = BCMessageBubble.inAppVideoSupported
-        ? (videoName == null
-              ? (l10n?.chatViewPlayVideoLabel ?? 'Play video')
-              : (l10n?.chatViewPlayVideoNamedLabel(videoName) ??
-                    'Play video $videoName'))
-        : (videoName == null
-              ? (l10n?.chatViewOpenVideoLabel ?? 'Open video')
-              : (l10n?.chatViewOpenVideoNamedLabel(videoName) ??
-                    'Open video $videoName'));
-    return Tooltip(
-      message: playLabel,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        // REQ-THEME-019: was a bare GestureDetector — reachable by mouse/
-        // touch only, invisible to keyboard focus traversal despite being
-        // the only way to open the video. Material + InkWell is focusable
-        // and Enter/Space-activatable by default; the visible Stack
-        // (thumbnail/play icon/duration badge) is excluded from semantics
-        // so its own duration-label Text doesn't duplicate into this
-        // node's label.
-        child: Semantics(
-          button: true,
-          label: playLabel,
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              onTap: widget.onTap,
-              child: ExcludeSemantics(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 280),
-                  child: AspectRatio(
-                    aspectRatio: ratio,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Container(
-                          color: theme.colorScheme.surfaceContainerHigh,
-                        ),
-                        if ((widget.thumbnailUrl != null ||
-                                widget.thumbnailFile != null) &&
-                            !_thumbnailErrored)
-                          BCMediaImage(
-                            url: widget.thumbnailUrl,
-                            file: widget.thumbnailFile,
-                            jobId: widget.jobId,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, _, _) {
-                              WidgetsBinding.instance.addPostFrameCallback((_) {
-                                if (mounted)
-                                  setState(() => _thumbnailErrored = true);
-                              });
-                              return const SizedBox.shrink();
-                            },
-                          )
-                        else
-                          Icon(
-                            Icons.videocam,
-                            size: 32,
-                            color: theme.colorScheme.primary.withValues(
-                              alpha: 0.6,
-                            ),
-                          ),
-                        // Fixed on purpose: black scrim and white glyphs over a
-                        // video thumbnail, whatever the theme.
-                        Container(color: Color(0x42000000)),
-                        const Center(
-                          child: Icon(
-                            Icons.play_circle_fill,
-                            size: 48,
-                            color: Color(0xFFFFFFFF),
-                          ),
-                        ),
-                        if (durationSeconds != null)
-                          Positioned(
-                            right: 6,
-                            bottom: 6,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 5,
-                                vertical: 1,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Color(0x8A000000),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                formatVideoDuration(durationSeconds),
-                                style: const TextStyle(
-                                  color: Color(0xFFFFFFFF),
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class BCReadMarkerDivider extends StatelessWidget {
-  const BCReadMarkerDivider({super.key});
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final l10n = Localizations.of<L10n>(context, L10n);
-    return Tooltip(
-      message:
-          l10n?.chatViewReadUpToTooltip ??
-          'You have read up to this message — messages above are already read',
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        child: Row(
-          children: [
-            Expanded(
-              child: Container(
-                height: 1,
-                color: theme.colorScheme.primary.withValues(alpha: 0.4),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Text(
-                l10n?.readUpToHere ?? 'read up to here',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: theme.colorScheme.primary.withValues(alpha: 0.6),
-                ),
-              ),
-            ),
-            Expanded(
-              child: Container(
-                height: 1,
-                color: theme.colorScheme.primary.withValues(alpha: 0.4),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _StatusIcon extends StatelessWidget {
-  final BCEventStatus status;
-
-  /// Paint colour; the icon sits on the outgoing bubble's own fill.
-  final Color? color;
-  final BCDeliveryState delivery;
-
-  /// local-history: the other side deleted this message; the tick becomes a cross.
-  final bool deleted;
-  const _StatusIcon(
-    this.status, {
-    this.color,
-    this.delivery = BCDeliveryState.sent,
-    this.deleted = false,
-  });
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final l10n = Localizations.of<L10n>(context, L10n);
-    if (deleted && status == BCEventStatus.sent) {
-      final label =
-          l10n?.chatViewDeletedBySenderLabel ??
-          'The sender deleted this on their side';
-      return withSemanticsId(ChatIds.xTickDeleted, Icon(
-        Icons.close,
-        key: ChatKeys.xTickDeleted,
-        size: 12,
-        semanticLabel: label,
-        color: theme.colorScheme.error,
-      ));
-    }
-    switch (status) {
-      // A static mark, not an indeterminate spinner: a send can sit here for
-      // as long as the network is away (an upload offline stays `sending`),
-      // and an endless spinner keeps the app drawing frames all that time.
-      case BCEventStatus.sending:
-        return Icon(
-          Icons.arrow_upward,
-          size: 12,
-          color: color ?? theme.colorScheme.onSurfaceVariant,
-        );
-      case BCEventStatus.error:
-        return Icon(
-          Icons.error_outline,
-          size: 12,
-          color: theme.colorScheme.error,
-        );
-      case BCEventStatus.sent:
-        if (delivery == BCDeliveryState.sent) {
-          return withSemanticsId(ChatIds.xTickSent, Icon(
-            Icons.check,
-            key: ChatKeys.xTickSent,
-            size: 12,
-            semanticLabel: l10n?.chatViewTickSentLabel ?? 'Sent',
-            color: color ?? theme.colorScheme.onSurfaceVariant,
-          ));
-        }
-        final read = delivery == BCDeliveryState.read;
-        return withSemanticsId(read ? ChatIds.xTickRead : ChatIds.xTickDelivered, Icon(
-          Icons.done_all,
-          key: read ? ChatKeys.xTickRead : ChatKeys.xTickDelivered,
-          size: 12,
-          semanticLabel: read
-              ? (l10n?.chatViewTickReadLabel ?? 'Read')
-              : (l10n?.chatViewTickDeliveredLabel ??
-                    'Delivered to the other side'),
-          color: read
-              ? BCPalette.of(context).blue
-              : (color ?? theme.colorScheme.onSurfaceVariant),
-        ));
-      // REQ-CHAT-064/065: durably queued (matrix-sdk's own persisted send
-      // queue), not yet confirmed — will keep retrying on its own, so this
-      // is deliberately NOT the error icon (that would say "gave up", which
-      // isn't true here).
-      case BCEventStatus.queued:
-        return Icon(
-          Icons.schedule,
-          size: 12,
-          color: color ?? theme.colorScheme.onSurfaceVariant,
-        );
-    }
-  }
-}
-
-/// Collapsed link-preview toggle: when the room 'linkPreviews' setting is off,
-/// a message with a URL shows a small muted hint row ('Show preview') instead
-/// of the rich card. Tapping it expands the preview for this message only,
-/// tracked in [_forcePreview].
-class _CollapsedLinkHint extends StatefulWidget {
-  final String url;
-  final String domain;
-  final OGData? ogData;
-  final String? resolvedImage;
-  final bool outgoing;
-
-  const _CollapsedLinkHint({
-    required this.url,
-    required this.domain,
-    this.ogData,
-    this.resolvedImage,
-    required this.outgoing,
-  });
-
-  @override
-  State<_CollapsedLinkHint> createState() => _CollapsedLinkHintState();
-}
-
-class _CollapsedLinkHintState extends State<_CollapsedLinkHint> {
-  bool _forcePreview = false;
-
-  /// On-demand OG metadata for this one link, fetched only once the user taps
-  /// 'Show preview'.
-  ///
-  /// With the `linkPreviews` setting off, ChatController.prefetchOGs() fetches
-  /// nothing at all — deliberately, so that an unsolicited link can't make the
-  /// client reveal the user's IP to its host (see prefetchOGs' doc comment).
-  /// That leaves this widget as the only thing that may issue the request, and
-  /// only for the single URL the user explicitly asked about.
-  OGData? _onDemandOg;
-
-  /// Fetch this link's OG metadata, if the parent didn't already supply it.
-  Future<void> _revealPreview() async {
-    setState(() => _forcePreview = true);
-    if (widget.ogData != null || _onDemandOg != null) return;
-    await prefetchOG(widget.url);
-    if (!mounted) return;
-    setState(() => _onDemandOg = fetchOG(widget.url));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final l10n = Localizations.of<L10n>(context, L10n);
-    final color = widget.outgoing
-        ? theme.colorScheme.onPrimary
-        : theme.colorScheme.onSurfaceVariant;
-    final og = widget.ogData ?? _onDemandOg;
-    if (!_forcePreview) {
-      return Tooltip(
-        // FC: link previews are off for this room — this hint row is the only
-        // affordance that reveals them for the current message, so explain
-        // what tapping it does.
-        message:
-            l10n?.chatViewLinkPreviewOffTooltip ??
-            'Link previews are off — tap to show this one',
-        child: InkWell(
-          onTap: _revealPreview,
-          borderRadius: BorderRadius.circular(4),
-          child: Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.link, size: 13, color: color),
-                const SizedBox(width: 4),
-                Text(
-                  l10n?.messageBubbleShowPreview(widget.domain) ??
-                      'Show preview · ${widget.domain}',
-                  style: TextStyle(fontSize: 12, color: color),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.only(top: 2),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (og != null)
-            BCUrlPreview(
-              data: og,
-              // An on-demand fetch's og:image comes straight out of a web
-              // page's meta tag, so it is always a plain http(s) URL — which
-              // is exactly what the parent's resolveMxc() would hand back
-              // unchanged for the same value (resolveMxcUrl only rewrites
-              // `mxc://`), so passing it through directly is equivalent.
-              resolvedImage: widget.ogData != null
-                  ? widget.resolvedImage
-                  : og.image,
-            )
-          else
-            _MinimalLinkCard(url: widget.url, domain: widget.domain),
-          InkWell(
-            onTap: () => setState(() => _forcePreview = false),
-            borderRadius: BorderRadius.circular(4),
-            child: Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(
-                l10n?.chatViewHidePreviewLabel ?? 'Hide preview',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: color,
-                  decoration: TextDecoration.underline,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Minimal fallback link card shown when 'linkPreviews' is off and no OG
-/// metadata is available: domain + URL, tapping opens the link.
-class _MinimalLinkCard extends StatelessWidget {
-  final String url;
-  final String domain;
-  const _MinimalLinkCard({required this.url, required this.domain});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return InkWell(
-      onTap: () async {
-        final target = url.startsWith('matrix.to') ? 'https://$url' : url;
-        if (await canLaunchUrl(Uri.parse(target)))
-          await launchUrl(Uri.parse(target));
-      },
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.open_in_new, size: 14, color: theme.colorScheme.primary),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    domain,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: theme.colorScheme.onSurface,
-                    ),
-                  ),
-                  Text(
-                    url,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Structured error surfaced when an audio seek does not complete within the
-/// bounded timeout. Keeps the failure explicit instead of leaving
-/// an unhandled 30s platform timeout hanging on the Dart side.
-class AudioSeekTimeoutException implements Exception {
-  final String message;
-  final Duration position;
-  const AudioSeekTimeoutException(this.message, {required this.position});
-  @override
-  String toString() => message;
-}
-
-
-/// Marks the footer time's tap box so [_TimeHitSurface] can find it.
-class _TimeHitAnchor extends SingleChildRenderObjectWidget {
-  const _TimeHitAnchor({required Widget child}) : super(child: child);
-  @override
-  RenderObject createRenderObject(BuildContext context) => _RenderTimeAnchor();
-}
-
-class _RenderTimeAnchor extends RenderProxyBox {}
-
-/// REQ-THEME-037: the time's tap box is 48x48 but is laid out at the time
-/// line's own height (no empty band in the bubble). Parents reject hits
-/// outside their layout bounds, so the real tap area is restored here, at the
-/// bubble surface: a hit that lands on nothing else inside the surface but
-/// within the anchor's 48dp box is forwarded to the time's handler.
-class _TimeHitSurface extends SingleChildRenderObjectWidget {
-  const _TimeHitSurface({required Widget child}) : super(child: child);
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderTimeHitSurface();
-}
-
-class _RenderTimeHitSurface extends RenderProxyBox {
-  _RenderTimeAnchor? _findAnchor(RenderObject node) {
-    _RenderTimeAnchor? found;
-    void visit(RenderObject o) {
-      if (found != null) return;
-      if (o is _RenderTimeAnchor) {
-        found = o;
-        return;
-      }
-      o.visitChildren(visit);
-    }
-
-    node.visitChildren(visit);
-    return found;
-  }
-
-  @override
-  bool hitTest(BoxHitTestResult result, {required Offset position}) {
-    final anchor = _findAnchor(this);
-    if (anchor == null || !anchor.hasSize || !anchor.attached) {
-      return super.hitTest(result, position: position);
-    }
-    final toThis = anchor.getTransformTo(this);
-    final box = MatrixUtils.transformRect(toThis, Offset.zero & anchor.size);
-    final area = Rect.fromCenter(
-      center: box.center,
-      width: box.width < 48 ? 48 : box.width,
-      height: box.height < 48 ? 48 : box.height,
-    );
-    if (!area.contains(position)) {
-      return super.hitTest(result, position: position);
-    }
-    // Probe first: when the time's own (layout-sized) box is already hit,
-    // nothing to add, and adding it twice would register its recognizers twice.
-    final probe = BoxHitTestResult();
-    super.hitTest(probe, position: position);
-    for (final e in probe.path) {
-      final t = e.target;
-      if (t is RenderObject && _isWithin(t, anchor)) {
-        return super.hitTest(result, position: position);
-      }
-    }
-    // Something else with its own tap handling sits here (thread row,
-    // reaction chip, link...): that wins, the time's box only fills the rest.
-    // The bubble's own SelectionArea listener is the topmost one under this
-    // box and is not counted.
-    var listeners = 0;
-    for (final e in probe.path) {
-      final t = e.target;
-      if (t is RenderPointerListener && _isWithin(t, this) && !identical(t, this)) {
-        listeners++;
-      }
-    }
-    void addAnchor() => result.addWithPaintTransform(
-      transform: toThis,
-      position: position,
-      hitTest: (BoxHitTestResult r, Offset _) =>
-          anchor.hitTest(r, position: anchor.size.center(Offset.zero)),
-    );
-    if (listeners > 1) {
-      super.hitTest(result, position: position);
-      addAnchor();
-    } else {
-      // Added first, so the time's tap wins the gesture arena inside its box.
-      addAnchor();
-      super.hitTest(result, position: position);
-    }
-    return true;
-  }
-
-  static bool _isWithin(RenderObject node, RenderObject ancestor) {
-    for (RenderObject? o = node; o != null; o = o.parent) {
-      if (identical(o, ancestor)) return true;
-    }
-    return false;
-  }
-}
-
-/// local-history: lists every kept version of an edited message, original first.
-Future<void> showEditHistoryDialog(BuildContext context, BCEvent event) {
-  final l10n = Localizations.of<L10n>(context, L10n);
-  final versions = event.editHistory;
-  return showDialog<void>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      key: ChatKeys.xEditHistoryDialog,
-      title: Text(l10n?.chatViewEditHistoryTitle ?? 'Edit history'),
-      content: SizedBox(
-        width: 360,
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            for (var i = 0; i < versions.length; i++)
-              Semantics(
-                identifier: i == 0 ? ChatIds.xEditVersion : null,
-                child: ListTile(
-                  key: ChatKeys.xEditVersion(i),
-                  title: Text('${versions[i]['body']}'),
-                  subtitle: i == 0
-                      ? Text(l10n?.chatViewEditHistoryOriginal ?? 'Original')
-                      : null,
-                ),
-              ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(),
-          child: Text(MaterialLocalizations.of(ctx).closeButtonLabel),
-        ),
-      ],
-    ),
-  );
+  /// REQ-MEDIA-009: a WebM video that the Apple backend cannot play.
+  @visibleForTesting
+  static bool shouldFallbackForWebm(bool appleBackend, BCEvent event) =>
+      webmNeedsFallback(appleBackend, event);
 }
