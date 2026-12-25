@@ -819,7 +819,7 @@ class _AgentChatViewState extends State<AgentChatView>
                             border: mine || m.isError
                                 ? null
                                 : Border.all(color: p.bd),
-                            borderRadius: bubbleCorners(outgoing: mine),
+                            borderRadius: bubbleCorners(),
                             boxShadow: bubbleShadow,
                           ),
                           child: m.role == 'assistant' && !m.isError && _hubTool != null

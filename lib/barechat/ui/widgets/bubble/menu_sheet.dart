@@ -4,6 +4,7 @@
 
 // START_BUBBLE_MENU_SHEET
 
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -134,7 +135,7 @@ extension BubbleMenuSheet on BCMessageBubbleInputs {
   /// Message type and time, the selection hint, quick reactions.
   List<Widget> menuHeader(BuildContext context, {required BuildContext ctx, required L10n? l10n}) => [
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+        padding: const EdgeInsets.fromLTRB(BCTokens.space16, BCTokens.space10, BCTokens.space16, 0),
         child: Tooltip(
           message:
               l10n?.chatViewMessageTypeTooltip(messageTypeLabel(ctx)) ??
@@ -142,36 +143,36 @@ extension BubbleMenuSheet on BCMessageBubbleInputs {
           child: Text(
             '${messageTypeLabel(ctx)} · ${fullTimestamp(DateTime.fromMillisecondsSinceEpoch(event.originServerTs).toLocal(), Localizations.localeOf(ctx))}',
             style: TextStyle(
-              fontSize: 11,
+              fontSize: BCTokens.sizeMeta,
               color: Theme.of(ctx).colorScheme.onSurfaceVariant,
             ),
           ),
         ),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+        padding: const EdgeInsets.fromLTRB(BCTokens.space16, BCTokens.space2, BCTokens.space16, 0),
         child: Text(
           l10n?.chatViewLongPressElsewhereHint ??
               'Long-press elsewhere to select text',
           style: TextStyle(
-            fontSize: 10,
+            fontSize: BCTokens.sizeChip,
             color: Theme.of(ctx).colorScheme.onSurfaceVariant,
           ),
         ),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(0, 8, 0, 8),
+        padding: const EdgeInsets.fromLTRB(0, BCTokens.space8, 0, BCTokens.space8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.only(bottom: 4),
+              padding: const EdgeInsets.only(bottom: BCTokens.space4),
               child: Text(
                 l10n?.chatViewQuickReactionsLabel ??
                     'Quick reactions',
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: BCTokens.sizeMeta,
                   color: Theme.of(ctx).colorScheme.onSurfaceVariant,
                 ),
               ),
@@ -245,12 +246,12 @@ extension BubbleMenuSheet on BCMessageBubbleInputs {
         ),
       ),
       Padding(
-        padding: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.only(bottom: BCTokens.space6),
         child: Text(
           Localizations.of<L10n>(context, L10n)?.messageBubbleFontSizeLabel(fontSizeLabel()) ??
               'Font: ${fontSizeLabel()}',
           style: TextStyle(
-            fontSize: 11,
+            fontSize: BCTokens.sizeMeta,
             color: Theme.of(ctx).colorScheme.onSurfaceVariant,
           ),
         ),

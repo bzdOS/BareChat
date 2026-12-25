@@ -4,6 +4,7 @@
 
 // START_BUBBLE_POLL_BODY
 
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/poll_view.dart';
 import 'package:barechat/barechat/ui/maybe_l10n.dart';
@@ -23,12 +24,12 @@ extension BubblePollBody on BCMessageBubbleInputs {
         children: [
           Padding(
             padding: const EdgeInsets.only(
-              bottom: 4,
+              bottom: BCTokens.space4,
             ),
             child: Text(
               (maybeL10n(context)?.messagePollBy(shortSenderId(event.senderId ?? '')) ?? 'Poll by ${shortSenderId(event.senderId ?? '')}'),
               style: TextStyle(
-                fontSize: 11,
+                fontSize: BCTokens.sizeMeta,
                 color: outgoing
                     ? theme.colorScheme.onPrimary
                           .withValues(alpha: 0.7)

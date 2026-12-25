@@ -4,6 +4,7 @@
 
 // START_BUBBLE_WRAPPERS
 
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/barechat/ui/maybe_l10n.dart';
 import 'package:flutter/material.dart';
@@ -23,7 +24,7 @@ extension BubbleWrappers on BCMessageBubbleInputs {
     var result = outgoing
         ? bubble
         : Padding(
-            padding: const EdgeInsetsDirectional.only(start: 10),
+            padding: const EdgeInsetsDirectional.only(start: BCTokens.space10),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.end,

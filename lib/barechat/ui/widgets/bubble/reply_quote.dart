@@ -61,51 +61,57 @@ extension BubbleReplyQuote on BCMessageBubbleInputs {
             onTap: onReplyTap == null
                 ? null
                 : () => onReplyTap!(event.threadRoot!),
-            child: Container(
-              // REQ-L10N-002: deliberately left physical, unlike the
-              // header/footer spacing fixed elsewhere in this file this
-              // pass — this blockquote-style accent bar is a `Border`
-              // (`BoxDecoration.border`), which doesn't mirror under
-              // Directionality the way `EdgeInsetsDirectional` does, so
-              // converting just this padding to `start`/`end` without also
-              // switching the border itself to `BorderDirectional` would
-              // strand the padding on the opposite side from the bar it's
-              // meant to clear — a net regression, not a fix. Left as a
-              // matched physical pair rather than a half-converted one;
-              // out of this requirement's specific verify scope (the
-              // per-message header/footer row), so not attempted this pass.
-              padding: const EdgeInsets.only(left: 8),
-              decoration: BoxDecoration(
-                border: Border(
-                  left: BorderSide(
-                    color: textColor.withValues(alpha: 0.4),
-                    width: 3,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(BCTokens.radiusChip),
+              child: Container(
+                // REQ-L10N-002: deliberately left physical, unlike the
+                // header/footer spacing fixed elsewhere in this file this
+                // pass — this blockquote-style accent bar is a `Border`
+                // (`BoxDecoration.border`), which doesn't mirror under
+                // Directionality the way `EdgeInsetsDirectional` does, so
+                // converting just this padding to `start`/`end` without also
+                // switching the border itself to `BorderDirectional` would
+                // strand the padding on the opposite side from the bar it's
+                // meant to clear — a net regression, not a fix. Left as a
+                // matched physical pair rather than a half-converted one;
+                // out of this requirement's specific verify scope (the
+                // per-message header/footer row), so not attempted this pass.
+                padding: const EdgeInsets.fromLTRB(BCTokens.space8, BCTokens.space4, BCTokens.space8, BCTokens.space4),
+                decoration: BoxDecoration(
+                  color: outgoing
+                      ? theme.colorScheme.primary.withValues(alpha: 0.08)
+                      : BCPalette.of(context).sur2,
+                  border: Border(
+                    left: BorderSide(
+                      color: theme.colorScheme.primary,
+                      width: 3,
+                    ),
                   ),
                 ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      l10n?.chatViewOriginalMessageNotLoadedLabel ??
-                          'Original message not loaded',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontStyle: FontStyle.italic,
-                        color: textColor.withValues(alpha: 0.6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        l10n?.chatViewOriginalMessageNotLoadedLabel ??
+                            'Original message not loaded',
+                        style: TextStyle(
+                          fontSize: BCTokens.sizeBodySmall,
+                          fontStyle: FontStyle.italic,
+                          color: textColor.withValues(alpha: 0.6),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    l10n?.chatViewTapToLoadLabel ?? 'Tap to load',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: textColor.withValues(alpha: 0.45),
+                    const SizedBox(width: 6),
+                    Text(
+                      l10n?.chatViewTapToLoadLabel ?? 'Tap to load',
+                      style: TextStyle(
+                        fontSize: BCTokens.sizeMeta,
+                        color: textColor.withValues(alpha: 0.45),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -212,241 +218,250 @@ extension BubbleReplyQuote on BCMessageBubbleInputs {
           onTap: onReplyTap == null
               ? null
               : () => onReplyTap!(event.threadRoot!),
-          child: Container(
-            // REQ-L10N-002: deliberately left physical — same reasoning as
-            // the placeholder reply-quote block above (matched physical
-            // Border+padding pair; converting one without the other would
-            // regress rather than fix).
-            padding: const EdgeInsets.only(left: 8),
-            decoration: BoxDecoration(
-              border: Border(
-                left: BorderSide(
-                  color: textColor.withValues(alpha: 0.6),
-                  width: 3,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(BCTokens.radiusChip),
+            child: Container(
+              // REQ-L10N-002: deliberately left physical — same reasoning as
+              // the placeholder reply-quote block above (matched physical
+              // Border+padding pair; converting one without the other would
+              // regress rather than fix).
+              padding: const EdgeInsets.fromLTRB(BCTokens.space8, BCTokens.space4, BCTokens.space8, BCTokens.space4),
+              decoration: BoxDecoration(
+                color: outgoing
+                    ? theme.colorScheme.primary.withValues(alpha: 0.08)
+                    : BCPalette.of(context).sur2,
+                border: Border(
+                  left: BorderSide(
+                    color: theme.colorScheme.primary,
+                    width: 3,
+                  ),
                 ),
               ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // The whole header line scales down (never ellipsizes the
-                // sender) when sender + timestamp exceed a narrow bubble.
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Tooltip(
-                      message:
-                          l10n?.chatViewReplyTapToJumpTooltip ??
-                          'This message is a reply — tap to jump',
-                      child: Text(
-                        '↪',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: outgoing
-                              ? theme.colorScheme.onPrimary
-                              : theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Tooltip(
-                      message: shortSenderId(original.senderId ?? ''),
-                      child: Container(
-                        padding: const EdgeInsets.all(1),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: senderColor(original.senderId, BCPalette.of(context)),
-                            width: 2,
-                          ),
-                        ),
-                        child: BCAvatar(
-                          radius: 8,
-                          name: avatarInitialName(original.senderName, original.senderId),
-                          resolveMxc: resolveMxc,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 5),
-                    // REQ-THEME-019: NOT converted this pass — same
-                    // onLongPress-only shape as the header sender-name copy
-                    // above, and the same reasoning applies: InkWell's
-                    // keyboard Enter/Space activation only ever invokes
-                    // `onTap` (see Flutter's InkResponse.simulateTap), never
-                    // `onLongPress`, so wrapping this in InkWell as-is would
-                    // make it Tab-focusable but silently do nothing on
-                    // Enter/Space — a discoverable dead end, arguably worse
-                    // than today's status quo. Wiring `onTap` to the same
-                    // copy action to fix that would mean a plain tap on this
-                    // reply-quote sender name — inside the swipe-to-reply/
-                    // tap-to-select gesture region — no longer falls through
-                    // to the ancestor's tap handling, a real behavior change
-                    // this pass isn't confident enough to make without
-                    // deeper testing. See REQ-THEME-019.
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 160),
-                      child: Tooltip(
-                      message: original.senderId ?? '',
-                      child: GestureDetector(
-                        onLongPress: () {
-                          bcHapticFeedback(); // REQ-PLAT-020
-                          Clipboard.setData(
-                            ClipboardData(text: original.senderId ?? ''),
-                          );
-                          ScaffoldMessenger.of(context)
-                            ..hideCurrentSnackBar()
-                            ..showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  l10n?.chatViewSenderIdCopiedMessage ??
-                                      'Sender ID copied',
-                                ),
-                                duration: Duration(seconds: 2),
-                              ),
-                            );
-                        },
-                        child: Text(
-                          sender,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: outgoing
-                                ? textColor.withValues(alpha: 0.8)
-                                : senderColor(original.senderId, BCPalette.of(context)),
-                          ),
-                        ),
-                      ),
-                    ),
-                    ),
-                    const SizedBox(width: 5),
-                    Tooltip(
-                      message:
-                          l10n?.chatViewOriginalTimeTooltip ?? 'Original time',
-                      child: Text(
-                        fullTimestamp(
-                          DateTime.fromMillisecondsSinceEpoch(
-                            original.originServerTs,
-                          ).toLocal(),
-                          Localizations.localeOf(context),
-                        ),
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: textColor.withValues(alpha: 0.5),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (quoteImageUrl.isNotEmpty || quoteImageFile != null) ...[
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // The whole header line scales down (never ellipsizes the
+                  // sender) when sender + timestamp exceed a narrow bubble.
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
                       Tooltip(
-                        message: l10n?.chatViewOpenImageTooltip ?? 'Open image',
-                        child: InkWell(
-                          onTap: () => context.push(
-                            '/bc/image',
-                            extra: {
-                              'url': quoteImageUrl.isNotEmpty
-                                  ? quoteImageUrl
-                                  : null,
-                              'file': quoteImageFile,
-                              'hero': 'img-${original.id}',
-                            },
+                        message:
+                            l10n?.chatViewReplyTapToJumpTooltip ??
+                            'This message is a reply — tap to jump',
+                        child: Text(
+                          '↪',
+                          style: TextStyle(
+                            fontSize: BCTokens.sizeBodySmall,
+                            color: outgoing
+                                ? theme.colorScheme.onPrimary
+                                : theme.colorScheme.onSurfaceVariant,
                           ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
-                            child: BCMediaImage(
-                              url: quoteImageUrl.isNotEmpty
-                                  ? quoteImageUrl
-                                  : null,
-                              file: quoteImageFile,
-                              jobId: original.id,
-                              width: 24,
-                              height: 24,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => Container(
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Tooltip(
+                        message: shortSenderId(original.senderId ?? ''),
+                        child: Container(
+                          padding: const EdgeInsets.all(BCTokens.space2),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: senderColor(original.senderId, BCPalette.of(context)),
+                              width: 2,
+                            ),
+                          ),
+                          child: BCAvatar(
+                            radius: 8,
+                            name: avatarInitialName(original.senderName, original.senderId),
+                            resolveMxc: resolveMxc,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      // REQ-THEME-019: NOT converted this pass — same
+                      // onLongPress-only shape as the header sender-name copy
+                      // above, and the same reasoning applies: InkWell's
+                      // keyboard Enter/Space activation only ever invokes
+                      // `onTap` (see Flutter's InkResponse.simulateTap), never
+                      // `onLongPress`, so wrapping this in InkWell as-is would
+                      // make it Tab-focusable but silently do nothing on
+                      // Enter/Space — a discoverable dead end, arguably worse
+                      // than today's status quo. Wiring `onTap` to the same
+                      // copy action to fix that would mean a plain tap on this
+                      // reply-quote sender name — inside the swipe-to-reply/
+                      // tap-to-select gesture region — no longer falls through
+                      // to the ancestor's tap handling, a real behavior change
+                      // this pass isn't confident enough to make without
+                      // deeper testing. See REQ-THEME-019.
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 160),
+                        child: Tooltip(
+                        message: original.senderId ?? '',
+                        child: GestureDetector(
+                          onLongPress: () {
+                            bcHapticFeedback(); // REQ-PLAT-020
+                            Clipboard.setData(
+                              ClipboardData(text: original.senderId ?? ''),
+                            );
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    l10n?.chatViewSenderIdCopiedMessage ??
+                                        'Sender ID copied',
+                                  ),
+                                  duration: Duration(seconds: 2),
+                                ),
+                              );
+                          },
+                          child: Text(
+                            sender,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: BCTokens.sizeMeta,
+                              fontWeight: FontWeight.w700,
+                              color: outgoing
+                                  ? theme.colorScheme.primary
+                                  : senderColor(original.senderId, BCPalette.of(context)),
+                            ),
+                          ),
+                        ),
+                      ),
+                      ),
+                      const SizedBox(width: 5),
+                      Tooltip(
+                        message:
+                            l10n?.chatViewOriginalTimeTooltip ?? 'Original time',
+                        child: Text(
+                          fullTimestamp(
+                            DateTime.fromMillisecondsSinceEpoch(
+                              original.originServerTs,
+                            ).toLocal(),
+                            Localizations.localeOf(context),
+                          ),
+                          style: TextStyle(
+                            fontSize: BCTokens.sizeChip,
+                            color: textColor.withValues(alpha: 0.5),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (quoteImageUrl.isNotEmpty || quoteImageFile != null) ...[
+                        Tooltip(
+                          message: l10n?.chatViewOpenImageTooltip ?? 'Open image',
+                          child: InkWell(
+                            onTap: () => context.push(
+                              '/bc/image',
+                              extra: {
+                                'url': quoteImageUrl.isNotEmpty
+                                    ? quoteImageUrl
+                                    : null,
+                                'file': quoteImageFile,
+                                'hero': 'img-${original.id}',
+                              },
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(4),
+                              child: BCMediaImage(
+                                url: quoteImageUrl.isNotEmpty
+                                    ? quoteImageUrl
+                                    : null,
+                                file: quoteImageFile,
+                                jobId: original.id,
                                 width: 24,
                                 height: 24,
-                                color:
-                                    theme.colorScheme.surfaceContainerHighest,
-                                child: Icon(
-                                  Icons.broken_image,
-                                  size: 14,
-                                  color: theme.colorScheme.onSurfaceVariant,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => Container(
+                                  width: 24,
+                                  height: 24,
+                                  color:
+                                      theme.colorScheme.surfaceContainerHighest,
+                                  child: Icon(
+                                    Icons.broken_image,
+                                    size: 14,
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 6),
-                    ],
-                    if (quoteMediaIcon != null) ...[
-                      Tooltip(
-                        message:
-                            l10n?.chatViewQuotedMediaTooltip ?? 'Quoted media',
-                        child: SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: Icon(
-                            quoteMediaIcon,
-                            size: 16,
-                            color: quoteMediaColor,
-                          ),
-                        ),
-                      ),
-                      if (quoteDurationLabel != null) ...[
-                        const SizedBox(width: 4),
-                        Text(
-                          quoteDurationLabel,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: textColor.withValues(alpha: 0.6),
-                          ),
-                        ),
-                      ] else if (quoteMediaLabel != null) ...[
-                        const SizedBox(width: 4),
-                        Text(
-                          quoteMediaLabel,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: textColor.withValues(alpha: 0.6),
-                          ),
-                        ),
+                        const SizedBox(width: 6),
                       ],
-                      const SizedBox(width: 6),
-                    ],
-                    Flexible(
-                      child: Tooltip(
-                        message:
-                            l10n?.chatViewOriginalMessageTooltip ??
-                            'Original message',
-                        child: SelectableText(
-                          body,
-                          maxLines: 2,
-                          style: TextStyle(
-                            fontSize: isOnlyEmoji(body) ? 20 : 12,
-                            color: body.startsWith('http')
-                                ? textColor.withValues(alpha: 0.45)
-                                : textColor.withValues(alpha: 0.7),
-                            decoration: body.startsWith('http')
-                                ? TextDecoration.underline
-                                : null,
+                      if (quoteMediaIcon != null) ...[
+                        Tooltip(
+                          message:
+                              l10n?.chatViewQuotedMediaTooltip ?? 'Quoted media',
+                          child: SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: Icon(
+                              quoteMediaIcon,
+                              size: 16,
+                              color: quoteMediaColor,
+                            ),
+                          ),
+                        ),
+                        if (quoteDurationLabel != null) ...[
+                          const SizedBox(width: 4),
+                          Text(
+                            quoteDurationLabel,
+                            style: TextStyle(
+                              fontSize: BCTokens.sizeMeta,
+                              color: textColor.withValues(alpha: 0.6),
+                            ),
+                          ),
+                        ] else if (quoteMediaLabel != null) ...[
+                          const SizedBox(width: 4),
+                          Text(
+                            quoteMediaLabel,
+                            style: TextStyle(
+                              fontSize: BCTokens.sizeMeta,
+                              color: textColor.withValues(alpha: 0.6),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(width: 6),
+                      ],
+                      Flexible(
+                        child: Tooltip(
+                          message:
+                              l10n?.chatViewOriginalMessageTooltip ??
+                              'Original message',
+                          child: SelectableText(
+                            body,
+                            // without minLines the field keeps two lines'
+                            // height under a one-line quote
+                            minLines: 1,
+                            maxLines: 2,
+                            style: TextStyle(
+                              fontSize: isOnlyEmoji(body) ? 20 : 12,
+                              color: body.startsWith('http')
+                                  ? textColor.withValues(alpha: 0.45)
+                                  : textColor.withValues(alpha: 0.7),
+                              decoration: body.startsWith('http')
+                                  ? TextDecoration.underline
+                                  : null,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),

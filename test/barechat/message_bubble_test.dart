@@ -4,6 +4,7 @@
 // Widget tests for BCMessageBubble covering the chat_timeline fixes:
 // REQ-CHAT-011 (m.notice/m.emote rendering), REQ-CHAT-017 (swipe-to-reply
 // gesture disambiguation) and REQ-CHAT-058 (thread reply indicator).
+import 'package:intl/intl.dart' show DateFormat;
 import 'dart:math' show pow;
 
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
@@ -1600,51 +1601,26 @@ void main() {
       },
     );
 
-    // REQ-L10N-003/REQ-SMALL-003: the relative-time *wording* itself
-    // ('just now'/'Xm ago'/'Xh ago'/'Xd ago') used to be hardcoded English
-    // regardless of locale — no prior test in this suite pinned down the
-    // exact English strings either, so this is both the new
-    // locale-awareness coverage and the missing regression guard in one.
     testWidgets(
-      'English relative-time wording is unchanged (regression guard): '
-      '"just now"/"Xm ago"/"Xh ago"/"Xd ago"',
+      'the time under a message is the clock time, not a relative wording '
+      'or a date, whatever the message\'s age',
       (tester) async {
         final timestampText = find.byKey(ChatKeys.bcTimestampText);
-
-        await tester.pumpWidget(
-          bubbleOf(
-            event('1', body: 'hi', ts: DateTime.now().millisecondsSinceEpoch),
-          ),
-        );
-        await tester.pump();
-        expect(tester.widget<Text>(timestampText).data, 'just now');
-
-        final fiveMinAgo = DateTime.now()
-            .subtract(const Duration(minutes: 5))
-            .millisecondsSinceEpoch;
-        await tester.pumpWidget(
-          bubbleOf(event('1', body: 'hi', ts: fiveMinAgo)),
-        );
-        await tester.pump();
-        expect(tester.widget<Text>(timestampText).data, '5m ago');
-
-        final threeHoursAgo = DateTime.now()
-            .subtract(const Duration(hours: 3))
-            .millisecondsSinceEpoch;
-        await tester.pumpWidget(
-          bubbleOf(event('1', body: 'hi', ts: threeHoursAgo)),
-        );
-        await tester.pump();
-        expect(tester.widget<Text>(timestampText).data, '3h ago');
-
-        final twoDaysAgo = DateTime.now()
-            .subtract(const Duration(days: 2))
-            .millisecondsSinceEpoch;
-        await tester.pumpWidget(
-          bubbleOf(event('1', body: 'hi', ts: twoDaysAgo)),
-        );
-        await tester.pump();
-        expect(tester.widget<Text>(timestampText).data, '2d ago');
+        for (final age in const [
+          Duration.zero,
+          Duration(minutes: 5),
+          Duration(days: 20),
+        ]) {
+          final at = DateTime.now().subtract(age);
+          await tester.pumpWidget(
+            bubbleOf(event('1', body: 'hi', ts: at.millisecondsSinceEpoch)),
+          );
+          await tester.pump();
+          expect(
+            tester.widget<Text>(timestampText).data,
+            DateFormat.jm('en_US').format(at),
+          );
+        }
       },
     );
 
@@ -1674,8 +1650,7 @@ void main() {
     );
 
     testWidgets(
-      'German and French (both given real translations this pass) render '
-      'actual localized relative-time wording, not the English literal',
+      'German and French render the clock time in their own convention',
       (tester) async {
         final timestampText = find.byKey(ChatKeys.bcTimestampText);
 
@@ -1688,26 +1663,17 @@ void main() {
           await L10n.delegate.load(const Locale('fr', 'FR'));
         });
 
-        await tester.pumpWidget(
-          translatedBubbleOf(
-            event('1', body: 'hi', ts: DateTime.now().millisecondsSinceEpoch),
-            const Locale('de', 'DE'),
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(tester.widget<Text>(timestampText).data, 'gerade eben');
-
-        final fiveMinAgo = DateTime.now()
-            .subtract(const Duration(minutes: 5))
-            .millisecondsSinceEpoch;
-        await tester.pumpWidget(
-          translatedBubbleOf(
-            event('1', body: 'hi', ts: fiveMinAgo),
-            const Locale('fr', 'FR'),
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(tester.widget<Text>(timestampText).data, 'il y a 5 min');
+        final at = DateTime(2023, 11, 15, 14, 30);
+        for (final locale in const [Locale('de', 'DE'), Locale('fr', 'FR')]) {
+          await tester.pumpWidget(
+            translatedBubbleOf(
+              event('1', body: 'hi', ts: at.millisecondsSinceEpoch),
+              locale,
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.widget<Text>(timestampText).data, '14:30');
+        }
       },
     );
 

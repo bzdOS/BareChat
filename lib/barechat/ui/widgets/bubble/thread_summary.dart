@@ -4,6 +4,7 @@
 
 // START_BUBBLE_THREAD_SUMMARY
 
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 // Prefixed: intl exports its own TextDirection, which would otherwise
@@ -21,7 +22,7 @@ extension BubbleThreadSummary on BCMessageBubbleInputs {
       if (threadReplyCount > 0 &&
           onOpenThread != null)
         Padding(
-          padding: const EdgeInsets.only(top: 4),
+          padding: const EdgeInsets.only(top: BCTokens.space4),
           child: Semantics(
             button: true,
             label:
@@ -68,7 +69,7 @@ extension BubbleThreadSummary on BCMessageBubbleInputs {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: BCTokens.sizeMeta,
                       fontWeight: FontWeight.w600,
                       color: outgoing
                           ? theme
@@ -84,12 +85,12 @@ extension BubbleThreadSummary on BCMessageBubbleInputs {
                   if (threadUnreadCount > 0 && l10n != null)
                     Container(
                       margin: const EdgeInsets.only(
-                        left: 6,
+                        left: BCTokens.space6,
                       ),
                       padding:
                           const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 1,
+                            horizontal: BCTokens.space6,
+                            vertical: BCTokens.space2,
                           ),
                       decoration: BoxDecoration(
                         color: theme
@@ -103,7 +104,7 @@ extension BubbleThreadSummary on BCMessageBubbleInputs {
                           threadUnreadCount,
                         ),
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: BCTokens.sizeChip,
                           color: theme
                               .colorScheme
                               .onPrimary,

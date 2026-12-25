@@ -42,14 +42,8 @@ void main() {
     expect(bubbleRadius(), 20.0);
   });
 
-  test('the tail corner is small on the sender\'s side: right for outgoing, left for incoming', () {
-    final out = bubbleCorners(outgoing: true, radius: 12);
-    expect(out.bottomRight, const Radius.circular(2));
-    expect(out.bottomLeft, const Radius.circular(12));
-    expect(out.topLeft, const Radius.circular(12));
-    final inc = bubbleCorners(outgoing: false, radius: 12);
-    expect(inc.bottomLeft, const Radius.circular(2));
-    expect(inc.bottomRight, const Radius.circular(12));
+  test('all four corners take the radius: no tail', () {
+    expect(bubbleCorners(radius: 12), BorderRadius.circular(12));
   });
 
   test('inset is 12, and 6 in compact mode', () async {
@@ -84,10 +78,10 @@ void main() {
     }
 
     final mine = decorationOf('my words');
-    expect(mine.borderRadius, bubbleCorners(outgoing: true, radius: 18));
+    expect(mine.borderRadius, bubbleCorners(radius: 18));
     expect(mine.boxShadow, bubbleShadow);
     final theirs = decorationOf('reply text');
-    expect(theirs.borderRadius, bubbleCorners(outgoing: false, radius: 18));
+    expect(theirs.borderRadius, bubbleCorners(radius: 18));
     expect(theirs.boxShadow, bubbleShadow);
 
     final width = t.getSize(find.ancestor(of: find.text('my words'), matching: find.byType(Container)).first).width;

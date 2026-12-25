@@ -5,6 +5,7 @@
 // START_BUBBLE_AUDIO_PLAYER
 /// purpose: Inline player of an audio or voice message.
 // END_BUBBLE_AUDIO_PLAYER
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
@@ -409,7 +410,7 @@ class _AudioMessagePlayerState extends State<AudioMessagePlayer> {
               const SizedBox(width: 6),
               Text(
                 l10n?.chatViewAudioLoadFailedLabel ?? 'Could not load audio',
-                style: TextStyle(fontSize: 12, color: muted),
+                style: TextStyle(fontSize: BCTokens.sizeBodySmall, color: muted),
               ),
               if (_retryCount > 0) ...[
                 const SizedBox(width: 4),
@@ -417,7 +418,7 @@ class _AudioMessagePlayerState extends State<AudioMessagePlayer> {
                   l10n?.messageBubbleRetryAttempt(_retryCount) ??
                       'Attempt $_retryCount',
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: BCTokens.sizeMeta,
                     color: muted.withValues(alpha: 0.8),
                   ),
                 ),
@@ -434,11 +435,11 @@ class _AudioMessagePlayerState extends State<AudioMessagePlayer> {
             ],
           ),
           Padding(
-            padding: const EdgeInsets.only(top: 2),
+            padding: const EdgeInsets.only(top: BCTokens.space2),
             child: Text(
               l10n?.chatViewCheckConnectionLabel ?? 'Check your connection',
               style: TextStyle(
-                fontSize: 11,
+                fontSize: BCTokens.sizeMeta,
                 fontStyle: FontStyle.italic,
                 color: muted.withValues(alpha: 0.8),
               ),
@@ -566,7 +567,7 @@ class _AudioMessagePlayerState extends State<AudioMessagePlayer> {
                   Text(
                     '${_rate.toStringAsFixed(_rate == 1.0 ? 0 : 1)}×',
                     style: TextStyle(
-                      fontSize: 9,
+                      fontSize: BCTokens.sizeChip,
                       height: 1,
                       color: color.withValues(alpha: _rate == 1.0 ? 0.6 : 1.0),
                     ),
@@ -650,7 +651,7 @@ class _AudioMessagePlayerState extends State<AudioMessagePlayer> {
                 Text(
                   '${_fmtMmSs(_position)} / ${_fmtMmSs(_total!)}',
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: BCTokens.sizeChip,
                     color: color.withValues(alpha: 0.6),
                   ),
                 ),
@@ -671,19 +672,19 @@ class _AudioMessagePlayerState extends State<AudioMessagePlayer> {
               child: Text(
                 _remainingLabel(),
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: BCTokens.sizeMeta,
                   color: color.withValues(alpha: 0.7),
                 ),
               ),
             ),
           ] else
-            Text(widget.duration, style: TextStyle(fontSize: 12, color: color)),
+            Text(widget.duration, style: TextStyle(fontSize: BCTokens.sizeBodySmall, color: color)),
           if (widget.meta.isNotEmpty) ...[
             const SizedBox(width: 8),
             Text(
               widget.meta,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: BCTokens.sizeMeta,
                 color: color.withValues(alpha: 0.7),
               ),
             ),
@@ -774,7 +775,7 @@ class _AudioEqualizerState extends State<_AudioEqualizer>
               // before the first) would be visually indistinguishable
               // from leaving it alone.
               Padding(
-                padding: const EdgeInsets.only(right: 2),
+                padding: const EdgeInsets.only(right: BCTokens.space2),
                 child: Container(
                   width: 3,
                   height: 4 + 8 * _barHeight(t, i),

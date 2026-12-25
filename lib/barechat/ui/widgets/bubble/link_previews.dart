@@ -4,6 +4,7 @@
 
 // START_BUBBLE_LINK_PREVIEWS
 
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/url_preview.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -56,7 +57,7 @@ extension BubbleLinkPreviews on BCMessageBubbleInputs {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 10,
+                        fontSize: BCTokens.sizeChip,
                         color: theme.colorScheme.onSurfaceVariant
                             .withValues(alpha: 0.7),
                       ),

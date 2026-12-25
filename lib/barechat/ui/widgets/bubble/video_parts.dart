@@ -5,6 +5,7 @@
 // START_BUBBLE_VIDEO_PARTS
 /// purpose: Source, poster, size and playback entry of a video message.
 // END_BUBBLE_VIDEO_PARTS
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'dart:async';
 
 import 'package:barechat/barechat/domain/models.dart';
@@ -137,12 +138,12 @@ extension BubbleVideoParts on BCMessageBubbleInputs {
             const SizedBox(height: 2),
             Padding(
               padding: const EdgeInsets.symmetric(
-                horizontal: 8,
+                horizontal: BCTokens.space8,
               ),
               child: Text(
                 imageAltText()!,
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: BCTokens.sizeMeta,
                   color: theme
                       .colorScheme
                       .onSurfaceVariant,
@@ -155,7 +156,7 @@ extension BubbleVideoParts on BCMessageBubbleInputs {
             Text(
               fileMeta,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: BCTokens.sizeMeta,
                 color: outgoing
                     ? theme.colorScheme.onPrimary
                           .withValues(alpha: 0.7)

@@ -4,6 +4,7 @@
 
 // START_BUBBLE_AUDIO_PARTS
 
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -74,7 +75,7 @@ extension BubbleAudioParts on BCMessageBubbleInputs {
         ? theme.colorScheme.onPrimary
         : theme.colorScheme.onSurfaceVariant;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.only(bottom: BCTokens.space4),
       child: Tooltip(
         message:
             l10n?.chatViewAudioFileTapToCopyNameTooltip ??
@@ -112,15 +113,15 @@ extension BubbleAudioParts on BCMessageBubbleInputs {
                         body,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 11, color: nameColor),
+                        style: TextStyle(fontSize: BCTokens.sizeMeta, color: nameColor),
                       ),
                     ),
                     if (ext.isNotEmpty) ...[
                       const SizedBox(width: 4),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 1,
+                          horizontal: BCTokens.space4,
+                          vertical: BCTokens.space2,
                         ),
                         decoration: BoxDecoration(
                           color: outgoing
@@ -133,8 +134,8 @@ extension BubbleAudioParts on BCMessageBubbleInputs {
                         child: Text(
                           '.${ext.toLowerCase()}',
                           style: TextStyle(
-                            fontSize: 10,
-                            fontFamily: 'monospace',
+                            fontSize: BCTokens.sizeChip,
+                            fontFamily: BCTokens.fontMono,
                             color: outgoing
                                 ? theme.colorScheme.onPrimary.withValues(
                                     alpha: 0.8,
@@ -165,7 +166,7 @@ extension BubbleAudioParts on BCMessageBubbleInputs {
           if (_isDefaultVoiceBody)
             Padding(
               padding: const EdgeInsets.only(
-                bottom: 4,
+                bottom: BCTokens.space4,
               ),
               child: Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
@@ -194,7 +195,7 @@ extension BubbleAudioParts on BCMessageBubbleInputs {
                     l10n?.voiceMessage ??
                         'Voice message',
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: BCTokens.sizeMeta,
                       color: outgoing
                           ? theme
                                 .colorScheme
@@ -219,7 +220,7 @@ extension BubbleAudioParts on BCMessageBubbleInputs {
                       child: Text(
                         '· ${audioDurationSeconds(event)}s',
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: BCTokens.sizeMeta,
                           color: outgoing
                               ? theme
                                     .colorScheme
@@ -242,7 +243,7 @@ extension BubbleAudioParts on BCMessageBubbleInputs {
                     Text(
                       '· $fileSizeText',
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: BCTokens.sizeMeta,
                         color: outgoing
                             ? theme
                                   .colorScheme

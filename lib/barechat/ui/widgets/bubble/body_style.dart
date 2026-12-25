@@ -4,6 +4,7 @@
 
 // START_BUBBLE_BODY_STYLE
 
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/utils.dart';
@@ -187,6 +188,17 @@ extension BubbleBodyStyle on BCMessageBubbleInputs {
     }
     return TextStyle(fontSize: fontSize, height: 1.35, color: color);
   }
+
+  /// The body style of a RichText body, which inherits no text style of its
+  /// own: the app's text family at the message font size.
+  TextStyle richBodyStyle(ThemeData theme) => TextStyle(
+    fontFamily: BCTokens.fontText,
+    fontSize: fontSize,
+    height: 1.35,
+    color: outgoing
+        ? theme.colorScheme.onPrimary
+        : theme.colorScheme.onSurface,
+  );
 
   Widget constrainedBubble({required Widget child}) {
     if (isImage) return child;

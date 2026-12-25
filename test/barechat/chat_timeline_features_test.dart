@@ -476,7 +476,7 @@ void main() {
         expect(spans.single, isA<TextSpan>());
         final span = spans.single as TextSpan;
         expect(span.text, 'x <y>');
-        expect(span.style?.fontFamily, 'monospace');
+        expect(span.style?.fontFamily, 'JetBrains Mono');
       },
     );
 
@@ -485,7 +485,7 @@ void main() {
       final codeSpan =
           spans.firstWhere((s) => (s as TextSpan).text?.trim() == 'y')
               as TextSpan;
-      expect(codeSpan.style?.fontFamily, 'monospace');
+      expect(codeSpan.style?.fontFamily, 'JetBrains Mono');
       expect(combinedOf('<pre>y</pre>'), isNot(contains('<pre>')));
     });
 

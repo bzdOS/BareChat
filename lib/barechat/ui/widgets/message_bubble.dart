@@ -4,6 +4,7 @@
 
 // START_MESSAGE_BUBBLE
 
+import 'package:barechat/barechat/ui/widgets/bubble/footer_column.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/ui/widgets/bubble_shape.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -133,7 +134,7 @@ class BCMessageBubble extends BCMessageBubbleInputs {
     // English — see lib/l10n/l10n.dart's `deferred as` imports), so on a
     // freshly-mounted widget tree the delegate hasn't resolved yet on the
     // very first frame; `L10n.of` force-unwraps and would throw exactly
-    // then. `relativeTime`/`discordStyleTimestamp` below fall back to the
+    // then. `discordStyleTimestamp` below fall back to the
     // same hardcoded English literals this code always used whenever
     // `l10n` is null (no delegate registered at all, e.g. most of this
     // file's own widget tests — or one registered but not yet resolved),
@@ -151,7 +152,7 @@ class BCMessageBubble extends BCMessageBubbleInputs {
         ? ''
         : AppState().boolOf(SettingKeys.discordTimestamps)
         ? discordStyleTimestamp(time, l10n, locale)
-        : relativeTime(time, locale, l10n);
+        : clockTime(time, locale);
     final fullTs = DateTime.fromMillisecondsSinceEpoch(
       event.originServerTs,
     ).toLocal();
@@ -223,8 +224,8 @@ class BCMessageBubble extends BCMessageBubbleInputs {
 
     final bubble = Padding(
       padding: EdgeInsets.symmetric(
-        horizontal: 6,
-        vertical: grouped ? 0 : 1,
+        horizontal: BCTokens.space6,
+        vertical: grouped ? 0 : BCTokens.space2,
       ), // FC #241
       child: Column(
         crossAxisAlignment: outgoing
@@ -384,10 +385,7 @@ class BCMessageBubble extends BCMessageBubbleInputs {
                                   alpha: 0.18,
                                 )
                               : BCPalette.of(context).sur,
-                          borderRadius: bubbleCorners(
-                            outgoing: outgoing,
-                            radius: radius,
-                          ),
+                          borderRadius: bubbleCorners(radius: radius),
                           border: isNew
                               ? Border(
                                   bottom: BorderSide(
@@ -423,15 +421,19 @@ class BCMessageBubble extends BCMessageBubbleInputs {
                                   selectableRegionState: state,
                                 ),
                           child: constrainedBubble(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                ...messageBody(context, theme: theme, l10n: l10n, hasFormatted: hasFormatted, displayBody: displayBody, displaySpans: displaySpans, searchMatches: searchMatches, onlyEmoji: onlyEmoji, hasSpoilers: hasSpoilers, fileMeta: fileMeta, fileExt: fileExt, mimeType: mimeType, fileSizeText: fileSizeText, fileIconColor: fileIconColor, isMediaFile: isMediaFile, imageContent: imageContent, videoContent: videoContent),
-                                ...reactionsSection(context, theme: theme),
-                                ...threadSection(theme: theme, locale: locale, l10n: l10n),
-                                if (!isRedacted)
-                                messageFooter(context, theme: theme, locale: locale, l10n: l10n, timeStr: timeStr, fullTs: fullTs, alwaysShowTimestamp: alwaysShowTimestamp, editedSuffix: editedSuffix, editTimeTooltip: editTimeTooltip, selfDestructAt: selfDestructAt, onlyEmoji: onlyEmoji),
-                              ],
+                            child: FooterColumn(
+                              body: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  ...messageBody(context, theme: theme, l10n: l10n, hasFormatted: hasFormatted, displayBody: displayBody, displaySpans: displaySpans, searchMatches: searchMatches, onlyEmoji: onlyEmoji, hasSpoilers: hasSpoilers, fileMeta: fileMeta, fileExt: fileExt, mimeType: mimeType, fileSizeText: fileSizeText, fileIconColor: fileIconColor, isMediaFile: isMediaFile, imageContent: imageContent, videoContent: videoContent),
+                                  ...reactionsSection(context, theme: theme),
+                                  ...threadSection(theme: theme, locale: locale, l10n: l10n),
+                                ],
+                              ),
+                              footer: isRedacted
+                                  ? null
+                                  : messageFooter(context, theme: theme, locale: locale, l10n: l10n, timeStr: timeStr, fullTs: fullTs, alwaysShowTimestamp: alwaysShowTimestamp, editedSuffix: editedSuffix, editTimeTooltip: editTimeTooltip, selfDestructAt: selfDestructAt, onlyEmoji: onlyEmoji),
                             ),
                           ),
                         )),
@@ -454,7 +456,7 @@ class BCMessageBubble extends BCMessageBubbleInputs {
                                 ),
                               ],
                             ),
-                            padding: const EdgeInsets.all(1),
+                            padding: const EdgeInsets.all(BCTokens.space2),
                             child: Icon(
                               Icons.check_circle,
                               size: 14,

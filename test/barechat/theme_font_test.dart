@@ -27,9 +27,9 @@
 // reproduction — it's a plain static method, no Dart-privacy obstacle here)
 // and asserts its resulting ThemeData's default text styles report
 // 'Roboto', in both brightnesses, while confirming this does NOT clobber
-// the separate, deliberately-hardcoded 'monospace' style code blocks use
+// the separate, deliberately-set monospace style code blocks use
 // (lib/barechat/ui/utils.dart's parseHtmlToSpans and message_bubble.dart's
-// code-rendering paths set their own TextStyle(fontFamily: 'monospace'),
+// code-rendering paths set their own TextStyle(fontFamily: BCTokens.fontMono),
 // which — being set on the leaf TextStyle rather than inherited from
 // Theme — is unaffected by the theme-level default changing).
 import 'dart:io';

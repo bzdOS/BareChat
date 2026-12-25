@@ -99,6 +99,16 @@ lib/barechat/generated/design_tokens.g.dart.
     <radius id="bubble" value="14"/>
     <radius id="pill" value="999"/>
   </radii>
+  <!-- paddings and gaps the design repeats; the id is the value -->
+  <spacing>
+    <space id="2" value="2"/>
+    <space id="4" value="4"/>
+    <space id="6" value="6"/>
+    <space id="8" value="8"/>
+    <space id="10" value="10"/>
+    <space id="12" value="12"/>
+    <space id="16" value="16"/>
+  </spacing>
   <!-- avatars of people: a tint and the letter on it, one pair per person -->
   <hues>
     <hue light="#E3EFE7" lightInk="#3D7A57" dark="#1E3328" darkInk="#7FC79E"/>

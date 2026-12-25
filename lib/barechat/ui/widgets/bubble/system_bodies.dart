@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // START_BUBBLE_SYSTEM_BODIES
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'dart:convert';
 
 import 'package:barechat/l10n/l10n.dart';
@@ -46,12 +47,12 @@ extension BubbleSystemBodies on BCMessageBubbleInputs {
           ],
         ),
         Padding(
-          padding: const EdgeInsets.only(top: 2),
+          padding: const EdgeInsets.only(top: BCTokens.space2),
           child: Text(
             l10n?.chatViewUnsupportedMessageTypeDescription ??
                 'This message type is not supported yet.',
             style: TextStyle(
-              fontSize: 11,
+              fontSize: BCTokens.sizeMeta,
               fontStyle: FontStyle.italic,
               color: color,
             ),
@@ -74,7 +75,7 @@ extension BubbleSystemBodies on BCMessageBubbleInputs {
                 child: Text(
                   l10n?.chatViewViewSourceAction ?? 'View source',
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: BCTokens.sizeMeta,
                     decoration: TextDecoration.underline,
                     color: color,
                   ),
@@ -118,7 +119,7 @@ extension BubbleSystemBodies on BCMessageBubbleInputs {
           ],
         ),
         Padding(
-          padding: const EdgeInsets.only(top: 2),
+          padding: const EdgeInsets.only(top: BCTokens.space2),
           child: Text(
             event.utdReason == 'waiting'
                 ? (l10n?.chatViewUnableToDecryptWaitingDescription ??
@@ -126,7 +127,7 @@ extension BubbleSystemBodies on BCMessageBubbleInputs {
                 : (l10n?.chatViewUnableToDecryptDescription ??
                       'The encryption key for this message is not available on this device.'),
             style: TextStyle(
-              fontSize: 11,
+              fontSize: BCTokens.sizeMeta,
               fontStyle: FontStyle.italic,
               color: color,
             ),
@@ -143,7 +144,7 @@ extension BubbleSystemBodies on BCMessageBubbleInputs {
                 child: Text(
                   l10n?.chatViewViewSourceAction ?? 'View source',
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: BCTokens.sizeMeta,
                     decoration: TextDecoration.underline,
                     color: color,
                   ),
@@ -224,15 +225,15 @@ extension BubbleSystemBodies on BCMessageBubbleInputs {
               SelectableText(
                 'event_id: ${event.id}',
                 style: const TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 11,
+                  fontFamily: BCTokens.fontMono,
+                  fontSize: BCTokens.sizeMeta,
                   fontWeight: FontWeight.bold,
                 ),
               ),
               const SizedBox(height: 8),
               SelectableText(
                 json,
-                style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+                style: const TextStyle(fontFamily: BCTokens.fontMono, fontSize: BCTokens.sizeMeta),
               ),
             ],
           ),

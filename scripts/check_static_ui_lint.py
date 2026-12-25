@@ -86,12 +86,15 @@ TOOL = os.path.join(ROOT, 'tool/static_ui_lint.dart')
 # to `l10n?.key ?? 'English fallback'`, matching that file's established
 # nullable-L10n pattern; the remaining 77 are in other files, out of this
 # session's scope).
+#
+# hardcoded_style_files 37->31: the message bubble's parts take paddings,
+# sizes and colours from the design tokens.
 BASELINE = {
     'hardcoded_string': 77,
     'unlabeled_tappable': 1,
     'restating_tooltip': 0,
     'caption_cluster': 0,
-    'hardcoded_style_files': 37,
+    'hardcoded_style_files': 31,
 }
 
 

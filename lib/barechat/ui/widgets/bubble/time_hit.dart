@@ -10,7 +10,7 @@ import 'package:flutter/rendering.dart';
 // collide with dart:ui/material's TextDirection (already used unqualified
 // throughout this file for RTL/LTR text rendering).
 
-/// Marks the footer time's tap box so [TimeHitSurface] can find it.
+/// Marks a footer tap box (the time, the edited tag) so [TimeHitSurface] can find it.
 class TimeHitAnchor extends SingleChildRenderObjectWidget {
   const TimeHitAnchor({super.key, required Widget child}) : super(child: child);
   @override
@@ -32,37 +32,47 @@ class TimeHitSurface extends SingleChildRenderObjectWidget {
 }
 
 class _RenderTimeHitSurface extends RenderProxyBox {
-  _RenderTimeAnchor? _findAnchor(RenderObject node) {
-    _RenderTimeAnchor? found;
+  /// The anchor whose 48dp box holds [position], the nearest one if several.
+  _RenderTimeAnchor? _anchorAt(Offset position) {
+    _RenderTimeAnchor? best;
+    var distance = double.infinity;
     void visit(RenderObject o) {
-      if (found != null) return;
       if (o is _RenderTimeAnchor) {
-        found = o;
+        if (o.hasSize && o.attached && _areaOf(o).contains(position)) {
+          final d = (_areaOf(o).center - position).distanceSquared;
+          if (d < distance) {
+            best = o;
+            distance = d;
+          }
+        }
         return;
       }
       o.visitChildren(visit);
     }
 
-    node.visitChildren(visit);
-    return found;
+    visitChildren(visit);
+    return best;
   }
 
-  @override
-  bool hitTest(BoxHitTestResult result, {required Offset position}) {
-    final anchor = _findAnchor(this);
-    if (anchor == null || !anchor.hasSize || !anchor.attached) {
-      return super.hitTest(result, position: position);
-    }
-    final toThis = anchor.getTransformTo(this);
-    final box = MatrixUtils.transformRect(toThis, Offset.zero & anchor.size);
-    final area = Rect.fromCenter(
+  Rect _areaOf(_RenderTimeAnchor anchor) {
+    final box = MatrixUtils.transformRect(
+      anchor.getTransformTo(this),
+      Offset.zero & anchor.size,
+    );
+    return Rect.fromCenter(
       center: box.center,
       width: box.width < 48 ? 48 : box.width,
       height: box.height < 48 ? 48 : box.height,
     );
-    if (!area.contains(position)) {
+  }
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    final anchor = _anchorAt(position);
+    if (anchor == null) {
       return super.hitTest(result, position: position);
     }
+    final toThis = anchor.getTransformTo(this);
     // Probe first: when the time's own (layout-sized) box is already hit,
     // nothing to add, and adding it twice would register its recognizers twice.
     final probe = BoxHitTestResult();

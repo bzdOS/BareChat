@@ -112,107 +112,52 @@
    "radius": 1
   },
   "lib/barechat/ui/widgets/bubble/audio_parts.dart": {
-   "fontSize": 5,
    "radius": 1
   },
   "lib/barechat/ui/widgets/bubble/audio_player.dart": {
-   "fontSize": 8,
    "radius": 1
-  },
-  "lib/barechat/ui/widgets/bubble/avatar_ring.dart": {
-   "color": 1
-  },
-  "lib/barechat/ui/widgets/bubble/body.dart": {
-   "fontSize": 2
   },
   "lib/barechat/ui/widgets/bubble/body_style.dart": {
    "fontSize": 1
   },
-  "lib/barechat/ui/widgets/bubble/delivery.dart": {
-   "fontSize": 3
-  },
   "lib/barechat/ui/widgets/bubble/file_parts.dart": {
-   "fontSize": 3,
    "radius": 1
   },
   "lib/barechat/ui/widgets/bubble/footer.dart": {
-   "color": 1,
-   "fontSize": 8,
-   "radius": 4
-  },
-  "lib/barechat/ui/widgets/bubble/gestures.dart": {
-   "color": 1
+   "radius": 3
   },
   "lib/barechat/ui/widgets/bubble/image_content.dart": {
-   "fontSize": 4,
    "radius": 4
   },
   "lib/barechat/ui/widgets/bubble/image_parts.dart": {
-   "fontSize": 3,
    "radius": 1
   },
-  "lib/barechat/ui/widgets/bubble/info_sheet.dart": {
-   "fontSize": 2
-  },
   "lib/barechat/ui/widgets/bubble/link_cards.dart": {
-   "fontSize": 4,
    "radius": 4
   },
-  "lib/barechat/ui/widgets/bubble/link_previews.dart": {
-   "fontSize": 1
-  },
   "lib/barechat/ui/widgets/bubble/location_content.dart": {
-   "fontSize": 9,
    "radius": 2
   },
   "lib/barechat/ui/widgets/bubble/menu_sheet.dart": {
-   "fontSize": 5
-  },
-  "lib/barechat/ui/widgets/bubble/poll_body.dart": {
    "fontSize": 1
   },
   "lib/barechat/ui/widgets/bubble/reactions.dart": {
-   "fontSize": 3,
-   "radius": 5
-  },
-  "lib/barechat/ui/widgets/bubble/read_marker.dart": {
-   "fontSize": 1
+   "radius": 4
   },
   "lib/barechat/ui/widgets/bubble/reply_quote.dart": {
-   "fontSize": 7,
    "radius": 1
-  },
-  "lib/barechat/ui/widgets/bubble/sender.dart": {
-   "fontSize": 2
-  },
-  "lib/barechat/ui/widgets/bubble/system_bodies.dart": {
-   "fontSize": 6
-  },
-  "lib/barechat/ui/widgets/bubble/text_body.dart": {
-   "fontSize": 1
   },
   "lib/barechat/ui/widgets/bubble/text_spans.dart": {
    "radius": 2
   },
   "lib/barechat/ui/widgets/bubble/text_widgets.dart": {
-   "color": 2,
-   "fontSize": 1,
    "radius": 2
   },
   "lib/barechat/ui/widgets/bubble/thread_summary.dart": {
-   "fontSize": 2,
    "radius": 2
   },
   "lib/barechat/ui/widgets/bubble/video_content.dart": {
-   "color": 4,
-   "fontSize": 2,
    "radius": 3
-  },
-  "lib/barechat/ui/widgets/bubble/video_parts.dart": {
-   "fontSize": 2
-  },
-  "lib/barechat/ui/widgets/bubble_shape.dart": {
-   "radius": 2
   },
   "lib/barechat/ui/widgets/chat_input.dart": {
    "fontSize": 9,

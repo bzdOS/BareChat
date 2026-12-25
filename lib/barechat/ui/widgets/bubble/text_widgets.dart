@@ -43,7 +43,7 @@ class CodeBlock extends StatelessWidget {
     final l10n = Localizations.of<L10n>(context, L10n);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: BCTokens.space10, vertical: BCTokens.space6),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(8),
@@ -54,13 +54,13 @@ class CodeBlock extends StatelessWidget {
         children: [
           if (language != null && language!.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(bottom: 4),
+              padding: const EdgeInsets.only(bottom: BCTokens.space4),
               child: Align(
                 alignment: Alignment.centerRight,
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 1,
+                    horizontal: BCTokens.space6,
+                    vertical: BCTokens.space2,
                   ),
                   decoration: BoxDecoration(
                     color: theme.colorScheme.surfaceContainerLowest,
@@ -69,8 +69,8 @@ class CodeBlock extends StatelessWidget {
                   child: Text(
                     language!,
                     style: TextStyle(
-                      fontSize: 10,
-                      fontFamily: 'monospace',
+                      fontSize: BCTokens.sizeChip,
+                      fontFamily: BCTokens.fontMono,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
@@ -99,7 +99,7 @@ class CodeBlock extends StatelessWidget {
                 label: Text(l10n?.chatViewCopyCodeAction ?? 'Copy code'),
                 style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: BCTokens.space8),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   foregroundColor: theme.colorScheme.primary,
                 ),
@@ -284,8 +284,8 @@ class _SpoilerRevealState extends State<SpoilerReveal> {
                     : widget.style.copyWith(
                         // Fixed on purpose: an opaque black bar hides the
                         // spoiler text in every theme.
-                        backgroundColor: Color(0xFF000000),
-                        color: Color(0x00000000),
+                        backgroundColor: BCTokens.light.shadow,
+                        color: BCTokens.light.transparent,
                       ),
               ),
             ),

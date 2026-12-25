@@ -369,7 +369,7 @@ List<InlineSpan> parseHtmlToStyled(
             color: link && linkUri != null
                 ? (linkColor ?? BCTokens.light.blue)
                 : (currentColor() ?? baseStyle.color),
-            fontFamily: code ? 'monospace' : baseStyle.fontFamily,
+            fontFamily: code ? BCTokens.fontMono : baseStyle.fontFamily,
           ),
           recognizer: link && linkUri != null
               ? _htmlLinkRecognizer(linkUri!)
@@ -598,7 +598,7 @@ TextSpan _tableSpan(List<List<String>> rows, TextStyle baseStyle) {
       .join('\n');
   return TextSpan(
     text: '$gridText\n',
-    style: baseStyle.copyWith(fontFamily: 'monospace'),
+    style: baseStyle.copyWith(fontFamily: BCTokens.fontMono),
   );
 }
 
@@ -832,7 +832,7 @@ List<TextSpan> parseHtmlToSpans(String html) {
       TextSpan(
         text: stripped,
         style: TextStyle(
-          fontFamily: inCode ? 'monospace' : null,
+          fontFamily: inCode ? BCTokens.fontMono : null,
           fontSize: inCode ? 13 : null,
         ),
       ),

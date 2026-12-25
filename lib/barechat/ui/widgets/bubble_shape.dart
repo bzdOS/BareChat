@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // START_BUBBLE_SHAPE
-/// purpose: The shape every message bubble shares: corner radius with the
-/// tail corner, inner padding, maximum width and shadow. The room chat's
+/// purpose: The shape every message bubble shares: corner radius, inner
+/// padding, maximum width and shadow. The room chat's
 /// bubble and the agent chat's bubble both draw from here, so a bubble looks
 /// the same in both and a settings change (bubble radius, compact mode)
 /// reaches both.
@@ -17,13 +17,9 @@ import 'package:flutter/widgets.dart';
 /// Corner radius from the bubble-radius setting.
 double bubbleRadius() => AppState().doubleOf(SettingKeys.bubbleRadius);
 
-/// The rounded shape with the small tail corner at the bottom on the sender's
-/// side: right for an outgoing bubble, left for an incoming one.
-BorderRadius bubbleCorners({required bool outgoing, double? radius}) =>
-    BorderRadius.circular(radius ?? bubbleRadius()).copyWith(
-      bottomRight: outgoing ? const Radius.circular(2) : null,
-      bottomLeft: !outgoing ? const Radius.circular(2) : null,
-    );
+/// The bubble's shape: the same radius on all four corners, no tail.
+BorderRadius bubbleCorners({double? radius}) =>
+    BorderRadius.circular(radius ?? bubbleRadius());
 
 /// Inner padding of a text bubble: 12, or 6 in compact mode.
 double bubbleInset() => AppState().boolOf(SettingKeys.compactMode) ? 6.0 : 12.0;

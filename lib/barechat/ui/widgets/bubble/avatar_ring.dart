@@ -4,6 +4,7 @@
 
 // START_BUBBLE_AVATAR_RING
 
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:flutter/material.dart';
 // Prefixed: intl exports its own TextDirection, which would otherwise
 // collide with dart:ui/material's TextDirection (already used unqualified
@@ -55,13 +56,13 @@ class _AvatarFocusRingState extends State<AvatarFocusRing> {
       label: widget.semanticsLabel,
       child: Material(
         type: MaterialType.circle,
-        color: Color(0x00000000),
+        color: BCTokens.light.transparent,
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: widget.onTap,
           onFocusChange: (focused) => setState(() => _focused = focused),
           child: Container(
-            padding: _focused ? const EdgeInsets.all(2) : EdgeInsets.zero,
+            padding: _focused ? const EdgeInsets.all(BCTokens.space2) : EdgeInsets.zero,
             decoration: _focused
                 ? ShapeDecoration(
                     shape: CircleBorder(

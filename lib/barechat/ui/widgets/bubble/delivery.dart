@@ -4,6 +4,7 @@
 
 // START_BUBBLE_DELIVERY
 
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -72,7 +73,7 @@ extension BubbleDelivery on BCMessageBubbleInputs {
                   'Sending...',
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 9,
+                fontSize: BCTokens.sizeChip,
                 color: theme
                     .colorScheme
                     .onSurfaceVariant
@@ -107,7 +108,7 @@ extension BubbleDelivery on BCMessageBubbleInputs {
                         'Not sent — tap to retry',
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 9,
+                      fontSize: BCTokens.sizeChip,
                       color: theme.colorScheme.error
                           .withValues(alpha: 0.9),
                     ),
@@ -141,7 +142,7 @@ extension BubbleDelivery on BCMessageBubbleInputs {
                     'Waiting to send…',
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 9,
+                  fontSize: BCTokens.sizeChip,
                   color: theme
                       .colorScheme
                       .onSurfaceVariant
@@ -171,7 +172,7 @@ extension BubbleDelivery on BCMessageBubbleInputs {
                   onTap: onCancelUpload,
                   radius: 14,
                   child: Padding(
-                    padding: const EdgeInsets.all(3),
+                    padding: const EdgeInsets.all(BCTokens.space2),
                     child: Icon(
                       Icons.close,
                       size: 14,

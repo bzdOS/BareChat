@@ -4,6 +4,7 @@
 
 // START_BUBBLE_IMAGE_PARTS
 
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -61,7 +62,7 @@ extension BubbleImageParts on BCMessageBubbleInputs {
         Flexible(
           child: Text(
             l10n?.chatViewImageNoSource ?? 'Image unavailable',
-            style: TextStyle(fontSize: 13, color: color),
+            style: TextStyle(fontSize: BCTokens.sizeBody, color: color),
           ),
         ),
       ],
@@ -107,7 +108,7 @@ extension BubbleImageParts on BCMessageBubbleInputs {
           semanticsTooltip: true,
           message: l10n?.chatViewStickerMessageTooltip ?? 'Sticker message',
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+            padding: const EdgeInsets.symmetric(horizontal: BCTokens.space6, vertical: BCTokens.space2),
             decoration: BoxDecoration(
               color: theme.colorScheme.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(8),
@@ -115,7 +116,7 @@ extension BubbleImageParts on BCMessageBubbleInputs {
             child: Text(
               l10n?.stickerLabel ?? 'Sticker',
               style: TextStyle(
-                fontSize: 10,
+                fontSize: BCTokens.sizeChip,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
@@ -123,7 +124,7 @@ extension BubbleImageParts on BCMessageBubbleInputs {
         ),
         if (stickerName != null)
           Padding(
-            padding: const EdgeInsets.only(top: 2),
+            padding: const EdgeInsets.only(top: BCTokens.space2),
             child: Tooltip(
               // FC: the sticker name is a hover target that copies the name to
               // the clipboard on tap — same gesture as the audio-filename
@@ -160,7 +161,7 @@ extension BubbleImageParts on BCMessageBubbleInputs {
                         stickerName,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: BCTokens.sizeMeta,
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),

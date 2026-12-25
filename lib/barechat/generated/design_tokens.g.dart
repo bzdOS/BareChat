@@ -144,6 +144,14 @@ abstract final class BCTokens {
   static const double radiusBubble = 14.0;
   static const double radiusPill = 999.0;
 
+  static const double space2 = 2.0;
+  static const double space4 = 4.0;
+  static const double space6 = 6.0;
+  static const double space8 = 8.0;
+  static const double space10 = 10.0;
+  static const double space12 = 12.0;
+  static const double space16 = 16.0;
+
   /// Avatar tints of people and the letter on each.
   static const List<(Color, Color)> huesLight = [
     (Color(0xFFE3EFE7), Color(0xFF3D7A57)),

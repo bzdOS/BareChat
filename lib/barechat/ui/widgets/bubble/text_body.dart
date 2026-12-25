@@ -129,11 +129,7 @@ extension BubbleTextBody on BCMessageBubbleInputs {
             text: TextSpan(
               children: parseHtmlToStyled(
                 event.formattedBody!,
-                TextStyle(
-                  color: outgoing
-                      ? theme.colorScheme.onPrimary
-                      : theme.colorScheme.onSurface,
-                ),
+                richBodyStyle(theme),
                 imageSpan: htmlImageSpan,
               ),
             ),
@@ -147,11 +143,7 @@ extension BubbleTextBody on BCMessageBubbleInputs {
         RichText(
           text: TextSpan(
             children: displaySpans,
-            style: TextStyle(
-              color: outgoing
-                  ? theme.colorScheme.onPrimary
-                  : theme.colorScheme.onSurface,
-            ),
+            style: richBodyStyle(theme),
           ),
         ),
       );
@@ -163,11 +155,7 @@ extension BubbleTextBody on BCMessageBubbleInputs {
           text: TextSpan(
             children: revealableSpoilerSpans(
               displayBody,
-              TextStyle(
-                color: outgoing
-                    ? theme.colorScheme.onPrimary
-                    : theme.colorScheme.onSurface,
-              ),
+              richBodyStyle(theme),
             ),
           ),
         ),
@@ -209,12 +197,12 @@ extension BubbleTextBody on BCMessageBubbleInputs {
                 // precedes it in reading order.
                 padding:
                     const EdgeInsetsDirectional.only(
-                      start: 6,
+                      start: BCTokens.space6,
                     ),
                 child: Text(
                   (maybeL10n(context)?.messageSearchMatches(searchMatches) ?? '$searchMatches matches'),
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: BCTokens.sizeChip,
                     color: outgoing
                         ? theme
                               .colorScheme

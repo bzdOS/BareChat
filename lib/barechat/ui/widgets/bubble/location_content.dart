@@ -79,7 +79,7 @@ class _BeaconInfoContent extends StatelessWidget {
             child: Text(
               (maybeL10n(context)?.messageLiveLocationStopped(senderName) ?? '$senderName stopped sharing their live location'),
               style: TextStyle(
-                fontSize: 13,
+                fontSize: BCTokens.sizeBody,
                 color: color,
                 fontStyle: FontStyle.italic,
               ),
@@ -98,7 +98,7 @@ class _BeaconInfoContent extends StatelessWidget {
             child: Text(
               (maybeL10n(context)?.messageLiveLocationEnded(senderName) ?? '$senderName\'s live location share has ended'),
               style: TextStyle(
-                fontSize: 13,
+                fontSize: BCTokens.sizeBody,
                 color: color,
                 fontStyle: FontStyle.italic,
               ),
@@ -122,7 +122,7 @@ class _BeaconInfoContent extends StatelessWidget {
         Flexible(
           child: Text(
             (maybeL10n(context)?.messageLiveLocationSharing(senderName, until) ?? '$senderName is sharing their live location · until $until'),
-            style: TextStyle(fontSize: 13, color: color),
+            style: TextStyle(fontSize: BCTokens.sizeBody, color: color),
           ),
         ),
       ],
@@ -184,7 +184,7 @@ class _LocationContent extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: BCTokens.space10, vertical: BCTokens.space6),
               decoration: BoxDecoration(
                 color: theme.colorScheme.primary.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(8),
@@ -210,7 +210,7 @@ class _LocationContent extends StatelessWidget {
                                 child: SelectableText(
                                   label,
                                   maxLines: 1,
-                                  style: TextStyle(color: color, fontSize: 13),
+                                  style: TextStyle(color: color, fontSize: BCTokens.sizeBody),
                                 ),
                               ),
                             ),
@@ -223,7 +223,7 @@ class _LocationContent extends StatelessWidget {
                                 child: Text(
                                   _uncertaintyLabel!,
                                   style: TextStyle(
-                                    fontSize: 11,
+                                    fontSize: BCTokens.sizeMeta,
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
                                 ),
@@ -247,7 +247,7 @@ class _LocationContent extends StatelessWidget {
                               Text(
                                 l10n?.chatViewOpenMapLabel ?? 'Open map',
                                 style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: BCTokens.sizeMeta,
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
                               ),
@@ -273,7 +273,7 @@ class _LocationContent extends StatelessWidget {
                         // shrink this same constraint back below the minimum
                         // (see VisualDensity.effectiveConstraints); the icon
                         // stays visually the same size regardless.
-                        padding: const EdgeInsets.all(4),
+                        padding: const EdgeInsets.all(BCTokens.space4),
                         constraints: const BoxConstraints(
                           minWidth: 48,
                           minHeight: 48,
@@ -295,7 +295,7 @@ class _LocationContent extends StatelessWidget {
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                         // REQ-PLAT-039: see the "Open in maps app" button above.
-                        padding: const EdgeInsets.all(4),
+                        padding: const EdgeInsets.all(BCTokens.space4),
                         constraints: const BoxConstraints(
                           minWidth: 48,
                           minHeight: 48,
@@ -329,7 +329,7 @@ class _LocationContent extends StatelessWidget {
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                         // REQ-PLAT-039: see the location-row buttons above.
-                        padding: const EdgeInsets.all(4),
+                        padding: const EdgeInsets.all(BCTokens.space4),
                         constraints: const BoxConstraints(
                           minWidth: 48,
                           minHeight: 48,
@@ -354,7 +354,7 @@ class _LocationContent extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.only(top: 2),
+              padding: const EdgeInsets.only(top: BCTokens.space2),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
@@ -362,7 +362,7 @@ class _LocationContent extends StatelessWidget {
                   Text(
                     l10n?.chatViewTapToOpenLabel ?? 'Tap to open',
                     style: TextStyle(
-                      fontSize: 10,
+                      fontSize: BCTokens.sizeChip,
                       color: theme.colorScheme.onSurfaceVariant.withValues(
                         alpha: 0.6,
                       ),
@@ -370,12 +370,12 @@ class _LocationContent extends StatelessWidget {
                   ),
                   if (match != null)
                     Padding(
-                      padding: const EdgeInsets.only(top: 1),
+                      padding: const EdgeInsets.only(top: BCTokens.space2),
                       child: Text(
                         l10n?.chatViewTapToCopyCoordinatesLabel ??
                             'Tap to copy coordinates',
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: BCTokens.sizeChip,
                           color: theme.colorScheme.onSurfaceVariant.withValues(
                             alpha: 0.5,
                           ),
@@ -456,7 +456,7 @@ extension BubbleLocationContent on BCMessageBubbleInputs {
         children: [
           Padding(
             padding: const EdgeInsets.only(
-              bottom: 2,
+              bottom: BCTokens.space2,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -473,7 +473,7 @@ extension BubbleLocationContent on BCMessageBubbleInputs {
                   l10n?.chatViewLiveLocationBadge ??
                       'LIVE LOCATION',
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: BCTokens.sizeChip,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 0.5,
                     color: outgoing

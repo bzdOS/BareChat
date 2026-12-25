@@ -4,6 +4,7 @@
 
 // START_BUBBLE_VIDEO_CONTENT
 
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/features/encrypted_media.dart';
 import 'package:barechat/barechat/features/video_thumbnailer.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -89,7 +90,7 @@ class _VideoContentState extends State<VideoContent> {
                     Text(
                       l10n?.chatViewTapToLoadVideoPreviewLabel ??
                           'Tap to load video preview',
-                      style: TextStyle(fontSize: 12),
+                      style: TextStyle(fontSize: BCTokens.sizeBodySmall),
                     ),
                   ],
                 ),
@@ -164,12 +165,12 @@ class _VideoContentState extends State<VideoContent> {
                           ),
                         // Fixed on purpose: black scrim and white glyphs over a
                         // video thumbnail, whatever the theme.
-                        Container(color: Color(0x42000000)),
-                        const Center(
+                        Container(color: BCTokens.light.shadow.withValues(alpha: 66 / 255)),
+                        Center(
                           child: Icon(
                             Icons.play_circle_fill,
                             size: 48,
-                            color: Color(0xFFFFFFFF),
+                            color: BCTokens.light.accInk,
                           ),
                         ),
                         if (durationSeconds != null)
@@ -178,18 +179,18 @@ class _VideoContentState extends State<VideoContent> {
                             bottom: 6,
                             child: Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 5,
-                                vertical: 1,
+                                horizontal: BCTokens.space4,
+                                vertical: BCTokens.space2,
                               ),
                               decoration: BoxDecoration(
-                                color: Color(0x8A000000),
+                                color: BCTokens.light.shadow.withValues(alpha: 138 / 255),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
                                 formatVideoDuration(durationSeconds),
-                                style: const TextStyle(
-                                  color: Color(0xFFFFFFFF),
-                                  fontSize: 11,
+                                style: TextStyle(
+                                  color: BCTokens.light.accInk,
+                                  fontSize: BCTokens.sizeMeta,
                                 ),
                               ),
                             ),

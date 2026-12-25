@@ -127,6 +127,9 @@ def generate(xml, xsd):
     out.append("\n")
     for rid, value in radii:
         out.append("  static const double radius%s = %s;\n" % (cap(rid), num(value)))
+    out.append("\n")
+    for space in root.findall("spacing/space"):
+        out.append("  static const double space%s = %s;\n" % (space.get("id"), num(space.get("value"))))
     hues = root.find("hues")
     for name, tint, ink in (("Light", "light", "lightInk"), ("Dark", "dark", "darkInk")):
         if hues is None:

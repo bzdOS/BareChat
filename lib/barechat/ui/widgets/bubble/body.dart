@@ -4,6 +4,7 @@
 
 // START_BUBBLE_BODY
 
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -29,7 +30,7 @@ extension BubbleBody on BCMessageBubbleInputs {
   List<Widget> messageBody(BuildContext context, {required ThemeData theme, required L10n? l10n, required bool hasFormatted, required String displayBody, required List<TextSpan>? displaySpans, required int searchMatches, required bool onlyEmoji, required bool hasSpoilers, required String fileMeta, required String fileExt, required String mimeType, required String fileSizeText, required Color fileIconColor, required bool isMediaFile, required Widget? imageContent, required Widget? videoContent}) => [
       if (isForwarded)
         Padding(
-          padding: const EdgeInsets.only(bottom: 4),
+          padding: const EdgeInsets.only(bottom: BCTokens.space4),
           child: Tooltip(
             message:
                 l10n?.chatViewForwardedTooltip ??
@@ -39,7 +40,7 @@ extension BubbleBody on BCMessageBubbleInputs {
               children: [
                 Icon(
                   Icons.forward,
-                  size: 11,
+                  size: BCTokens.sizeMeta,
                   color: forwardedTagColor(theme),
                 ),
                 const SizedBox(width: 3),
@@ -47,7 +48,7 @@ extension BubbleBody on BCMessageBubbleInputs {
                   l10n?.chatViewForwardedLabel ??
                       'Forwarded',
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: BCTokens.sizeMeta,
                     color: forwardedTagColor(theme),
                   ),
                 ),
@@ -123,7 +124,7 @@ extension BubbleBody on BCMessageBubbleInputs {
         Text(
           event.body!,
           style: TextStyle(
-            fontSize: 13,
+            fontSize: BCTokens.sizeBody,
             color: outgoing
                 ? theme.colorScheme.onPrimary
                 : theme.colorScheme.onSurface,
@@ -133,7 +134,7 @@ extension BubbleBody on BCMessageBubbleInputs {
         formattedTextBody(theme: theme, l10n: l10n)
       else if (displaySpans != null &&
           displaySpans.any(
-            (s) => s.style?.fontFamily == 'monospace',
+            (s) => s.style?.fontFamily == BCTokens.fontMono,
           ))
         monospaceBody(theme: theme, displaySpans: displaySpans)
       // REQ-CHAT-046/REQ-MISC-006: the `m.beacon_info`

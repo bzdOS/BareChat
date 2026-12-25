@@ -90,8 +90,8 @@ extension BubbleSender on BCMessageBubbleInputs {
         // once Directionality is RTL, not just in LTR.
         padding: EdgeInsetsDirectional.only(
           start: 0,
-          end: outgoing ? 12 : 0,
-          bottom: 2,
+          end: outgoing ? BCTokens.space12 : 0,
+          bottom: BCTokens.space2,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -177,7 +177,7 @@ extension BubbleSender on BCMessageBubbleInputs {
                                 : shortSenderId(event.senderId ?? ''),
                           ),
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: BCTokens.sizeLabel,
                             color: color,
                             fontWeight: FontWeight.w600,
                           ),
@@ -191,7 +191,7 @@ extension BubbleSender on BCMessageBubbleInputs {
               Padding(
                 // REQ-L10N-002: direction-aware — same reasoning as
                 // the "(redacted)" tag above.
-                padding: const EdgeInsetsDirectional.only(start: 6),
+                padding: const EdgeInsetsDirectional.only(start: BCTokens.space6),
                 child: Tooltip(
                   message:
                       l10n?.chatViewRelayedThroughBridgeTooltip(
@@ -202,7 +202,7 @@ extension BubbleSender on BCMessageBubbleInputs {
                     l10n?.chatViewViaBridgeLabel(bridgeName) ??
                         'via $bridgeName',
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: BCTokens.sizeMeta,
                       fontStyle: FontStyle.italic,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -222,7 +222,7 @@ extension BubbleSender on BCMessageBubbleInputs {
         // with the ambient Directionality (Row's own child
         // order already mirrors for free) rather than always
         // being a physical-right gap.
-        padding: const EdgeInsetsDirectional.only(end: 2),
+        padding: const EdgeInsetsDirectional.only(end: BCTokens.space2),
         child: SizedBox(
           width: 48,
           height: 48,
@@ -285,19 +285,17 @@ extension BubbleSender on BCMessageBubbleInputs {
                 onTap: () => onViewProfile?.call(),
                 ringColor: theme.colorScheme.primary,
                 // The 48dp box keeps the tap target; the visible circle sits
-                // at its bottom, raised 8dp so it stays level with the footer
-                // line (chat_open_ux_test bubble 10), instead of floating
-                // mid-height of the whole bubble.
+                // on the bubble's bottom edge (1dp is the bubble's own margin).
                 child: Align(
                   alignment: AlignmentDirectional.bottomStart,
                   child: Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.only(bottom: BCTokens.space2),
                   child: Stack(
                   clipBehavior: Clip.none,
                   children: [
                     ExcludeSemantics(
                       child: Container(
-                        padding: const EdgeInsets.all(1),
+                        padding: const EdgeInsets.all(BCTokens.space2),
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           border: Border.all(

@@ -241,7 +241,7 @@ extension BubbleFileParts on BCMessageBubbleInputs {
                               // reading order.
                               padding:
                                   const EdgeInsetsDirectional.only(
-                                    start: 6,
+                                    start: BCTokens.space6,
                                   ),
                               child: BCHoverTip(
                                 semanticsTooltip: true,
@@ -252,8 +252,8 @@ extension BubbleFileParts on BCMessageBubbleInputs {
                                   padding:
                                       const EdgeInsets.symmetric(
                                         horizontal:
-                                            4,
-                                        vertical: 1,
+                                            BCTokens.space4,
+                                        vertical: BCTokens.space2,
                                       ),
                                   decoration: BoxDecoration(
                                     color: outgoing
@@ -275,9 +275,9 @@ extension BubbleFileParts on BCMessageBubbleInputs {
                                   child: Text(
                                     '.${fileExt.toLowerCase()}',
                                     style: TextStyle(
-                                      fontSize: 10,
+                                      fontSize: BCTokens.sizeChip,
                                       fontFamily:
-                                          'monospace',
+                                          BCTokens.fontMono,
                                       color:
                                           outgoing
                                           ? theme
@@ -351,7 +351,7 @@ extension BubbleFileParts on BCMessageBubbleInputs {
                           overflow:
                               TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: BCTokens.sizeMeta,
                             color: outgoing
                                 ? theme
                                       .colorScheme
@@ -396,7 +396,7 @@ extension BubbleFileParts on BCMessageBubbleInputs {
                               ],
                             ),
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: BCTokens.sizeMeta,
                               color: outgoing
                                   ? theme
                                         .colorScheme

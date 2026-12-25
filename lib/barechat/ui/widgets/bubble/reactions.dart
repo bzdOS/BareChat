@@ -4,6 +4,7 @@
 
 // START_BUBBLE_REACTIONS
 
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -142,15 +143,15 @@ extension BubbleReactions on BCMessageBubbleInputs {
         : (l10n?.messageBubbleReactionYouAnd(rest) ?? 'You and $rest');
     final chip = Container(
       constraints: const BoxConstraints(minWidth: 28),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: BCTokens.space6, vertical: BCTokens.space2),
       decoration: BoxDecoration(
         color: isMine
-            ? theme.colorScheme.primary
-            : theme.colorScheme.surfaceContainerHigh,
-        border: isMine
-            ? Border.all(color: theme.colorScheme.primary, width: 2)
-            : null,
-        borderRadius: BorderRadius.circular(10),
+            ? BCPalette.of(context).accSoft
+            : BCPalette.of(context).sur2,
+        border: Border.all(
+          color: isMine ? theme.colorScheme.primary : BCPalette.of(context).bd,
+        ),
+        borderRadius: BorderRadius.circular(BCTokens.radiusInput),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -167,9 +168,9 @@ extension BubbleReactions on BCMessageBubbleInputs {
                         !key.contains(
                           RegExp(r'[\u{1F600}-\u{1F9FF}]', unicode: true),
                         )
-                    ? 'monospace'
+                    ? BCTokens.fontMono
                     : null,
-                color: isMine ? theme.colorScheme.onPrimary : null,
+                color: isMine ? theme.colorScheme.primary : null,
               ),
             ),
           ),
@@ -178,8 +179,9 @@ extension BubbleReactions on BCMessageBubbleInputs {
             Text(
               count > 99 ? '99+' : '$count',
               style: TextStyle(
-                fontSize: 10,
-                color: isMine ? theme.colorScheme.onPrimary : null,
+                fontSize: BCTokens.sizeMeta,
+                fontWeight: FontWeight.w600,
+                color: isMine ? theme.colorScheme.primary : null,
               ),
             ),
           ],
@@ -257,7 +259,7 @@ extension BubbleReactions on BCMessageBubbleInputs {
             onTap: () => showReactionPicker(context),
             child: Container(
               constraints: const BoxConstraints(minWidth: 28),
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: BCTokens.space6, vertical: BCTokens.space2),
               decoration: BoxDecoration(
                 color: theme.colorScheme.surfaceContainerHigh,
                 borderRadius: BorderRadius.circular(10),
@@ -268,7 +270,7 @@ extension BubbleReactions on BCMessageBubbleInputs {
                       '+$hidden more',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11),
+                  style: const TextStyle(fontSize: BCTokens.sizeMeta),
                 ),
               ),
             ),
@@ -294,7 +296,7 @@ extension BubbleReactions on BCMessageBubbleInputs {
     return Tooltip(
       message: message,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: BCTokens.space6, vertical: BCTokens.space2),
         decoration: BoxDecoration(
           color: theme.colorScheme.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(10),
@@ -304,7 +306,7 @@ extension BubbleReactions on BCMessageBubbleInputs {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 10,
+            fontSize: BCTokens.sizeChip,
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
@@ -359,7 +361,7 @@ extension BubbleReactions on BCMessageBubbleInputs {
   List<Widget> reactionsSection(BuildContext context, {required ThemeData theme}) => [
       if (reactions.isNotEmpty && !event.redacted)
         Padding(
-          padding: const EdgeInsets.only(top: 4),
+          padding: const EdgeInsets.only(top: BCTokens.space4),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment:

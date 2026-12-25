@@ -5,6 +5,7 @@
 // with no empty band under the time/status line.
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/ui/widgets/message_bubble.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -57,8 +58,7 @@ void main() {
       await t.pumpAndSettle();
       final bodyFinder = find.text('hello there');
       final bodyH = t.getSize(bodyFinder).height;
-      final timeFinder = find.byWidgetPredicate((w) =>
-          w is Text && w.data == 'just now');
+      final timeFinder = find.byKey(ChatKeys.bcTimestampText);
       expect(timeFinder, findsOneWidget);
       final timeH = t.getSize(timeFinder).height;
       // The painted bubble: nearest ancestor box of the body that has a fill.

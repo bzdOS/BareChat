@@ -119,7 +119,7 @@ class _SwipeToReplyGestureState extends State<SwipeToReplyGesture> {
               // just this icon's padding while the gesture and its reveal
               // position stay physical would make the icon land on the
               // wrong side of where the finger actually is under RTL.
-              padding: const EdgeInsets.only(right: 12),
+              padding: const EdgeInsets.only(right: BCTokens.space12),
               child: Opacity(
                 opacity: progress,
                 child: Icon(
@@ -208,7 +208,7 @@ class _HoverSelectRegionState extends State<HoverSelectRegion> {
                     l10n?.chatViewSelectMessageTooltip ?? 'Select this message',
                 child: Material(
                   type: MaterialType.circle,
-                  color: Color(0x00000000),
+                  color: BCTokens.light.transparent,
                   child: InkWell(
                     customBorder: const CircleBorder(),
                     onTap: onHoverSelect,
@@ -235,7 +235,7 @@ class _HoverSelectRegionState extends State<HoverSelectRegion> {
                               ),
                             ],
                           ),
-                          padding: const EdgeInsets.all(1),
+                          padding: const EdgeInsets.all(BCTokens.space2),
                           child: Icon(
                             Icons.radio_button_unchecked,
                             size: 14,

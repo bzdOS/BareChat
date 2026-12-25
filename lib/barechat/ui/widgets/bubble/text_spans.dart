@@ -229,7 +229,7 @@ extension BubbleTextSpans on BCMessageBubbleInputs {
       child: Tooltip(
         message: ':$shortcode:',
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 1),
+          padding: const EdgeInsets.symmetric(horizontal: BCTokens.space2),
           child: Image.network(
             resolveMxc(mxcUrl),
             width: size,
@@ -305,7 +305,7 @@ extension BubbleTextSpans on BCMessageBubbleInputs {
               borderRadius: BorderRadius.circular(10),
               onTap: () => _copyToken(context, token),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                padding: const EdgeInsets.symmetric(horizontal: BCTokens.space4, vertical: BCTokens.space2),
                 decoration: BoxDecoration(
                   color: pillBg,
                   borderRadius: BorderRadius.circular(10),

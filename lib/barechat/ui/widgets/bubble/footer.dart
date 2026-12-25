@@ -4,6 +4,7 @@
 
 // START_BUBBLE_FOOTER
 
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -27,7 +28,7 @@ extension BubbleFooter on BCMessageBubbleInputs {
           l10n?.chatViewDoubleTapToReactHint ??
               'Double-tap to react',
           style: TextStyle(
-            fontSize: 10,
+            fontSize: BCTokens.sizeChip,
             color: theme
                 .colorScheme
                 .onSurfaceVariant
@@ -44,8 +45,8 @@ extension BubbleFooter on BCMessageBubbleInputs {
               'This message mentions you',
           child: Container(
             padding: const EdgeInsets.symmetric(
-              horizontal: 6,
-              vertical: 1,
+              horizontal: BCTokens.space6,
+              vertical: BCTokens.space2,
             ),
             decoration: BoxDecoration(
               color: theme.colorScheme.primary
@@ -70,7 +71,7 @@ extension BubbleFooter on BCMessageBubbleInputs {
                     overflow:
                         TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 10,
+                      fontSize: BCTokens.sizeChip,
                       fontWeight: FontWeight.w600,
                       color: theme
                           .colorScheme
@@ -91,8 +92,8 @@ extension BubbleFooter on BCMessageBubbleInputs {
               'This message is pinned in the room',
           child: Container(
             padding: const EdgeInsets.symmetric(
-              horizontal: 6,
-              vertical: 1,
+              horizontal: BCTokens.space6,
+              vertical: BCTokens.space2,
             ),
             decoration: BoxDecoration(
               color: theme.colorScheme.primary
@@ -117,7 +118,7 @@ extension BubbleFooter on BCMessageBubbleInputs {
                     overflow:
                         TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 10,
+                      fontSize: BCTokens.sizeChip,
                       fontWeight: FontWeight.w600,
                       color: theme
                           .colorScheme
@@ -134,6 +135,7 @@ extension BubbleFooter on BCMessageBubbleInputs {
 
   /// The time line and its details.
   List<Widget> footerTime(BuildContext context, {required ThemeData theme, required Locale locale, required L10n? l10n, required String timeStr, required DateTime fullTs, required bool alwaysShowTimestamp, required String editedSuffix}) => [
+      const SizedBox(width: 4),
       // REQ-THEME-019: was a bare GestureDetector —
       // reachable by mouse/touch only, invisible to
       // keyboard focus traversal despite being the only
@@ -187,7 +189,7 @@ extension BubbleFooter on BCMessageBubbleInputs {
           child: InkWell(
             // The 48dp tap box must not paint a grey
             // hover rectangle inside the bubble.
-            hoverColor: Color(0x00000000),
+            hoverColor: BCTokens.light.transparent,
             onTap: () {
               final full = fullTs
                   .toString()
@@ -229,7 +231,7 @@ extension BubbleFooter on BCMessageBubbleInputs {
                   mainAxisAlignment:
                       MainAxisAlignment.center,
                   crossAxisAlignment:
-                      CrossAxisAlignment.start,
+                      CrossAxisAlignment.end,
                   children: [
                     BCHoverTip(
                       message:
@@ -270,7 +272,7 @@ extension BubbleFooter on BCMessageBubbleInputs {
                           // fragile text-content heuristic.
                           key: ChatKeys.bcTimestampText,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: BCTokens.sizeMeta,
                             // REQ-THEME-037/B4: the footer caption
                             // paints straight onto the outgoing
                             // bubble's own `primary` fill, where
@@ -295,13 +297,13 @@ extension BubbleFooter on BCMessageBubbleInputs {
                       Padding(
                         padding:
                             const EdgeInsets.only(
-                              top: 1,
+                              top: BCTokens.space2,
                             ),
                         child: Text(
                           l10n?.chatViewSelectedLabel ??
                               'Selected',
                           style: TextStyle(
-                            fontSize: 9,
+                            fontSize: BCTokens.sizeChip,
                             color: theme
                                 .colorScheme
                                 .onSurfaceVariant
@@ -319,7 +321,6 @@ extension BubbleFooter on BCMessageBubbleInputs {
         ),
         )),
       ),
-      const SizedBox(width: 4),
   ];
 
   /// Lock, self-destruct timer, edited, search result, deleted by sender.
@@ -389,7 +390,7 @@ extension BubbleFooter on BCMessageBubbleInputs {
                   overflow:
                       TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: BCTokens.sizeChip,
                     color: theme.colorScheme.error
                         .withValues(alpha: 0.8),
                   ),
@@ -409,35 +410,46 @@ extension BubbleFooter on BCMessageBubbleInputs {
                     'This message was edited at $editTimeTooltip')
               : (l10n?.chatViewEditedTooltip ??
                     'This message was edited'),
-          child: Semantics(
-            identifier: ChatIds.xEditHistoryOpen,
-            child: InkWell(
-            key: ChatKeys.xEditHistoryOpen,
-            onTap: () => showEditHistoryDialog(context, event),
-            child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 6,
-              vertical: 1,
-            ),
-            decoration: BoxDecoration(
-              color: theme
-                  .colorScheme
-                  .surfaceContainerHigh,
-              borderRadius:
-                  BorderRadius.circular(8),
-            ),
-            child: Text(
-              l10n?.chatViewEditedTag ??
-                  'edited',
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 10,
-                color: theme
-                    .colorScheme
-                    .onSurfaceVariant,
+          // The 48dp tap box is laid out at the line's own height, like
+          // the time's; TimeHitSurface restores the hits around it.
+          child: Align(
+            heightFactor: 1 / 3,
+            widthFactor: 1,
+            child: TimeHitAnchor(child: Semantics(
+              identifier: ChatIds.xEditHistoryOpen,
+              child: InkWell(
+                key: ChatKeys.xEditHistoryOpen,
+                hoverColor: BCPalette.of(context).transparent,
+                onTap: () => showEditHistoryDialog(context, event),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Icon(
+                        Icons.edit_outlined,
+                        size: BCTokens.sizeMeta,
+                        color: theme.colorScheme.primary,
+                      ),
+                      const SizedBox(width: 2),
+                      Flexible(
+                        child: Text(
+                          l10n?.chatViewEditedTag ?? 'edited',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: BCTokens.sizeMeta,
+                            fontWeight: FontWeight.w600,
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ))),
+            )),
+          ),
         ),
       ],
       if (searchHighlight != null &&
@@ -449,8 +461,8 @@ extension BubbleFooter on BCMessageBubbleInputs {
         // label is redundant, not additive).
         Container(
           padding: const EdgeInsets.symmetric(
-            horizontal: 6,
-            vertical: 1,
+            horizontal: BCTokens.space6,
+            vertical: BCTokens.space2,
           ),
           decoration: BoxDecoration(
             color: theme
@@ -478,7 +490,7 @@ extension BubbleFooter on BCMessageBubbleInputs {
                   overflow:
                       TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: BCTokens.sizeChip,
                     color: theme
                         .colorScheme
                         .onSurfaceVariant,
@@ -504,6 +516,19 @@ extension BubbleFooter on BCMessageBubbleInputs {
             color: theme.colorScheme.error,
           ),
         ),
+        const SizedBox(width: 4),
+        // The icon above already says it to a screen reader.
+        ExcludeSemantics(
+          child: Text(
+            l10n?.chatViewDeletedBySenderLabel ??
+                'The sender deleted this on their side',
+            style: TextStyle(
+              fontSize: BCTokens.sizeMeta,
+              fontWeight: FontWeight.w600,
+              color: theme.colorScheme.error,
+            ),
+          ),
+        ),
       ],
   ];
 
@@ -516,19 +541,20 @@ extension BubbleFooter on BCMessageBubbleInputs {
         // image, so it doesn't hug the bubble's
         // left/right edge at the old 2px padding.
         padding: EdgeInsets.only(
-          top: 2,
-          left: isImage ? 8 : 0,
-          right: isImage ? 8 : 0,
+          top: BCTokens.space2,
+          left: isImage ? BCTokens.space8 : 0,
+          right: isImage ? BCTokens.space8 : 0,
         ),
         child: Wrap(
           // A Row overflowed on narrow screens (lock + caption + time + status);
           // Wrap breaks the footer onto a second line instead.
+          alignment: WrapAlignment.end,
           crossAxisAlignment:
               WrapCrossAlignment.center,
           children: [
             ...footerBadges(theme: theme, l10n: l10n, onlyEmoji: onlyEmoji),
-            ...footerTime(context, theme: theme, locale: locale, l10n: l10n, timeStr: timeStr, fullTs: fullTs, alwaysShowTimestamp: alwaysShowTimestamp, editedSuffix: editedSuffix),
             ...footerMarks(context, theme: theme, locale: locale, l10n: l10n, editTimeTooltip: editTimeTooltip, selfDestructAt: selfDestructAt),
+            ...footerTime(context, theme: theme, locale: locale, l10n: l10n, timeStr: timeStr, fullTs: fullTs, alwaysShowTimestamp: alwaysShowTimestamp, editedSuffix: editedSuffix),
             ...deliveryMarks(theme: theme, l10n: l10n),
           ],
         ),

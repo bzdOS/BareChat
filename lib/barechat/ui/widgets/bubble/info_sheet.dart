@@ -5,6 +5,7 @@
 // START_BUBBLE_INFO_SHEET
 /// purpose: The "message info" sheet: send time and read receipts.
 // END_BUBBLE_INFO_SHEET
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'dart:async';
 
 import 'package:barechat/barechat/barechat_backend.dart';
@@ -79,7 +80,7 @@ class _MessageInfoSheetState extends State<MessageInfoSheet> {
     final receipts = _receipts ?? const <Map<String, dynamic>>[];
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        padding: const EdgeInsets.fromLTRB(BCTokens.space16, BCTokens.space16, BCTokens.space16, BCTokens.space16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -111,7 +112,7 @@ class _MessageInfoSheetState extends State<MessageInfoSheet> {
             const SizedBox(height: 4),
             if (_loading)
               const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
+                padding: EdgeInsets.symmetric(vertical: BCTokens.space8),
                 child: SizedBox(
                   width: 20,
                   height: 20,
@@ -120,7 +121,7 @@ class _MessageInfoSheetState extends State<MessageInfoSheet> {
               )
             else if (receipts.isEmpty)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
+                padding: const EdgeInsets.symmetric(vertical: BCTokens.space4),
                 child: Text(
                   l10n?.chatViewNoReadReceiptsLabel ??
                       'No one has read this message yet.',
@@ -141,7 +142,7 @@ class _MessageInfoSheetState extends State<MessageInfoSheet> {
                       )
                     : 'unknown time';
                 return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  padding: const EdgeInsets.symmetric(vertical: BCTokens.space2),
                   child: Row(
                     children: [
                       Icon(
@@ -153,7 +154,7 @@ class _MessageInfoSheetState extends State<MessageInfoSheet> {
                       Expanded(
                         child: Text(
                           '${shortSenderId(uid)} · $tsLabel',
-                          style: const TextStyle(fontSize: 13),
+                          style: const TextStyle(fontSize: BCTokens.sizeBody),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -168,7 +169,7 @@ class _MessageInfoSheetState extends State<MessageInfoSheet> {
                       'accepting the message (Sent, above) — only public read '
                       'receipts are shown here.',
               style: TextStyle(
-                fontSize: 10,
+                fontSize: BCTokens.sizeChip,
                 fontStyle: FontStyle.italic,
                 color: theme.colorScheme.onSurfaceVariant,
               ),

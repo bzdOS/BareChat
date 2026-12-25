@@ -4,6 +4,7 @@
 
 // START_BUBBLE_IMAGE_CONTENT
 
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/features/encrypted_media.dart';
 import 'package:barechat/barechat/features/image_download.dart';
 import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
@@ -128,13 +129,13 @@ class _ImageContentState extends State<ImageContent> {
         altStr.isEmpty)
       return image;
     final captionStyle = TextStyle(
-      fontSize: 11,
+      fontSize: BCTokens.sizeMeta,
       color: Theme.of(context).colorScheme.onSurfaceVariant,
     );
     // B5: caption rows sit inset from the bubble's left edge (the bubble
     // Container's own padding is only 2px for media), so the filename /
     // size / dimensions line reads as text inside the bubble.
-    const captionPad = EdgeInsets.symmetric(horizontal: 8);
+    const captionPad = EdgeInsets.symmetric(horizontal: BCTokens.space8);
     final mediaW = _mediaWidth(context);
     return SizedBox(
       width: mediaW,
@@ -206,7 +207,7 @@ class _ImageContentState extends State<ImageContent> {
                   const SizedBox(height: 4),
                   Text(
                     l10n?.chatViewTapToLoadImageLabel ?? 'Tap to load image',
-                    style: TextStyle(fontSize: 12),
+                    style: TextStyle(fontSize: BCTokens.sizeBodySmall),
                   ),
                 ],
               ),
@@ -407,7 +408,7 @@ class _ImageContentState extends State<ImageContent> {
                                           ? (maybeL10n(context)?.messageHeicUnsupportedTitle ?? 'HEIC photo not supported')
                                           : (maybeL10n(context)?.messageImageLoadFailedTitle ?? 'Image failed to load'),
                                       style: TextStyle(
-                                        fontSize: 12,
+                                        fontSize: BCTokens.sizeBodySmall,
                                         color: muted,
                                       ),
                                     ),
@@ -417,7 +418,7 @@ class _ImageContentState extends State<ImageContent> {
                                           ? (maybeL10n(context)?.messageHeicUnsupportedDetail ?? "This device can't decode HEIC images")
                                           : (maybeL10n(context)?.messageTapToRetry ?? 'Tap to retry'),
                                       style: TextStyle(
-                                        fontSize: 11,
+                                        fontSize: BCTokens.sizeMeta,
                                         fontStyle: FontStyle.italic,
                                         color: muted.withValues(alpha: 0.8),
                                       ),

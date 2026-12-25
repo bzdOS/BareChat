@@ -5,6 +5,7 @@
 // START_BUBBLE_LINK_CARDS
 /// purpose: The collapsed "Show preview" row and its minimal card.
 // END_BUBBLE_LINK_CARDS
+import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'dart:async';
 
 import 'package:barechat/barechat/ui/widgets/url_preview.dart';
@@ -80,7 +81,7 @@ class _CollapsedLinkHintState extends State<CollapsedLinkHint> {
           onTap: _revealPreview,
           borderRadius: BorderRadius.circular(4),
           child: Padding(
-            padding: const EdgeInsets.only(top: 4),
+            padding: const EdgeInsets.only(top: BCTokens.space4),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -89,7 +90,7 @@ class _CollapsedLinkHintState extends State<CollapsedLinkHint> {
                 Text(
                   l10n?.messageBubbleShowPreview(widget.domain) ??
                       'Show preview · ${widget.domain}',
-                  style: TextStyle(fontSize: 12, color: color),
+                  style: TextStyle(fontSize: BCTokens.sizeBodySmall, color: color),
                 ),
               ],
             ),
@@ -98,7 +99,7 @@ class _CollapsedLinkHintState extends State<CollapsedLinkHint> {
       );
     }
     return Padding(
-      padding: const EdgeInsets.only(top: 2),
+      padding: const EdgeInsets.only(top: BCTokens.space2),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -121,11 +122,11 @@ class _CollapsedLinkHintState extends State<CollapsedLinkHint> {
             onTap: () => setState(() => _forcePreview = false),
             borderRadius: BorderRadius.circular(4),
             child: Padding(
-              padding: const EdgeInsets.only(top: 2),
+              padding: const EdgeInsets.only(top: BCTokens.space2),
               child: Text(
                 l10n?.chatViewHidePreviewLabel ?? 'Hide preview',
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: BCTokens.sizeMeta,
                   color: color,
                   decoration: TextDecoration.underline,
                 ),
@@ -157,7 +158,7 @@ class _MinimalLinkCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(8),
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: BCTokens.space10, vertical: BCTokens.space6),
         decoration: BoxDecoration(
           color: theme.colorScheme.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(8),
@@ -177,7 +178,7 @@ class _MinimalLinkCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: BCTokens.sizeBody,
                       fontWeight: FontWeight.w600,
                       color: theme.colorScheme.onSurface,
                     ),
@@ -187,7 +188,7 @@ class _MinimalLinkCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: BCTokens.sizeMeta,
                       color: theme.colorScheme.primary,
                     ),
                   ),
