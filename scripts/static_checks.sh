@@ -31,6 +31,7 @@ CHECKS=(
   check_vendor_matrix_hs.py check_vendor_hubd_plugin.py
   test_check_spdx_ids.py check_spdx_ids.py
   check_sdk_pinned.py check_version_consistency.py check_test_exception_drains.py
+  check_test_icon_finders.py test_check_route_reachability.py
   test_static_checks_called.py
 )
 # Slow (20-30 s each): FULL=1 only.

@@ -71,8 +71,10 @@ Exit 1 = at least one unexplained finding.
 Exit 2 = parsed zero routes or zero navigation calls (regex/indentation
          drift) — a vacuous pass would be worse than a red build.
 """
+import json
 import os
 import re
+import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -102,6 +104,83 @@ ALLOWED = {
                        "test/barechat/local_home_test.dart opens it through the "
                        "real route table.",
 }
+
+# A route is one way to a screen. Stories had none: the feed was a widget nothing
+# constructed and the viewer was pushed only from it, while a scenario fixture
+# mounted the feed itself and read as coverage. tool/unreached_lint.dart reads
+# the syntax tree for that and for its two neighbours: a handler a widget takes
+# and never calls, and a private method of the UI nothing public reaches.
+#
+# "file name" -> why it may stay so. A new finding is red, and so is an entry
+# with no finding left.
+UNREACHED = {
+    'lib/barechat/ui/widgets/stories_bar.dart StoriesBar':
+        "stories: no feed on any screen; the code is kept (25.12)",
+    'lib/barechat/ui/widgets/stories_bar.dart _AddStorySlot': "part of the stories feed",
+    'lib/barechat/ui/widgets/stories_bar.dart _StoryAvatarSlot': "part of the stories feed",
+    'lib/barechat/ui/story_viewer.dart StoryViewerScreen': "opened only from the stories feed",
+    'lib/barechat/ui/story_composer.dart StoryComposerPage': "opened only from the stories feed",
+    'lib/barechat/ui/chat_view.dart _showScheduleSendSheet':
+        "Send later: the button returns with the new composer",
+    'lib/barechat/ui/widgets/chat_input.dart BCInputBar.onScheduleSend':
+        "Send later: the button returns with the new composer",
+    'lib/barechat/ui/widgets/bubble/inputs.dart BCMessageBubbleInputs.onSelectableTap':
+        "only compared with null for a tooltip and passed by nobody",
+    'lib/barechat/ui/image_editor.dart BCImageEditor':
+        "nothing opens it; BCImageFilterEditor is the editor in use",
+    'lib/barechat/ui/image_editor.dart _CropView': "part of BCImageEditor",
+    'lib/barechat/ui/widgets/loading_wrapper.dart LoadingWrapper': "nothing uses it",
+}
+
+# A schema scenario whose fixture mounts a screen no person can bring up drives
+# the widget, not the app: it is NOT coverage. These are the known ones.
+FIXTURES_FILE = os.path.join('test', 'barechat', 'schema_scenarios_test.dart')
+NOT_COVERAGE = {'story-view', 'story-delete', 'story-compose', 'story-compose-video'}
+
+
+def unreached(root: str) -> list:
+    """The findings of tool/unreached_lint.dart over `root`/lib."""
+    proc = subprocess.run(
+        ['dart', 'run', os.path.join(ROOT, 'tool', 'unreached_lint.dart'), root],
+        cwd=ROOT, capture_output=True, text=True, timeout=600)
+    lines = proc.stdout.strip().splitlines()
+    if proc.returncode != 0 or not lines:
+        raise RuntimeError('unreached_lint did not run: ' + (proc.stderr or proc.stdout)[-600:])
+    # `dart run` may put its build notice on the same line as the result
+    return json.loads(lines[-1][lines[-1].index('['):])
+
+
+def mounting_scenarios(text: str, screens: set) -> dict:
+    """scenario id -> the unreachable screens its fixture constructs."""
+    text = re.sub(r'//[^\n]*', '', text)
+    builders = {}
+    for m in re.finditer(r'^Fixture (\w+)\(.*?^}', text, re.M | re.S):
+        built = {s for s in screens if re.search(r'\b%s\s*\(' % s, m.group(0))}
+        if built:
+            builders[m.group(1)] = built
+    return {
+        m.group(1): builders[m.group(2)]
+        for m in re.finditer(r"'([\w-]+)':\s*(\w+)\(", text)
+        if m.group(2) in builders
+    }
+
+
+def report_unreached(findings: list, fixtures: str, allowed: dict, not_coverage: set) -> list:
+    """Lines to print for what is wrong; empty when nothing is."""
+    found = {f"{f['file']} {f['name']}": f['kind'] for f in findings}
+    out = [f'  {found[key]} {key}: no person can get to it'
+           for key in sorted(found) if key not in allowed]
+    out += [f'  {key}: excused but no longer found; remove the entry'
+            for key in sorted(allowed) if key not in found]
+    screens = {f['name'] for f in findings if f['kind'] == 'screen' and not f['name'].startswith('_')}
+    mounted = mounting_scenarios(fixtures, screens)
+    out += [f'  scenario {s}: its fixture mounts {", ".join(sorted(mounted[s]))}, '
+            'which no person can reach; it is not coverage'
+            for s in sorted(mounted) if s not in not_coverage]
+    out += [f'  scenario {s}: listed as not coverage but mounts nothing unreachable; remove it'
+            for s in sorted(not_coverage - set(mounted))]
+    return out
+
 
 PATH_RE = re.compile(r"^( *)path: '([^']*)'")
 
@@ -272,7 +351,20 @@ def main() -> int:
               'which, then wire up the missing call site, add the missing '
               'route, or add it to ALLOWED with a reason.')
 
-    if unexplained_unreachable or unexplained_dangling or stale_allows:
+    try:
+        findings = unreached(ROOT)
+    except (RuntimeError, OSError, subprocess.TimeoutExpired) as error:
+        print(f'check_route_reachability: {error}')
+        return 2
+    with open(os.path.join(ROOT, FIXTURES_FILE), encoding='utf-8') as fh:
+        wrong = report_unreached(findings, fh.read(), UNREACHED, NOT_COVERAGE)
+    print(f'{len(findings)} screens, handlers and methods no person can get to; '
+          f'scenarios that are not coverage: {", ".join(sorted(NOT_COVERAGE))}.')
+    if wrong:
+        print('\nWire it up, delete it, or excuse it in UNREACHED with a reason:')
+        print('\n'.join(wrong))
+
+    if unexplained_unreachable or unexplained_dangling or stale_allows or wrong:
         return 1
     print('OK: every route is reachable and every navigation target is declared, '
           'or explicitly explained.')
