@@ -91,7 +91,7 @@ TOOL = os.path.join(ROOT, 'tool/static_ui_lint.dart')
 # sizes and colours from the design tokens.
 BASELINE = {
     'hardcoded_string': 77,
-    'unlabeled_tappable': 1,
+    'unlabeled_tappable': 0,
     'restating_tooltip': 0,
     'caption_cluster': 0,
     'hardcoded_style_files': 31,

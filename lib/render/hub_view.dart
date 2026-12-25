@@ -525,7 +525,11 @@ class _HubViewBoardState extends State<HubViewBoard> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => setState(() => _closedShown = folded),
-        child: head,
+        child: Semantics(
+          label: '${_columnName(context, column)} · ${board.counts[column]}',
+          excludeSemantics: true,
+          child: head,
+        ),
       ),
     );
   }

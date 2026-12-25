@@ -137,9 +137,9 @@ Widget _taskCard(
 ///   (`collapsed` came) answers a tap on it.
 Widget _columnHead(DataSource source, String label) {
   final count = source.v<int>(['count']);
-  final text = Text(count == null ? label : '$label · $count');
+  final words = count == null ? label : '$label · $count';
   final collapsed = source.v<bool>(['collapsed']);
-  if (collapsed == null) return text;
+  if (collapsed == null) return Text(words);
   return Semantics(
     identifier: HubOverviewIds.closedToggle,
     button: true,
@@ -153,7 +153,7 @@ Widget _columnHead(DataSource source, String label) {
           children: [
             Icon(collapsed ? Icons.chevron_right : Icons.expand_more, size: 18),
             const SizedBox(width: 4),
-            Flexible(child: text),
+            Flexible(child: Text(words)),
           ],
         ),
       ),

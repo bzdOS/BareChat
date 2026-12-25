@@ -696,7 +696,11 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
       button: true,
       container: true,
       explicitChildNodes: true,
-      child: InkWell(onTap: _pickProject, child: head),
+      child: InkWell(
+        onTap: _pickProject,
+        // the head is a button here: its name is the project it shows
+        child: Semantics(label: _name(room), child: head),
+      ),
     );
   }
 
