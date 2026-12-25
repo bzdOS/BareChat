@@ -2,6 +2,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart'
     show BCPalette, BCTokens;
@@ -24,6 +26,7 @@ class AgentChatRow extends StatelessWidget {
     this.updatedAt = 0,
     this.trailing,
     this.icon = Icons.smart_toy_outlined,
+    this.glyph,
     this.accent = false,
     this.selected = false,
     this.onLongPress,
@@ -43,6 +46,9 @@ class AgentChatRow extends StatelessWidget {
 
   /// The avatar's picture.
   final IconData icon;
+
+  /// An icon of the design, drawn in place of [icon].
+  final BCGlyph? glyph;
 
   /// The avatar in the accent colour: a row that starts something (a new chat).
   final bool accent;
@@ -81,7 +87,9 @@ class AgentChatRow extends StatelessWidget {
                     // the agent and the hub carry the accent, as in the design
                     backgroundColor: accent ? p.acc : p.accSoft,
                     foregroundColor: accent ? p.accInk : p.acc2,
-                    child: Icon(icon, size: 20),
+                    child: glyph == null
+                        ? Icon(icon, size: 20)
+                        : BCIcon(glyph!, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

@@ -16,6 +16,7 @@ import 'package:barechat/barechat/ui/widgets/chat_list_item.dart';
 import 'package:barechat/barechat/ui/widgets/shell_frame.dart';
 import 'package:barechat/barechat/ui/widgets/shell_scope.dart';
 import 'package:barechat/l10n/l10n.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'b3_chat_view_harness.dart';
@@ -221,10 +222,7 @@ void main() {
       await pumpAt(tester, const Size(1280, 800), app());
       Color? bgOf(Key k) {
         final box = find
-            .descendant(
-              of: find.byKey(k),
-              matching: find.byType(DecoratedBox),
-            )
+            .descendant(of: find.byKey(k), matching: find.byType(DecoratedBox))
             .evaluate()
             .map((e) => (e.widget as DecoratedBox).decoration)
             .whereType<BoxDecoration>()
@@ -388,4 +386,63 @@ void main() {
       });
     }
   });
+
+  // the translations are loaded on demand, and not under a test's fake clock
+  setUpAll(() async {
+    for (final locale in const ['de', 'ru', 'en']) {
+      await L10n.delegate.load(Locale(locale));
+    }
+  });
+
+  // four tabs on the narrowest phone with large text, in the longest captions
+  for (final locale in const ['de', 'ru', 'en']) {
+    testWidgets('tab captions are whole at 320 px and large text ($locale)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: Locale(locale),
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(320, 640),
+              textScaler: TextScaler.linear(2),
+            ),
+            child: Scaffold(
+              bottomNavigationBar: ShellTabBar(
+                current: ShellTab.hub,
+                onSelect: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (final key in [
+        AppShellKeys.tabChats,
+        AppShellKeys.tabHub,
+        AppShellKeys.tabDirectory,
+        AppShellKeys.tabSettings,
+      ]) {
+        final tab = tester.getRect(find.byKey(key));
+        final word = find.descendant(
+          of: find.byKey(key),
+          matching: find.byType(RichText),
+        );
+        final drawn = tester.getRect(word);
+        expect(
+          tester.renderObject<RenderParagraph>(word).didExceedMaxLines,
+          isFalse,
+        );
+        expect(drawn.left, greaterThanOrEqualTo(tab.left));
+        expect(drawn.right, lessThanOrEqualTo(tab.right));
+        expect(drawn.bottom, lessThanOrEqualTo(tab.bottom));
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

@@ -20,6 +20,8 @@ import 'package:barechat/barechat/agent/hub/hub_core.dart';
 import 'package:barechat/barechat/agent/hub/hub_failure.dart';
 import 'package:barechat/barechat/agent/hub/hub_overview_page.dart';
 import 'package:barechat/barechat/agent/ui/agent_chat_row.dart';
+import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/ui/utils.dart'
     show formatTimestamp, withContainerSemanticsId, withSemanticsId;
@@ -98,7 +100,7 @@ class _HubListRowState extends State<HubListRow> {
               : open == null || open == 0
               ? l10n.hubRowHint
               : l10n.hubOpenCount(open),
-          icon: Icons.hub_outlined,
+          glyph: BCIcons.hubd,
           trailing: link == null
               ? null
               : Semantics(
@@ -129,7 +131,7 @@ class HubEntryButton extends StatelessWidget {
     OutlinedButton.icon(
       style: style,
       onPressed: () => _openHub(context),
-      icon: const Icon(Icons.hub_outlined, size: 18),
+      icon: const BCIcon(BCIcons.hubd, size: 18),
       label: Text(L10n.of(context).agentHubOverviewTitle),
     ),
   );

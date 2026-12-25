@@ -109,14 +109,25 @@ class _ShellDestination extends StatelessWidget {
                 children: [
                   mark,
                   const SizedBox(height: 2),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: BCTokens.caption.copyWith(
-                      fontSize: BCTokens.sizeMeta,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color: color,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: MediaQuery.withClampedTextScaling(
+                      // the bar has one height; past this the word would not fit
+                      maxScaleFactor: 1.3,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          style: BCTokens.caption.copyWith(
+                            fontSize: BCTokens.sizeMeta,
+                            fontWeight: selected
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: color,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ],
