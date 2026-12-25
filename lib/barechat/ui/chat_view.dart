@@ -3962,7 +3962,7 @@ class BCChatViewController extends BCChatViewState
     final confirm = await confirmDialog(
       context,
       title: L10n.of(context).chatViewDeleteMessagesTitle(n),
-      message: L10n.of(context).chatViewDeleteMessageBody,
+      message: L10n.of(context).chatViewDeleteMessageRequestBody,
       confirmLabel: L10n.of(context).delete,
       cancelLabel: L10n.of(context).cancel,
       destructive: true,
@@ -4933,7 +4933,7 @@ class BCChatViewController extends BCChatViewState
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(L10n.of(ctx).chatViewDeleteMessageBody),
+            Text(L10n.of(ctx).chatViewDeleteMessageRequestBody),
             const SizedBox(height: 12),
             TextField(
               controller: reasonCtrl,

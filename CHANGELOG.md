@@ -124,6 +124,8 @@ accounts.
   password storage.
 - Long words in translations are no longer shrunk until unreadable: the Unread
   filter, the phone tabs and quoted replies.
+- Delete dialogs and the self-destruct hint no longer promise more than happens:
+  other apps are asked to delete, and copies may remain.
 
 ### Known
 

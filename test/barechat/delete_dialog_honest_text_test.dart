@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // The delete-messages confirmation must be fully localized (no English
-// "Cancel") and must say what deleting does: the message is redacted for all
-// participants, copies others already saved cannot be removed.
+// "Cancel") and must say what deleting does: the other apps are asked to delete
+// the message, those who already received it may keep a copy.
 import 'dart:convert';
 import 'dart:io';
 
@@ -128,13 +128,13 @@ void main() {
     expect(
       find.descendant(
         of: dialog,
-        matching: find.text(ru['chatViewDeleteMessageBody'] as String),
+        matching: find.text(ru['chatViewDeleteMessageRequestBody'] as String),
       ),
       findsOneWidget,
     );
     for (final english in [
       en['cancel'],
-      en['chatViewDeleteMessageBody'],
+      en['chatViewDeleteMessageRequestBody'],
       en['chatViewCannotBeUndone'],
     ]) {
       expect(
