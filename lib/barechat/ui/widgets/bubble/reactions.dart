@@ -18,7 +18,7 @@ import 'package:flutter/services.dart';
 // Prefixed: intl exports its own TextDirection, which would otherwise
 // collide with dart:ui/material's TextDirection (already used unqualified
 // throughout this file for RTL/LTR text rendering).
-import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatIds, ChatKeys;
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatIds;
 import 'package:barechat/barechat/ui/widgets/bubble/inputs.dart';
 
 /// Fallback defaults for the "Quick reactions" row, used to backfill a
