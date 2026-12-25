@@ -5,7 +5,6 @@
 // START_PUSH_USECASE
 /// purpose: Push notification for Matrix.
 // END_PUSH_USECASE
-import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/app/unsent_reply.dart';
 import 'package:barechat/barechat/app/open_store.dart';
 import 'package:barechat/barechat/app/notification_target.dart';
