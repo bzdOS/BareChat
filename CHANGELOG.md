@@ -9,8 +9,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
 ## 0.7.1
 
-A redesigned hub page and themes, AI chats and reminders moved into encrypted
-storage, and fixes for people with more than one account. Update if you switch
+A new design and navigation, a hub board, encrypted storage for AI chats and
+reminders, and fixes for people with more than one account. Update if you switch
 accounts.
 
 ### Upgrading from 0.7.0
@@ -36,16 +36,26 @@ accounts.
 - **Start over when a key is lost.** If the key of the encrypted store of AI
   chats and reminders is lost, the chat offers to start over after a
   confirmation. The old file stays on the device, unread.
+- **Navigation.** A rail in a wide window and tabs on a phone: chats, hub,
+  discover and settings.
+- A close button in the chat header when the chat list is shown beside it.
+- Day labels in threads.
+- The devices page says why another person cannot be verified before
+  cross-signing is set up.
 
 ### Changed
 
-- **New design.** A light theme with a white work area, one layout of surfaces
-  in both themes, and settings with sections beside the page in a wide window.
+- **New design.** The light theme redrawn with a white work area, one layout of
+  surfaces in both themes, new icons, message bubbles and chat list, and settings
+  in cards with sections beside the page in a wide window.
 - Buttons, fields, cards and dialogs have one shape and size in every screen.
-- On a computer the default text size is now 13; a size you chose yourself stays.
+- The default text size is now 13 on a computer and 14 on a phone (was 14.5); a
+  size you chose yourself stays.
 - **AI chats, reminders, their histories and nicknames are stored encrypted**,
-  in the same way as messages; they were kept as plain text in the app
-  preferences. What you had moves once, by itself.
+  in the same way as messages (on a Linux desktop without a keyring neither is
+  encrypted); they were kept as plain text in the app preferences. What you had
+  moves once, by itself. The MCP server command is now kept in the platform
+  secure storage.
 - One's own reaction is shown as final at once, and a refused add or removal
   is said.
 - Text contrast on the hub page is higher in both themes; the room menu and
@@ -63,6 +73,9 @@ accounts.
 
 - A message waiting to be sent now leaves within seconds once the server is
   reachable again, instead of waiting out the old connection.
+- In encrypted rooms, a device the recipient had only just added could be unable
+  to read a message.
+- Linux packages name every library the app needs to start.
 - On a system without root certificates the app says so instead of crashing;
   plain http and the local agent keep working.
 - The accent color chosen in the settings now takes effect (in 0.7.0 the choice
@@ -88,7 +101,7 @@ accounts.
   refusal stays in the list with its reason and can be retried or cancelled.
 - A file being sent could be lost on an account switch, a restart or the closing
   of the window. It now stays in its chat: sent, or shown as not sent with retry
-  and cancel. Signing out erases the store, so you are told first how many files
+  and cancel (by name only, without retry, if the app no longer has the file). Signing out erases the store, so you are told first how many files
   would be lost.
 - A reply or "mark as read" from a notification now goes from the account the
   notification was shown for. A reply that cannot be sent stays as a draft.
@@ -98,9 +111,19 @@ accounts.
   from a notification and push registration opened it without its key and
   failed without saying so.
 - The devices page now marks the device you are using.
-- Tapping "Not sent — tap to retry" now sends the message again. It did nothing
-  in 0.7.0 either.
+- Tapping the words "Not sent — tap to retry" now sends the message again; in
+  0.7.0 only the icon beside them did.
 - Messages that piled up for more than 12 hours arrive as one notification.
+- New messages arrive within seconds after your computer or phone wakes from
+  sleep. A network change without sleep is noticed too, but with some servers
+  new messages can still take up to 45 seconds.
+- Unsent messages and files no longer disappear from a chat while the app is
+  busy saving, retrying a waiting file no longer removes it, and a file being
+  sent no longer shows up twice.
+- On first start the sign-in form appears without waiting for the system's
+  password storage.
+- Long words in translations are no longer shrunk until unreadable: the Unread
+  filter, the phone tabs and quoted replies.
 
 ### Known
 
@@ -109,8 +132,8 @@ accounts.
   retry.
 - Retrying can post a second copy if the server had accepted the first and does
   not recognise repeats (mrgd 0.1.0 does not; 0.1.1 does).
-- Unsent text is kept separately for each account and room. Signing out of an
-  account erases its drafts and its scheduled messages.
+- Unsent text is kept separately for each account and room while the app is
+  open. Signing out of an account erases its drafts and its scheduled messages.
 
 ## 0.7.0
 

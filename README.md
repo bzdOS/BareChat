@@ -21,6 +21,10 @@ reminders, look at the chats *you* open to it and, only after you confirm, write
 a message for you. The agent is optional: nothing is sent to any model provider
 until you save a key and ask it something. See [Agents](#agents).
 
+![The hub page in the light theme: a board of tasks in columns, the dependency graph, laws and the project journal](docs/screenshots/hub-light.png)
+
+![A chat in the dark theme: the chat list beside an end-to-end encrypted conversation with a picture, a file and a reply](docs/screenshots/chat-dark.png)
+
 It began as a fork of [FluffyChat](https://github.com/krille-chan/fluffychat)
 and keeps its AGPL license, its Matrix feature depth, and much of its UI
 lineage. What changed is the engine room: the pure-Dart `package:matrix` SDK was
@@ -34,8 +38,8 @@ around it in `lib/barechat/`.
 
 [PRIVACY.md](PRIVACY.md) states what the app stores, what it sends, and to whom
 — per platform, including the cases where the answer is uncomfortable. On a
-desktop with no keyring, message history is stored unencrypted; that is written
-down there rather than left for someone to discover. The same goes for the
+desktop with no keyring, message history and agent conversations are stored
+unencrypted; that is written down there rather than left for someone to discover. The same goes for the
 agents: whatever an agent reads or you tell it goes to the model provider you
 configured, and PRIVACY.md says exactly what, and how to keep it from happening.
 
@@ -57,21 +61,22 @@ configured, and PRIVACY.md says exactly what, and how to keep it from happening.
 
 ## Features
 
-- 📩 Messages, images, files, replies, edits, reactions, threads
+- 📩 Messages, images, files, replies, edits, reactions, threads, send later
 - 🔐 End-to-end encryption, emoji verification, cross-signing, encrypted key backup
-- 🎙️ Voice messages · 📹 video & voice calls (WebRTC)
+- 🎙️ Voice messages (tap, or hold to record) · 📹 video & voice calls (WebRTC)
 - 📍 One-shot location pins and live location sharing on an embedded OpenStreetMap view
 - 🔔 Push notifications via UnifiedPush — no Google Play Services dependency
 - 💬 Unlimited private/public group chats, public channels, 🌌 Spaces
 - 🛠️ Full group moderation — power levels, bans, ignores, room settings
 - 🔍 Server-side and local search, message filtering
-- 🌙 Dark mode, OLED pure-black theme, 🎨 Material You dynamic color, custom wallpapers
+- 🌙 Light and dark themes, OLED pure black, 🎨 your own accent color, custom wallpapers
+- 🧭 A side rail in a wide window, tabs on a phone: chats, hub, discover, settings
 - 😄 Custom emotes and sticker packs
 - 🔒 App lock with biometrics
 - 🤖 Built-in AI agents with your own key: several providers and models, reminders,
   reading chats you open to them, sending only after you confirm — see [Agents](#agents)
-- 🗂️ A task hub inside the app: projects and tasks on your own device, optionally
-  shared through a hubd hub — see [Task hub](#task-hub)
+- 🗂️ A task hub inside the app: a board of projects and tasks on your own device,
+  optionally shared through a hubd hub — see [Task hub](#task-hub)
 - 🔄 Interoperable with Element, Nheko, NeoChat, and every other Matrix client
 
 ## Agents
@@ -139,6 +144,10 @@ preview only for chats you opened to it. Message text that the
 agent reads is marked to the model as untrusted data, but a model can still be
 fooled by text in a chat; that is why sending a message has its own confirmation that you can read before anything leaves.
 
+**Storage.** Conversations, the model chosen for each and reminders are stored
+encrypted on the device, the same way as messages; on a Linux desktop without a
+keyring they are not encrypted.
+
 **Reminders.** A reminder the agent sets is stored on the device and rings as a
 local notification: scheduled in the system on Android, iOS and macOS (it may be
 a few minutes late in doze), and by a timer that only works while the app is
@@ -159,7 +168,10 @@ MCP exists on desktop only.
 
 The app carries a task hub inside its core, with no account on a server of ours
 and no other program to install: the *Hub* row in the chat list and on the login
-screen, or the hub button in the agent chat, opens your projects and their tasks.
+screen, the hub in the side rail or the tabs, or the hub button in the agent
+chat opens your projects and their tasks. The page is a board: work columns with
+review marks, people, pace, machines, reports, the task graph, laws, the journal
+and the hub's resource cards with their links.
 Each device keeps its own copy, readable without a network. What the hub does
 is its plugin, hubd's `plugin/`: the build carries a pinned copy
 ([`vendor/hubd-plugin`](native/barechat_core/vendor/hubd-plugin)), and a newer

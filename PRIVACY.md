@@ -15,7 +15,8 @@ the app applies to those builds too.
 
 BareChat contains no analytics, no telemetry, no crash reporter, no advertising
 identifier, and no Google Play Services dependency. Nothing in this app reports
-anything to its developers.
+anything to its developers by itself; *Report a bug* opens a GitHub issue in
+your browser with what you wrote, and you decide whether to post it.
 
 Three things can send the content of your messages or notes somewhere other than
 your homeserver, and each happens only when you set it up or ask for it: the
@@ -42,6 +43,11 @@ developers of BareChat do not run a server, do not see any traffic, and cannot
 vouch for any server's trustworthiness. The server being connected to is shown
 before the first login.
 
+While something is waiting to be sent, and after a sync request that the server
+did not answer, the app also asks your homeserver a small question
+(`/_matrix/client/versions`) on a new connection, to notice that the way to it
+is back. It carries none of your content and goes to nobody else.
+
 The Matrix protocol layer is [`matrix-rust-sdk`](https://github.com/matrix-org/matrix-rust-sdk),
 not a reimplementation in this repository.
 
@@ -62,6 +68,7 @@ learns the device's IP address when it is contacted.
 | Tenor (`tenor.googleapis.com`) | GIF search, only in a build compiled with a `TENOR_API_KEY`. The source carries no key. | Your search words. | Yes. |
 | the model provider you configured | Agent requests and loading its model list. | See [AI agents](#agents). | Yes — save no key. |
 | your hub repository | Only after you connect one. | See [Task hub](#hub). | Yes — don't connect one. |
+| GitHub | You choose *Report a bug* and submit: your browser opens a new issue. | The title and description you typed, the app version, the platform and the package name. | Yes — don't submit. |
 | your UnifiedPush distributor | Push notifications, if you set one up. See [Push notifications](#push-notifications). | Notification payloads from your homeserver. | Yes. |
 
 ### Link previews
@@ -102,6 +109,19 @@ key exactly as the app does. How strong the storage itself is varies by
 platform — Android uses the Keystore (hardware-backed where the device supports
 it), Windows uses DPAPI, and desktop Linux uses the login keyring, which any
 process running as your user can read once it is unlocked.
+
+**Pictures, voice messages and files.** The app keeps a copy of the media you
+send and receive in a permanent archive next to the store, encrypted with the
+same key. Where there is no platform secure storage, the archive's key is a file
+in the same directory, which protects nothing from someone who can read that
+directory. To play, share or open a file the app writes a plain, unencrypted
+working copy; these copies are removed when the app next starts and when you
+clear the media cache. *Settings → Media* can delete the archive.
+
+**Deletion by the other side.** A deletion or an edit is a request. Unless you
+turn on *Allow erase / no history*, what another person deleted or edited may
+stay on your device, including its pictures and files. In the same way, what
+you delete may stay on the devices of people who already received it.
 
 Two honest limitations:
 
@@ -205,8 +225,8 @@ OpenRouter forwards your request to the model's own host, a further party.
   Decline sends nothing. Besides it, adding or changing a hub task and writing
   a report also leave the device once a hub repository is connected; each asks
   you first. There is no tool to join, leave, invite, delete or change settings.
-- **Reminders** are created, listed and cancelled without asking; they live in
-  the app's preferences on the device and ring as local notifications (scheduled
+- **Reminders** are created, listed and cancelled without asking; they are stored
+  on the device (see below) and ring as local notifications (scheduled
   in the system on Android, iOS and macOS; on Linux and Windows a timer that only
   runs while the app is open). The title of a reminder is text the model wrote.
 - **The task hub.** The agent can read your hub (tasks, reports, what changed,
@@ -227,15 +247,17 @@ OpenRouter forwards your request to the model's own host, a further party.
   to unencrypted when there is no keyring, the agent key is simply not saved in
   that case. On macOS, a build signed without the keychain entitlement keeps it
   in the login keychain file instead of the data-protection keychain.
-- **Conversations are not in that storage.** The text of your conversations with
-  the agent, including the tool results shown in them (so including chat text it
-  read), is kept in the app's ordinary preferences (`SharedPreferences`), as is
-  the list of rooms you opened to it, your reminders and the MCP command. That is
-  not encrypted by the app, and it is not covered by the Matrix store's
-  encryption described under [Local storage](#storage). A message from an
-  encrypted room that the agent read is therefore also on disk in plain text, in
-  a place the encrypted store was meant to keep it from. Delete the conversation
-  to remove it.
+- **Conversations and reminders** are kept in a database of the app on the
+  device, not in that storage: the text of your conversations with the agent,
+  including the tool results shown in them (so including chat text it read), the
+  model chosen for each, and your reminders. It is encrypted with a key held in
+  the platform secure storage, the same way as the Matrix store described under
+  [Local storage](#storage), with the same limit: on a Linux session without a
+  keyring it is **not** encrypted. Delete a conversation to remove it.
+- **The list of rooms you opened to the agent** and the default provider, model
+  and reasoning effort are kept in the app's ordinary preferences, not encrypted
+  by the app. **The MCP command** and its arguments are kept in the platform
+  secure storage.
 - **The agent log**, `agent-log.jsonl` in the app's documents directory (rotated
   at 2 MiB to `agent-log.jsonl.1`), records what the agent did: provider, model,
   tool names, counts, sizes, durations, status codes. By its own rule it never
@@ -269,6 +291,10 @@ together with a random name for this device, is stored there, and
 whoever can read the repository can read it. The key in the connection code is
 encrypted with a key kept in the platform secure storage; on a Linux session
 without a keyring it is kept unencrypted and the app logs that.
+The repository can also carry a newer version of the hub's plugin, the script
+that builds the hub page. The app runs it in a sandbox without access to your
+system or the network; it works with the hub's own records. Connect only a
+repository you trust.
 Signing out of an account does not erase the hub or its connection; the full
 reset of local data does.
 
@@ -342,10 +368,10 @@ involved:
 
 1. Long-press the message you want to report.
 2. Choose "Report".
-3. Give a reason and a score from 1–100 indicating how offensive the content is.
-4. The server administrator is notified.
+3. Give a reason.
+4. The report goes to the administrator of your homeserver.
 
-Users can be reported the same way. Server administrators are encouraged to hold
+Server administrators are encouraged to hold
 to strict safety standards; see the Matrix project's
 [moderation documentation](https://matrix.org/docs/older/moderation/).
 

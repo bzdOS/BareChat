@@ -15,6 +15,18 @@ class BcReleaseNote {
 const Map<String, List<BcReleaseNote>> kReleaseNotes = {
   '0.7.1': [
     BcReleaseNote(
+      en: 'A side rail on a computer and tabs on a phone lead to chats, the hub, discover and settings.',
+      ru: 'Боковая панель на компьютере и вкладки на телефоне ведут к чатам, хабу, поиску комнат и настройкам.',
+    ),
+    BcReleaseNote(
+      en: 'Send later: hold the send button and pick a date and a time.',
+      ru: 'Отложенная отправка: удерживайте кнопку отправки и выберите дату и время.',
+    ),
+    BcReleaseNote(
+      en: 'Voice messages: hold the microphone to record, release to send.',
+      ru: 'Голосовые сообщения: удерживайте микрофон для записи и отпустите, чтобы отправить.',
+    ),
+    BcReleaseNote(
       en: 'If the key of the AI chat store is lost, you can start over; the old file stays on the device.',
       ru: 'Если ключ хранилища переписки с ИИ потерян, можно начать заново; прежний файл остаётся на устройстве.',
     ),
@@ -39,8 +51,8 @@ const Map<String, List<BcReleaseNote>> kReleaseNotes = {
       ru: 'Выбранный в настройках цвет акцента теперь действует и подгоняется так, чтобы оставаться читаемым.',
     ),
     BcReleaseNote(
-      en: 'AI chats, reminders and nicknames are now stored encrypted.',
-      ru: 'Переписка с ИИ, напоминания и прозвища теперь хранятся в зашифрованном виде.',
+      en: 'AI chats, reminders and nicknames are now stored encrypted, like messages. On a Linux desktop without a keyring neither is encrypted.',
+      ru: 'Переписка с ИИ, напоминания и прозвища теперь хранятся зашифрованными, как и сообщения. На компьютере с Linux без связки ключей не шифруется ни то, ни другое.',
     ),
     BcReleaseNote(
       en: 'Tapping "Not sent — tap to retry" now sends the message again.',
@@ -59,8 +71,8 @@ const Map<String, List<BcReleaseNote>> kReleaseNotes = {
       ru: 'Отложенные в старых версиях сообщения больше не уходят сами и от другой записи: проверьте список и отправьте их сами.',
     ),
     BcReleaseNote(
-      en: 'A file being sent is no longer lost on an account switch, a restart or closing the window: it is sent or stays in the chat with retry.',
-      ru: 'Отправляемый файл больше не теряется при смене записи, перезапуске и закрытии окна: он уходит или остаётся в чате с повтором.',
+      en: 'A file being sent is no longer lost on an account switch, a restart or closing the window: it is sent or stays in the chat as not sent. You can retry it if the app still has the file.',
+      ru: 'Отправляемый файл больше не теряется при смене записи, перезапуске и закрытии окна: он уходит или остаётся в чате как неотправленный. Повторить можно, если файл ещё есть у приложения.',
     ),
     BcReleaseNote(
       en: 'A reply or mark as read from a notification goes from the account it was shown for.',
@@ -81,6 +93,22 @@ const Map<String, List<BcReleaseNote>> kReleaseNotes = {
     BcReleaseNote(
       en: 'Messages missed over a long time arrive as one notification.',
       ru: 'Пропущенные за долгое время сообщения приходят одним уведомлением.',
+    ),
+    BcReleaseNote(
+      en: 'New messages arrive within seconds after your computer or phone wakes from sleep. After a network change without sleep they can still take up to 45 seconds with some servers.',
+      ru: 'Новые сообщения приходят за секунды после пробуждения компьютера или телефона. После смены сети без сна с некоторыми серверами это всё ещё может занять до 45 секунд.',
+    ),
+    BcReleaseNote(
+      en: 'Unsent messages and files no longer disappear while the app is busy saving, and a file being sent no longer shows up twice.',
+      ru: 'Неотправленные сообщения и файлы больше не пропадают, пока приложение занято сохранением, а отправляемый файл не показывается дважды.',
+    ),
+    BcReleaseNote(
+      en: 'On first start the sign-in form appears without waiting for the system password storage.',
+      ru: 'При первом запуске форма входа появляется, не дожидаясь системного хранилища паролей.',
+    ),
+    BcReleaseNote(
+      en: 'Long words in translations are no longer shrunk until unreadable.',
+      ru: 'Длинные слова в переводах больше не сжимаются до нечитаемых.',
     ),
     BcReleaseNote(
       en: 'Known: rarely a large file does not send by itself on an account switch and waits in the chat for a retry; a retry can post a copy on a server that does not recognise repeats.',

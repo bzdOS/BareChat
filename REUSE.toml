@@ -703,3 +703,9 @@ path = [
 precedence = "override"
 SPDX-FileCopyrightText = "2026-Present Contributors to BareChat"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+[[annotations]]
+path = ["docs/screenshots/*.png"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026-Present Contributors to BareChat"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
