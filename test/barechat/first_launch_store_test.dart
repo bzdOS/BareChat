@@ -226,6 +226,8 @@ void main() {
     await tester.pump();
     expect(guard.opened, isTrue);
     expect(guard.calls, contains('pruneMediaCache'));
+    // The scheduled-send ticker lives as long as the app.
+    AppState().scheduledSend.dispose();
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 60));
   });
