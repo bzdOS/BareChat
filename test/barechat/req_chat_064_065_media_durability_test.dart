@@ -228,9 +228,8 @@ void main() {
       );
 
       test(
-        'the failure path leaves no content on the error bubble — an upload/send failure '
-        'now has no partially-completed state to distinguish (the send is atomic), matching '
-        'canRetrySend\'s existing "no content means not safe to retry" rule',
+        'a failed send names no server media on its error bubble and offers no '
+        'Retry of its own: only the core, which holds the bytes, may offer it',
         () async {
           final backend = _FakeBackend()
             ..failOnSend = Exception('offline, gave up');
@@ -241,7 +240,11 @@ void main() {
 
           await ctrl.sendMedia(bytes, 'image/png', 'photo.png', 'm.image');
 
-          expect(ctrl.events.single.content, isNull);
+          final failed = ctrl.events.single;
+          expect(failed.status, BCEventStatus.error);
+          // What the send knew (the size) stays shown; nothing to download.
+          expect(failed.content?.keys, ['info']);
+          expect(failed.canRetry, isFalse);
         },
       );
     },

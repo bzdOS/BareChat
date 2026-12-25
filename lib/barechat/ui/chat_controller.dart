@@ -2543,15 +2543,8 @@ class ChatController extends ChangeNotifier {
   /// [replaceOutgoing] resolves it to either the final sent bubble (full
   /// `content` with `url`/`file`/`info`) or an `error`-status bubble on any
   /// failure — including one from the upload step itself, not just the
-  /// final send. One real limitation, called out honestly rather than
-  /// papered over: unlike voice (which keeps the recorded file on disk),
-  /// nothing here re-uploads from scratch on retry — [bytes] only exists
-  /// for the duration of this call. [canRetrySend] reflects that: an
-  /// error bubble only offers the generic retry-the-same-content action
-  /// ([retrySend]) once its `content` already has a real `url`/`file`
-  /// (i.e. the upload itself succeeded and only the final `sendMessage`
-  /// failed) — never for an upload-stage failure, which would otherwise
-  /// silently resend a `msgtype` event with no attachment at all.
+  /// final send. Retry is the core's to offer ([BCEvent.canRetry],
+  /// [retryPending]): it holds the bytes, [bytes] here live for this call only.
   ///
   /// [caption] (REQ-MEDIA-044) is the sender-typed caption to use as the
   /// message `body` instead of [filename] — see [mediaBodyFor]. Null/absent
