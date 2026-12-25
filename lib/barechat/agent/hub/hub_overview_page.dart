@@ -239,10 +239,13 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
       try {
         final sync = await _core.status();
         if (!mounted) return;
-        if (_joining || sync.joining) {
+        // A join of this page holds the screen until the hub is here; the
+        // exchange that ends it goes on behind the hub.
+        if (sync.joining || (_joining && !sync.joined)) {
           setState(() => _sync = sync);
           return;
         }
+        _joining = false;
         _stopFollowing();
         if (sync.joined) {
           _invite.clear();
@@ -1024,7 +1027,9 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
         ('download', _, _) => l10n.hubLoadReceived(
           (_sync.received ?? 0) / (1024 * 1024),
         ),
-        ('unpack', _, _) => l10n.hubLoading,
+        ('unpack', _, _) => l10n.hubLoadUnpack(
+          (_sync.received ?? 0) / (1024 * 1024),
+        ),
         _ => l10n.hubLoadConnecting,
       };
     }

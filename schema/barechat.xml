@@ -1955,6 +1955,18 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-no-retry" action="expect-absent" semantics-id="hub-overview.load-retry" platforms="headless" />
   </scenario>
 
+  <!-- The first load is over while the call that made it still runs its first
+       exchange: the hub is shown, with no loader and no connection code. -->
+  <scenario id="hub-first-load-opens">
+    <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
+    <step id="open-connection" action="tap" semantics-id="hub-overview.link" platforms="headless" />
+    <step id="type-invite" action="enter-text" semantics-id="hub-overview.invite" value="{&quot;url&quot;:&quot;/stand-in/hub.git&quot;,&quot;node&quot;:&quot;bc-standin1&quot;}" platforms="headless" />
+    <step id="connect" action="tap" semantics-id="hub-overview.connect" platforms="headless" />
+    <step id="expect-hub" action="expect-present" semantics-id="hub-overview.add-task" platforms="headless" />
+    <step id="expect-no-loader" action="expect-absent" semantics-id="hub-overview.load-line" platforms="headless" />
+    <step id="expect-no-invite" action="expect-absent" semantics-id="hub-overview.invite" platforms="headless" />
+  </scenario>
+
   <!-- A fleet-sized hub on a narrow screen: the project's line opens the list,
        the filter finds a project by its name, the tap chooses it. -->
   <scenario id="hub-find-project-narrow">

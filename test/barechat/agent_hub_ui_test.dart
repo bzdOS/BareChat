@@ -377,6 +377,31 @@ void main() {
     expect(_id(HubOverviewIds.invite), findsNothing);
   });
 
+  testWidgets('the hub opens after the first load, the exchange goes on behind it', (t) async {
+    final hub = FakeHub()..joining = Completer<void>();
+    await _openPage(t, hub);
+    hub.state = {'state': 'joining', 'phase': 'unpack', 'received': 3 << 19};
+    await _invite(t, _code);
+    await t.tap(_id(HubOverviewIds.connect));
+    await t.pump(const Duration(milliseconds: 600));
+    await t.pump(const Duration(milliseconds: 600));
+    expect(_read(t, HubOverviewFinders.loadLine), 'Unpacking 1.5 MB');
+    // the core has the files and sends the join call on into its first exchange
+    hub.state = {'state': 'syncing', 'joined': true, 'phase': 'download', 'received': 4096};
+    for (var i = 0; i < 4; i++) {
+      await t.pump(const Duration(milliseconds: 600));
+    }
+    expect(hub.joining!.isCompleted, isFalse);
+    expect(_id(HubOverviewIds.loadLine), findsNothing);
+    expect(_id(HubOverviewIds.invite), findsNothing);
+    expect(_in(HubOverviewIds.syncState, 'Loading'), findsNothing);
+    hub.state = {'state': 'synced', 'joined': true, 'at': 1};
+    hub.joining!.complete();
+    await t.pumpAndSettle();
+    expect(_in(HubOverviewIds.syncState, 'Connected'), findsOneWidget);
+    expect(_id(HubOverviewIds.loadLine), findsNothing);
+  });
+
   testWidgets('a failed join keeps the invitation out of the screen and the log', (t) async {
     final invite = _sshCode;
     final hub = FakeHub()..errors['barechat_hub_join'] = 'bad code $_keyBody in $invite';

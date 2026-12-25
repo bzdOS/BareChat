@@ -2995,6 +2995,24 @@ final Map<String, Fixture> fixtures = {
       }
     },
   ),
+  // the join call is still in its first exchange when the files are already here
+  'hub-first-load-opens': _hubLocalFixture(
+    () => FakeHub()
+      ..joining = Completer<void>()
+      ..stateDuringJoin = {
+        'state': 'syncing',
+        'joined': true,
+        'phase': 'download',
+        'received': 4096,
+      },
+    const Size(800, 1600),
+    // the header turns while the exchange runs: a fixed run of frames
+    (tester) async {
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    },
+  ),
   // the hub with many projects: find one by name, on a narrow screen and a wide
   'hub-find-project-narrow': _hubLocalFixture(
     _manyProjects,

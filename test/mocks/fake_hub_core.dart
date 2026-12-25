@@ -82,6 +82,10 @@ class FakeHub {
   /// Holds `barechat_hub_join` open until completed.
   Completer<void>? joining;
 
+  /// What the status says from the moment the join is called, when set: the
+  /// core has its own say while the call is still running.
+  Map<String, Object?>? stateDuringJoin;
+
   /// The status a finished join leaves behind, when set.
   Map<String, dynamic>? stateAfterJoin;
 
@@ -124,7 +128,10 @@ class FakeHub {
   Future<String> invoke(String symbol, List<String> args) async {
     calls.add((symbol, args));
     await holds[symbol]?.future;
-    if (symbol == 'barechat_hub_join') await joining?.future;
+    if (symbol == 'barechat_hub_join') {
+      state = stateDuringJoin ?? state;
+      await joining?.future;
+    }
     if (symbol == 'barechat_hub_view') await viewing?.future;
     var error = errors[symbol];
     if (symbol == 'barechat_hub_join' && joinFailsOnce != null) {
