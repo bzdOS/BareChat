@@ -54,13 +54,13 @@ python3 - "$REPO_ROOT/linux/packaging/packages.yaml" > "$WORK/expected_el.txt" <
 import sys, yaml
 s = yaml.safe_load(open(sys.argv[1]))
 for row in s['requires'] + [r for r in s['dlopen'] if r['need'] == 'required']:
-    print(row.get('el', row['rpm']))
+    print('\n'.join((row.get('el', row['rpm']) or '').split()))
 PY
 python3 - "$REPO_ROOT/linux/packaging/packages.yaml" > "$WORK/expected_suse.txt" <<'PY'
 import sys, yaml
 s = yaml.safe_load(open(sys.argv[1]))
 for row in s['requires'] + [r for r in s['dlopen'] if r['need'] == 'required']:
-    print(row['suse'])
+    print('\n'.join((row['suse'] or '').split()))
 PY
 # names only the other family requires (a flavor's rpm must not carry them)
 grep -vxFf "$WORK/expected_suse.txt" "$WORK/expected_el.txt" > "$WORK/only_el.txt" || true
@@ -70,7 +70,7 @@ python3 - "$REPO_ROOT/linux/packaging/packages.yaml" > "$WORK/expected_arch.txt"
 import sys, yaml
 s = yaml.safe_load(open(sys.argv[1]))
 for row in s['requires'] + [r for r in s['dlopen'] if r['need'] == 'required']:
-    print(row['arch'])
+    print('\n'.join((row['arch'] or '').split()))
 PY
 python3 - "$REPO_ROOT/linux/packaging/packages.yaml" > "$WORK/expected_deb.txt" <<'PY'
 import sys, yaml
@@ -114,6 +114,8 @@ dpkg-deb -f "$DEB" Depends | tr ',' '\n' | sed 's/^ *//' | sort -u > "$WORK/deb_
 [ "$(sort -u "$WORK/expected_deb.txt")" = "$(cat "$WORK/deb_depends.txt")" ] || fail "deb: Depends differ from the schema deb column"
 ! grep -q t64 "$WORK/deb_depends.txt" || fail "deb: Depends carry a t64 name"
 has_line libegl1 "$WORK/deb_depends.txt" || fail "deb: Depends lack libegl1"
+has_line libgles2 "$WORK/deb_depends.txt" || fail "deb: Depends lack libgles2"
+has_line ca-certificates "$WORK/deb_depends.txt" || fail "deb: Depends lack ca-certificates"
 has_line "$SCHEMA_DESKTOP" "$WORK/deb_files.txt" || fail "deb: file list lacks the schema desktop path $SCHEMA_DESKTOP"
 
 # The rpm and Arch packages are built in containers.

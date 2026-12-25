@@ -153,10 +153,22 @@ def test_spec_requires_equal_schema(spec):
     assert spec['requires']['default'] == schema_deps('rpm')
     # the families really differ where the schema says so
     assert 'libgtk-3-0' in spec['requires']['suse'] and 'gtk3' in spec['requires']['default']
-    # the run-time dlopen of libEGL is a requirement of each family, by its own name
-    assert 'libEGL1' in spec['requires']['suse'] and 'libglvnd-egl' not in spec['requires']['suse']
-    assert 'libglvnd-egl' in spec['requires']['el'] and 'libEGL1' not in spec['requires']['el']
-    assert 'libglvnd-egl' in spec['requires']['default']
+    # EGL and OpenGL ES are opened at run time: a requirement of each family, by a name it has.
+    # openSUSE has no package called libEGL1: libglvnd carries both libraries there.
+    assert 'libglvnd' in spec['requires']['suse'] and 'libEGL1' not in spec['requires']['suse']
+    assert not {'libglvnd-egl', 'libglvnd-gles'} & set(spec['requires']['suse'])
+    for branch in ('el', 'default'):
+        assert {'libglvnd-egl', 'libglvnd-gles'} <= set(spec['requires'][branch])
+
+
+def test_every_family_requires_the_tls_roots(spec, pkgbuild):
+    # the app aborts at start without them, and a minimal system has none
+    for branch in ('el', 'default'):
+        assert 'ca-certificates' in spec['requires'][branch]
+    assert 'ca-certificates-mozilla' in spec['requires']['suse']
+    assert 'ca-certificates' in pkgbuild['depends']
+    # Arch's appindicator no longer pulls these in, and the binary links them
+    assert {'libayatana-indicator', 'ayatana-ido'} <= set(pkgbuild['depends'])
 
 
 def test_spec_recommends_optional_dlopen(spec, generated):
@@ -192,7 +204,7 @@ def deb_env(generated):
 def test_deb_depends_are_old_names_from_the_deb_column(generated):
     dep, rec = deb_env(generated)
     assert dep == schema_deps('deb')
-    assert 'libgtk-3-0' in dep and 'libegl1' in dep and 'libglib2.0-0' in dep
+    assert 'libgtk-3-0' in dep and 'libegl1' in dep and 'libgles2' in dep and 'libglib2.0-0' in dep
     assert not [d for d in dep + rec if 't64' in d]  # Debian 12 / Ubuntu 22.04 have no t64 names
     assert 'libasound2' not in dep
     assert rec == schema_deps('deb', 'optional') and 'libasound2' in rec

@@ -72,7 +72,7 @@ class BuildDebDepends(unittest.TestCase):
         r, out = self.build()
         self.assertEqual(r.returncode, 0, r.stderr)
         deps = self.field(out, "Depends")
-        for n in ("libgtk-3-0", "libegl1", "libglib2.0-0", "libsecret-1-0", "libc6"):
+        for n in ("libgtk-3-0", "libegl1", "libgles2", "libglib2.0-0", "libsecret-1-0", "libc6", "ca-certificates"):
             self.assertIn(n, deps.replace(",", " ").split())
         self.assertNotIn("t64", deps)
         self.assertNotIn("libasound2", deps.replace(",", " ").split())  # optional
