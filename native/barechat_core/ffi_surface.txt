@@ -250,7 +250,7 @@ barechat_erase_media(handle:pointer,mxc_urls:json) -> i32
 barechat_erase_room_media(handle:pointer,room_id:string) -> i32
 barechat_error_kind(text:string) -> string
 barechat_event_notify_actions(handle:pointer,room_id:string,event_id:string) -> string
-barechat_export_session(handle:pointer,passphrase:string) -> string
+barechat_export_session(handle:pointer,passphrase:string,path:string) -> string
 barechat_forget(handle:pointer,room_id:string) -> i32
 barechat_forget_start(handle:pointer,room_id:string,op:string) -> i32
 barechat_free_string(s:string) -> void
