@@ -21,6 +21,7 @@
 ///    main app.
 import 'dart:io' show Platform;
 
+import 'package:barechat/barechat/features/deep_links.dart';
 import 'package:barechat/barechat/features/incoming_share.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
@@ -63,6 +64,12 @@ class ShareIntentHandler {
   static bool get isSupported =>
       !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
+  /// What was handed over, links into the app aside: see [isAppLink].
+  static List<SharedMediaFile> _shares(List<SharedMediaFile> files) => [
+    for (final file in files)
+      if (!isAppLink(file.path)) file,
+  ];
+
   /// The share that launched the app (cold start via the share sheet), if
   /// any. Calls `reset()` after reading so the same share isn't replayed on
   /// the next app start. Returns an empty list (never throws) on any
@@ -80,7 +87,7 @@ class ShareIntentHandler {
         await ReceiveSharingIntent.instance.reset();
         await holdShare(snapshot);
       }
-      return snapshot;
+      return _shares(snapshot);
     } catch (_) {
       return [];
     }
@@ -94,7 +101,7 @@ class ShareIntentHandler {
         files,
       ) async {
         await holdShare(files);
-        return files;
+        return _shares(files);
       });
     } catch (_) {
       return const Stream.empty();

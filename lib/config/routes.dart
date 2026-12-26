@@ -3,6 +3,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:barechat/barechat/features/deep_links.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/app/restore_log.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
@@ -97,6 +98,11 @@ bool isForeignUriLocation(Uri uri) {
   return !handled.contains(uri.scheme.toLowerCase());
 }
 
+/// A foreign uri, or a link into the app: [DeepLinkHandler] reads that one, and
+/// the router would log it and show it as a page it cannot find.
+bool _notForRouter(Uri uri) =>
+    isForeignUriLocation(uri) || isAppLink(uri.toString());
+
 /// purpose: keeps a foreign-uri push (content:/file:) from reaching the
 /// router on a WARM app. The share page is pushed imperatively with its files
 /// only in `extra`; a later pushRouteInformation for the intent's data uri
@@ -106,7 +112,7 @@ bool isForeignUriLocation(Uri uri) {
 class ForeignUriPushObserver with WidgetsBindingObserver {
   @override
   Future<bool> didPushRouteInformation(RouteInformation routeInformation) {
-    if (!isForeignUriLocation(routeInformation.uri)) return Future.value(false);
+    if (!_notForRouter(routeInformation.uri)) return Future.value(false);
     debugPrint(
       'router: consumed foreign uri push ${routeInformation.uri.scheme}:',
     );
@@ -120,7 +126,7 @@ class ForeignUriPushObserver with WidgetsBindingObserver {
 /// other location (including unknown /bc/... paths) is left alone (null), so
 /// it matches or shows the error page exactly as before.
 String? ignoreForeignUriRedirect(Uri target, String? currentLocation) {
-  if (!isForeignUriLocation(target)) return null;
+  if (!_notForRouter(target)) return null;
   debugPrint('router: ignoring foreign uri location ${target.scheme}:');
   return currentLocation ?? '/';
 }
@@ -324,13 +330,11 @@ abstract class AppRoutes {
     // coverage already in place for several of these from REQ-PLAT-048).
     GoRoute(
       path: '/bc/settings',
-      pageBuilder: (context, state) =>
-          MaterialPage(child: BCSpacesRailShell(
-              child: const BCSettingsShell(
-                section: '',
-                child: BCUserSettings(),
-              ),
-            )),
+      pageBuilder: (context, state) => MaterialPage(
+        child: BCSpacesRailShell(
+          child: const BCSettingsShell(section: '', child: BCUserSettings()),
+        ),
+      ),
       routes: [
         GoRoute(
           path: 'devices',

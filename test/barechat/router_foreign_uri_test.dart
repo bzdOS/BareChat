@@ -71,6 +71,25 @@ void main() {
     });
   }
 
+  for (final uri in [
+    'im.barechat://login-callback?loginToken=k',
+    'im.barechat://chat/!r:s',
+    'matrix:roomid/r:s',
+  ]) {
+    testWidgets('${Uri.parse(uri).scheme} link never becomes a location', (
+      t,
+    ) async {
+      final r = _router('/bc/chat');
+      await _pump(t, r);
+      r.go(uri);
+      await t.pumpAndSettle();
+      expect(r.routerDelegate.currentConfiguration.uri.path, '/bc/chat');
+      final cold = _router(uri);
+      await _pump(t, cold);
+      expect(cold.routerDelegate.currentConfiguration.uri.toString(), '/');
+    });
+  }
+
   testWidgets('a real route still navigates', (t) async {
     final r = _router('/bc/chat');
     await _pump(t, r);

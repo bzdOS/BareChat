@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Compiles the share plugin's SharePaths.kt and FileDirectory.kt, the latter
-against stand-ins for Android, with the Kotlin compiler the Android build has
+"""Compiles the share plugin's Kotlin against stand-ins for Android and Flutter, with the Kotlin compiler the Android build has
 downloaded, and runs them. Skipped where that compiler is not there."""
 
 import os
@@ -15,11 +14,21 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PLUGIN = ROOT / ('third_party/receive_sharing_intent/android/src/main/kotlin/'
                  'com/kasem/receive_sharing_intent')
-SOURCES = [PLUGIN / 'SharePaths.kt', PLUGIN / 'FileDirectory.kt']
+SOURCES = [PLUGIN / name for name in
+           ('SharePaths.kt', 'FileDirectory.kt', 'ReceiveSharingIntentPlugin.kt')]
 CASES = r'''
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import io.flutter.embedding.engine.plugins.FlutterPlugin
+import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.EventChannel
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
 import com.kasem.receive_sharing_intent.FileDirectory
+import com.kasem.receive_sharing_intent.ReceiveSharingIntentPlugin
 import com.kasem.receive_sharing_intent.SharePaths
 import java.io.File
 import java.io.IOException
@@ -124,13 +133,159 @@ fun main(args: Array<String>) {
     must(take("file:///proc/self/environ") == null, "file uri")
     must(take("content://own.provider/x") == null, "own provider")
     must(take("content://10@own.provider/x") == null, "own provider with a user")
+
+    // only a share reaches Dart, at the launch and while running
+    fun handed(intent: Intent): Pair<String?, String?> {
+        val plugin = ReceiveSharingIntentPlugin()
+        plugin.onAttachedToEngine(
+                FlutterPlugin.FlutterPluginBinding(context, object : BinaryMessenger {}))
+        var live: String? = null
+        plugin.onListen(null, object : EventChannel.EventSink {
+            override fun success(event: Any?) { live = event as String? }
+        })
+        plugin.onAttachedToActivity(object : ActivityPluginBinding {
+            override val activity = Activity(intent)
+            override fun addOnNewIntentListener(listener: Any) {}
+            override fun removeOnNewIntentListener(listener: Any) {}
+        })
+        var initial: String? = null
+        plugin.onMethodCall(MethodCall("getInitialMedia"), object : MethodChannel.Result {
+            override fun success(result: Any?) { initial = result as String? }
+            override fun notImplemented() {}
+        })
+        val atLaunch = live
+        live = null
+        plugin.onNewIntent(intent)
+        must(live == atLaunch, "launch and running differ")
+        return Pair(initial, live)
+    }
+    for (link in listOf("im.barechat://login-callback?loginToken=k",
+            "im.barechat://chat/r", "matrix:roomid/r:s", "https://matrix.to/#/r")) {
+        for (type in listOf(null, "text/plain")) {
+            val view = Intent(Intent.ACTION_VIEW, type, Uri(link))
+            must(handed(view) == Pair(null, null), "a VIEW was handed on: $link $type")
+        }
+    }
+    val text = handed(Intent(Intent.ACTION_SEND, "text/plain",
+            extras = mapOf(Intent.EXTRA_TEXT to "https://a.example/p")))
+    for (value in listOf(text.first, text.second)) {
+        must(value != null && "path=https://a.example/p" in value && "type=text" in value,
+                "shared link: $value")
+    }
     println("ok")
 }
 '''
 
 # Only what FileDirectory.kt may touch: a shortcut through Environment,
 # DocumentsContract or MediaStore does not compile here.
+# Java, for the constants the plugin imports by name.
+JAVA_STUBS = {
+    'Bitmap.java': '''
+package android.graphics;
+public class Bitmap {
+    public enum CompressFormat { PNG }
+    public boolean compress(CompressFormat format, int quality, java.io.OutputStream out) { return true; }
+    public void recycle() {}
+}
+''',
+    'MediaMetadataRetriever.java': '''
+package android.media;
+public class MediaMetadataRetriever {
+    public static final int METADATA_KEY_DURATION = 9;
+    public static final int OPTION_CLOSEST_SYNC = 2;
+    public void setDataSource(String path) {}
+    public String extractMetadata(int key) { return null; }
+    public android.graphics.Bitmap getScaledFrameAtTime(long t, int option, int w, int h) { return null; }
+    public void release() {}
+}
+''',
+}
 STUBS = {
+    'Android.kt': '''
+package android.os
+interface Parcelable
+object Build { object VERSION { @JvmField val SDK_INT = 34 } }
+''',
+    'Intent.kt': '''
+package android.content
+import android.net.Uri
+class Intent(val action: String?, val type: String? = null, val data: Uri? = null,
+             private val extras: Map<String, Any> = emptyMap()) {
+    val dataString: String? get() = data?.toString()
+    fun getStringExtra(name: String) = extras[name] as String?
+    fun getStringArrayExtra(name: String): Array<String>? = null
+    @Suppress("UNCHECKED_CAST")
+    fun <T> getParcelableExtra(name: String): T? = extras[name] as T?
+    fun <T> getParcelableExtra(name: String, type: Class<T>): T? = getParcelableExtra(name)
+    fun <T> getParcelableArrayListExtra(name: String): java.util.ArrayList<T>? = null
+    fun <T> getParcelableArrayListExtra(name: String, type: Class<T>): java.util.ArrayList<T>? = null
+    companion object {
+        const val ACTION_VIEW = "android.intent.action.VIEW"
+        const val ACTION_SEND = "android.intent.action.SEND"
+        const val ACTION_SEND_MULTIPLE = "android.intent.action.SEND_MULTIPLE"
+        const val EXTRA_STREAM = "android.intent.extra.STREAM"
+        const val EXTRA_TEXT = "android.intent.extra.TEXT"
+        const val EXTRA_MIME_TYPES = "android.intent.extra.MIME_TYPES"
+    }
+}
+''',
+    'Activity.kt': '''
+package android.app
+class Activity(val intent: android.content.Intent)
+''',
+    'Json.kt': '''
+package org.json
+class JSONArray(private val items: List<Any?>) { override fun toString() = items.toString() }
+class JSONObject {
+    private val map = LinkedHashMap<String, Any?>()
+    fun put(name: String, value: Any?): JSONObject { map[name] = value; return this }
+    override fun toString() = map.toString()
+}
+''',
+    'FlutterPlugin.kt': '''
+package io.flutter.embedding.engine.plugins
+interface FlutterPlugin {
+    class FlutterPluginBinding(val applicationContext: android.content.Context,
+                               val binaryMessenger: io.flutter.plugin.common.BinaryMessenger)
+    fun onAttachedToEngine(binding: FlutterPluginBinding)
+    fun onDetachedFromEngine(binding: FlutterPluginBinding)
+}
+''',
+    'ActivityAware.kt': '''
+package io.flutter.embedding.engine.plugins.activity
+interface ActivityPluginBinding {
+    val activity: android.app.Activity
+    fun addOnNewIntentListener(listener: Any)
+    fun removeOnNewIntentListener(listener: Any)
+}
+interface ActivityAware {
+    fun onAttachedToActivity(binding: ActivityPluginBinding)
+    fun onDetachedFromActivityForConfigChanges()
+    fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding)
+    fun onDetachedFromActivity()
+}
+''',
+    'Channels.kt': '''
+package io.flutter.plugin.common
+interface BinaryMessenger
+class MethodCall(val method: String)
+class MethodChannel(messenger: BinaryMessenger, name: String) {
+    interface Result { fun success(result: Any?); fun notImplemented() }
+    interface MethodCallHandler { fun onMethodCall(call: MethodCall, result: Result) }
+    fun setMethodCallHandler(handler: MethodCallHandler) {}
+}
+class EventChannel(messenger: BinaryMessenger, name: String) {
+    interface EventSink { fun success(event: Any?) }
+    interface StreamHandler {
+        fun onListen(arguments: Any?, events: EventSink)
+        fun onCancel(arguments: Any?)
+    }
+    fun setStreamHandler(handler: StreamHandler) {}
+}
+object PluginRegistry {
+    interface NewIntentListener { fun onNewIntent(intent: android.content.Intent): Boolean }
+}
+''',
     'Context.kt': '''
 package android.content
 import android.content.pm.PackageManager
@@ -174,8 +329,9 @@ class Cursor(private val name: String?) : java.io.Closeable {
 ''',
     'Uri.kt': '''
 package android.net
-class Uri(value: String) {
-    private val uri = java.net.URI(value)
+class Uri(private val value: String) : android.os.Parcelable {
+    override fun toString() = value
+    private val uri = java.net.URI(value.substringBefore('#'))
     val scheme: String? = uri.scheme
     val authority: String? = uri.authority
 }
@@ -207,7 +363,7 @@ class SharePathsTest(unittest.TestCase):
                  'kotlin-script-runtime', 'kotlin-daemon-embeddable', 'trove4j',
                  'kotlinx-coroutines-core-jvm', 'annotations']
         jars = {n: jar(n) for n in names}
-        if not shutil.which('java') or not all(jars.values()):
+        if not shutil.which('java') or not shutil.which('javac') or not all(jars.values()):
             self.skipTest('no Kotlin compiler on this host')
         classpath = os.pathsep.join(str(j) for j in jars.values())
         # the cases read files, and nothing under /dev is readable
@@ -215,11 +371,16 @@ class SharePathsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=parent) as tmp:
             tmp = Path(tmp)
             (tmp / 'Cases.kt').write_text(CASES, encoding='utf-8')
-            for name, code in STUBS.items():
+            for name, code in {**STUBS, **JAVA_STUBS}.items():
                 (tmp / name).write_text(code, encoding='utf-8')
+            java = subprocess.run(['javac', '-d', str(tmp / 'out'),
+                                   *(str(tmp / name) for name in JAVA_STUBS)],
+                                  capture_output=True, text=True, timeout=300)
+            self.assertEqual(java.returncode, 0, java.stderr)
             build = subprocess.run(
                 ['java', '-cp', classpath, 'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler',
-                 '-no-stdlib', '-no-reflect', '-classpath', str(jars['kotlin-stdlib']),
+                 '-no-stdlib', '-no-reflect', '-classpath',
+                 os.pathsep.join([str(jars['kotlin-stdlib']), str(tmp / 'out')]),
                  '-d', str(tmp / 'out'), *map(str, SOURCES), str(tmp / 'Cases.kt'),
                  *(str(tmp / name) for name in STUBS)],
                 capture_output=True, text=True, timeout=600)

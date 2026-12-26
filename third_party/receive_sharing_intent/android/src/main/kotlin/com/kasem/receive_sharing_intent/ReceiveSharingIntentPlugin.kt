@@ -81,43 +81,24 @@ class ReceiveSharingIntentPlugin : FlutterPlugin, ActivityAware, MethodCallHandl
         }
     }
 
+    // BareChat patch: a share is SEND or SEND_MULTIPLE and nothing else. A VIEW
+    // is a link, which the app reads itself (app_links); the manifest offers
+    // the app for no file to view. Taken as a share, a link into the app,
+    // whatever it carries, would be put up to be sent to a room.
     private fun handleIntent(intent: Intent, initial: Boolean) {
-        when {
-            // Sharing or opening media (image, video, text, file)
-            intent.type != null && (
-                    intent.action == Intent.ACTION_VIEW
-                            || intent.action == Intent.ACTION_SEND
-                            || intent.action == Intent.ACTION_SEND_MULTIPLE) -> {
+        if (intent.type == null || intent.action != Intent.ACTION_SEND
+                && intent.action != Intent.ACTION_SEND_MULTIPLE) return
 
-                val value = getMediaUris(intent)
-                if (initial) initialMedia = value
-                latestMedia = value
-                eventSinkMedia?.success(latestMedia?.toString())
-            }
-
-            // Opening URL
-            intent.action == Intent.ACTION_VIEW -> {
-                val value = JSONArray(
-                        listOf(JSONObject()
-                                .put("path", intent.dataString)
-                                .put("type", MediaType.URL.value))
-                )
-                if (initial) initialMedia = value
-                latestMedia = value
-                eventSinkMedia?.success(latestMedia?.toString())
-            }
-        }
+        val value = getMediaUris(intent)
+        if (initial) initialMedia = value
+        latestMedia = value
+        eventSinkMedia?.success(latestMedia?.toString())
     }
 
     private fun getMediaUris(intent: Intent?): JSONArray? {
         if (intent == null) return null
 
         return when (intent.action) {
-            Intent.ACTION_VIEW -> {
-                val uri = intent.data
-                toJsonObject(uri, null, intent.type)?.let { JSONArray(listOf(it)) }
-            }
-
             Intent.ACTION_SEND -> {
                 val uri = intent.parcelable<Uri>(Intent.EXTRA_STREAM)
                 val text = intent.getStringExtra(Intent.EXTRA_TEXT)

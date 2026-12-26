@@ -67,6 +67,15 @@ import 'package:gtk/gtk.dart';
   return null;
 }
 
+/// Whether [value] is a link into this app: its own scheme or `matrix:`.
+/// [DeepLinkHandler] alone reads those. The answer to a sign-in is one of them
+/// and carries its key, so none is shared, routed, shown or logged.
+bool isAppLink(String value) {
+  final link = value.trim().toLowerCase();
+  return (link.startsWith('im.barechat:') || link.startsWith('matrix:')) &&
+      !link.contains(RegExp(r'\s'));
+}
+
 class DeepLinkHandler {
   DeepLinkHandler._();
   static final DeepLinkHandler instance = DeepLinkHandler._();
@@ -197,7 +206,8 @@ class DeepLinkHandler {
           // listener for it fire" the same way this pass needed to.
           if (Platform.environment['BARECHAT_DEBUG_OPEN'] != null) {
             debugPrintSynchronously(
-              'BARECHAT_DEBUG_OPEN_DART: gtk open listener received ${files.first}'
+              'BARECHAT_DEBUG_OPEN_DART: gtk open listener received '
+              '${uri != null && _isSsoCallback(uri) ? 'a sign-in answer' : files.first}'
               '${uri == null ? ' (unparseable as a Uri)' : ''}',
             );
           }

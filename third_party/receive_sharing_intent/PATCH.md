@@ -83,6 +83,15 @@ Dart side removes the copies when the transfer is over. `EXTRA_TEXT` without a
 file is always of type text, and a file is never of type text whatever its MIME
 type. Guarded by `scripts/test_share_intake_kotlin.py`.
 
+## Only shares are taken
+
+`ReceiveSharingIntentPlugin.handleIntent()`: `ACTION_SEND` and
+`ACTION_SEND_MULTIPLE` only, at the first launch and in `onNewIntent`. Upstream
+also takes every `ACTION_VIEW` as shared content; here a link into the app is
+read by `app_links` alone, and the manifest offers the app for no file to view.
+`ShareIntentHandler` drops a value that is such a link as well. Guarded by
+`scripts/test_share_intake_kotlin.py`.
+
 ## How to remove this fork
 
 Once either of these happens, drop `third_party/receive_sharing_intent/`

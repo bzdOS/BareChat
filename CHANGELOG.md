@@ -71,6 +71,7 @@ accounts.
 
 ### Fixed
 
+- A sign-in returning from the browser no longer opens Share.
 - A message waiting to be sent now leaves within seconds once the server is
   reachable again, instead of waiting out the old connection.
 - In encrypted rooms, a device the recipient had only just added could be unable
