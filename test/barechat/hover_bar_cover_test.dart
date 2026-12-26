@@ -45,6 +45,7 @@ Widget _message(
   required bool outgoing,
   required String body,
   String id = r'$m',
+  bool reacted = false,
 }) => HoverReactionBar(
   outgoing: outgoing,
   onReact: seen.reacted.add,
@@ -65,7 +66,17 @@ Widget _message(
     // a message that follows its sender's previous one has no name above it:
     // its first line is the top of the row
     grouped: true,
-    reactions: const [],
+    reactions: [
+      if (reacted)
+        BCEvent(
+          r'$r',
+          senderId: '@bob:example.org',
+          eventType: 'm.reaction',
+          content: {
+            'm.relates_to': {'event_id': r'$m', 'key': '👍'},
+          },
+        ),
+    ],
     resolveMxc: (s) => s,
     onReact: (_) {},
     onDelete: () {},
@@ -375,6 +386,63 @@ void main() {
     await t.pumpAndSettle();
     expect(ChatFinders.quickReaction, findsNothing);
     expect(ChatFinders.hoverSelect, findsNothing);
+    await end(t, mouse);
+  });
+
+  testWidgets('after a reaction is put or taken back the bar stays away '
+      'until the mouse leaves the message', (t) async {
+    final seen = _Seen();
+    await _show(t, [
+      const SizedBox(height: 200),
+      _message(seen, outgoing: false, body: _link, reacted: true),
+    ]);
+    final mouse = await _mouse(t);
+    final words = _words(t, 0).center;
+
+    // chosen in the bar
+    await mouse.moveTo(words);
+    await t.pumpAndSettle();
+    final emoji = t.getCenter(ChatFinders.quickReaction.first);
+    await mouse.moveTo(emoji);
+    await t.pumpAndSettle();
+    await mouse.down(emoji);
+    await mouse.up();
+    await t.pumpAndSettle();
+    expect(ChatFinders.quickReaction, findsNothing);
+    await mouse.moveTo(words);
+    await t.pumpAndSettle();
+    expect(ChatFinders.quickReaction, findsNothing);
+    await mouse.moveTo(const Offset(5, 590));
+    await t.pumpAndSettle();
+    await mouse.moveTo(words);
+    await t.pumpAndSettle();
+    expect(ChatFinders.quickReaction, findsWidgets);
+
+    // the reaction under the message
+    final chip = t.getCenter(ChatFinders.reactionChip);
+    await mouse.moveTo(chip);
+    await t.pumpAndSettle();
+    expect(ChatFinders.quickReaction, findsWidgets);
+    await mouse.down(chip);
+    await mouse.up();
+    // the bubble waits for a second press before the chip gets this one
+    await t.pump(kDoubleTapTimeout);
+    await t.pumpAndSettle();
+    expect(ChatFinders.quickReaction, findsNothing);
+    await mouse.moveTo(words);
+    await t.pumpAndSettle();
+    expect(ChatFinders.quickReaction, findsNothing);
+    await mouse.moveTo(const Offset(5, 590));
+    await t.pumpAndSettle();
+    await mouse.moveTo(words);
+    await t.pumpAndSettle();
+    expect(ChatFinders.quickReaction, findsWidgets);
+
+    // a press on the words is no choice
+    await mouse.down(words);
+    await mouse.up();
+    await t.pumpAndSettle();
+    expect(ChatFinders.quickReaction, findsWidgets);
     await end(t, mouse);
   });
 

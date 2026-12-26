@@ -428,6 +428,15 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="hover-other-message" action="hover" semantics-id="chat.message-bubble" value="body number 2" platforms="headless" />
     <step id="tap-hover-reply" action="tap" semantics-id="chat.hover-reply" platforms="headless" />
     <step id="expect-reply-strip" action="expect-present" semantics-id="chat.reply-cancel" platforms="headless" />
+    <step id="hover-to-react" action="hover" semantics-id="chat.message-bubble" value="body number 1" platforms="headless" />
+    <step id="pick-hover-reaction" action="tap" semantics-id="chat.quick-reaction" value="👍" platforms="headless" />
+    <step id="expect-bar-gone" action="expect-absent" semantics-id="chat.hover-reply" platforms="headless" />
+    <step id="expect-hover-chip" action="expect-text" semantics-id="chat.reaction-chip" value="👍" platforms="headless" />
+    <step id="hover-away" action="hover" semantics-id="chat.message-bubble" value="body number 2" platforms="headless" />
+    <step id="hover-chip-message" action="hover" semantics-id="chat.message-bubble" value="body number 1" platforms="headless" />
+    <step id="expect-bar-back" action="expect-present" semantics-id="chat.hover-reply" platforms="headless" />
+    <step id="take-reaction-back" action="tap" semantics-id="chat.reaction-chip" platforms="headless" />
+    <step id="expect-bar-gone-again" action="expect-absent" semantics-id="chat.hover-reply" platforms="headless" />
   </scenario>
 
   <scenario id="link-unknown-room">

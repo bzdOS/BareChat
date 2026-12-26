@@ -58,7 +58,8 @@ class _HoverScope extends InheritedWidget {
 /// Shows [float] by [child] while the mouse is over the child or over [float].
 ///
 /// The float is placed by the child's place at the time it appears: scrolling
-/// takes it away, and the next move of the mouse brings it back.
+/// takes it away, and the next move of the mouse brings it back. Dismissed
+/// after a choice is made, it stays away until the mouse leaves the child.
 class BCHoverFloat extends StatefulWidget {
   const BCHoverFloat({
     super.key,
@@ -73,9 +74,19 @@ class BCHoverFloat extends StatefulWidget {
 
   final Widget child;
 
-  /// Built while shown; [hide] takes it away, as after a press on it.
+  /// Built while shown; [hide] dismisses it, as after a press on it.
   final Widget Function(BuildContext context, VoidCallback hide) float;
   final BCHoverPlace place;
+
+  /// Dismisses what floats by the outermost [BCHoverFloat] around [context]:
+  /// the choice it offers has been made by other means.
+  static void dismiss(BuildContext context) {
+    var host = context.getInheritedWidgetOfExactType<_HoverScope>()?.host;
+    while (host?._outer != null) {
+      host = host!._outer;
+    }
+    host?._dismiss();
+  }
 
   @override
   State<BCHoverFloat> createState() => _BCHoverFloatState();
@@ -95,6 +106,10 @@ class _BCHoverFloatState extends State<BCHoverFloat> {
   bool _onInner = false;
   bool _outerShown = false;
   bool _scrolledAway = false;
+  bool _dismissed = false;
+
+  /// Where on the screen the mouse was last seen on the child or the float.
+  Offset? _at;
 
   /// In the overlay's coordinates: the child, the list it scrolls in and where
   /// the pointer came in; and the bubble within the child.
@@ -104,7 +119,8 @@ class _BCHoverFloatState extends State<BCHoverFloat> {
   Rect? _bubble;
 
   bool get _hovered => _onChild || _onFloat || _onInner;
-  bool get _shown => _hovered || _outerShown;
+  bool get _open => !_dismissed && _hovered;
+  bool get _shown => !_dismissed && (_hovered || _outerShown);
 
   @override
   void didChangeDependencies() {
@@ -201,12 +217,12 @@ class _BCHoverFloatState extends State<BCHoverFloat> {
 
   void _change(VoidCallback change) {
     if (!mounted) return;
-    final hovered = _hovered;
+    final open = _open;
     change();
     _sync();
-    if (hovered == _hovered) return;
+    if (open == _open) return;
     for (final inner in _inner.toList()) {
-      inner._follow(_hovered);
+      inner._follow(_open);
     }
   }
 
@@ -230,6 +246,41 @@ class _BCHoverFloatState extends State<BCHoverFloat> {
   void _overFloat(bool over) {
     _change(() => _onFloat = over);
     _outer?._change(() => _outer!._onInner = over);
+    if (!over) {
+      _left();
+      _outer?._left();
+    }
+  }
+
+  /// The mouse has left a region: once it is in none of them, what was
+  /// dismissed may show again. Not at once: it leaves one before it enters
+  /// the next.
+  void _left() {
+    scheduleMicrotask(() {
+      if (mounted && _dismissed && !_hovered) {
+        _change(() => _dismissed = false);
+      }
+    });
+  }
+
+  /// Takes the float away until the mouse has left. With the mouse elsewhere
+  /// than on the child there is nothing to wait for.
+  void _dismiss() {
+    final at = _at;
+    var onChild = false;
+    if (mounted && at != null) {
+      _measure();
+      final overlay =
+          Overlay.of(context).context.findRenderObject()! as RenderBox;
+      onChild = _child.contains(overlay.globalToLocal(at));
+    }
+    _change(() {
+      // the float goes from under the mouse without an exit event
+      _onFloat = _onInner = _outerShown = false;
+      if (!onChild) _onChild = false;
+      _dismissed = onChild;
+    });
+    _outer?._change(() => _outer!._onInner = false);
   }
 
   void _hide() {
@@ -254,6 +305,7 @@ class _BCHoverFloatState extends State<BCHoverFloat> {
         onEnter: (_) => _overFloat(true),
         onExit: (_) => _overFloat(false),
         child: Listener(
+          onPointerDown: (e) => _at = e.position,
           // the wheel over the float still moves the list under it
           onPointerSignal: (e) {
             final position = _position;
@@ -266,7 +318,7 @@ class _BCHoverFloatState extends State<BCHoverFloat> {
           // its own Material: the ink of its buttons is painted here
           child: Material(
             type: MaterialType.transparency,
-            child: Builder(builder: (inner) => widget.float(inner, _hide)),
+            child: Builder(builder: (inner) => widget.float(inner, _dismiss)),
           ),
         ),
       ),
@@ -293,11 +345,19 @@ class _BCHoverFloatState extends State<BCHoverFloat> {
 
   @override
   Widget build(BuildContext context) => MouseRegion(
-    onEnter: (e) => _enter(e.position),
+    onEnter: (e) {
+      _at = e.position;
+      _enter(e.position);
+    },
     onHover: (e) {
+      _at = e.position;
       if (_scrolledAway) _enter(e.position);
     },
-    onExit: (_) => _change(() => _onChild = false),
+    onExit: (_) {
+      _at = null;
+      _change(() => _onChild = false);
+      _left();
+    },
     child: _HoverScope(host: this, child: widget.child),
   );
 }

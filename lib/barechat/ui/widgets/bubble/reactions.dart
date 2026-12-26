@@ -9,6 +9,7 @@ import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/utils.dart';
+import 'package:barechat/barechat/ui/widgets/bc_hover_float.dart';
 import 'package:barechat/barechat/ui/widgets/bc_hover_tip.dart';
 import 'package:barechat/barechat/ui/widgets/bc_long_press.dart';
 import 'package:barechat/barechat/ui/widgets/emoji_picker.dart';
@@ -335,6 +336,7 @@ extension BubbleReactions on BCMessageBubbleInputs {
           duration: const Duration(seconds: 2),
         ),
       );
+    BCHoverFloat.dismiss(context);
     onReact(emoji);
   }
 

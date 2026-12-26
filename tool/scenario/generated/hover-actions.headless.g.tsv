@@ -12,3 +12,12 @@ close-profile	tap	dialog.cancel	-	-	-	-	-	yes
 hover-other-message	hover	chat.message-bubble	-	-	-	body number 2	-	yes
 tap-hover-reply	tap	chat.hover-reply	-	-	-	-	-	yes
 expect-reply-strip	expect-present	chat.reply-cancel	-	-	-	-	-	yes
+hover-to-react	hover	chat.message-bubble	-	-	-	body number 1	-	yes
+pick-hover-reaction	tap	chat.quick-reaction	-	-	-	👍	-	yes
+expect-bar-gone	expect-absent	chat.hover-reply	-	-	-	-	-	yes
+expect-hover-chip	expect-text	chat.reaction-chip	-	-	-	👍	-	yes
+hover-away	hover	chat.message-bubble	-	-	-	body number 2	-	yes
+hover-chip-message	hover	chat.message-bubble	-	-	-	body number 1	-	yes
+expect-bar-back	expect-present	chat.hover-reply	-	-	-	-	-	yes
+take-reaction-back	tap	chat.reaction-chip	-	-	-	-	-	yes
+expect-bar-gone-again	expect-absent	chat.hover-reply	-	-	-	-	-	yes
