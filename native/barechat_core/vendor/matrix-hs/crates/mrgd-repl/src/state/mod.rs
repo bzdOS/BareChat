@@ -97,7 +97,7 @@
 //              OWNERSHIP-PARTITION cross-node deferral pattern already used for OTK
 //              claim in routes/keys.rs): a download miss on a node that did not receive
 //              the upload currently 404s instead of querying the owner over Zenoh.
-// DEPENDENCIES: std::sync::Mutex, crate::substrate::matrix_events::RoomLog,
+// DEPENDENCIES: mrgd_core::sync, crate::substrate::matrix_events::RoomLog,
 //               persist::PersistCtx,
 //               (cluster only) crate::substrate::crdt::ZenohCrdtSink, zenoh
 // PUBLIC_API: AppState, StateEvent, UserRecord, ClusterConfig (cluster only)
@@ -121,11 +121,12 @@ use crate::substrate::barrier::ClaimStore;
 use crate::substrate::matrix_events::RoomLog;
 use crate::substrate::node_auth::{NodeKeyStore, NodeSigner};
 use serde_json::{json, Value};
+use mrgd_core::sync::{Mutex, RwLock};
 use std::{
     collections::{HashMap, HashSet, VecDeque},
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
-    sync::{Arc, Mutex, OnceLock, RwLock},
+    sync::{Arc, OnceLock},
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -474,6 +475,22 @@ impl AppState {
     // MATRIX_HS_HUBD_OPERATORS.
     pub fn hub_operators_override(&self) -> Option<Vec<String>> {
         self.hub_operators.lock().ok().and_then(|list| list.clone())
+    }
+
+    // CONTRACT: The push gateways allowed at a private address: "host" or
+    // "host:port" (tests, embedders; otherwise MATRIX_HS_PUSH_ALLOW_HOSTS).
+    pub fn set_push_allow_hosts(&self, hosts: Vec<String>) {
+        if let Ok(mut slot) = self.push.allow_hosts.lock() {
+            *slot = Some(hosts);
+        }
+    }
+
+    pub fn push_allow_hosts(&self) -> Vec<String> {
+        let set = self.push.allow_hosts.lock().ok().and_then(|hosts| hosts.clone());
+        set.unwrap_or_else(|| {
+            let env = std::env::var("MATRIX_HS_PUSH_ALLOW_HOSTS").unwrap_or_default();
+            env.split(',').map(str::trim).filter(|h| !h.is_empty()).map(str::to_string).collect()
+        })
     }
 
     // CONTRACT: Name the operators on this state (tests, embedders).
@@ -1514,7 +1531,7 @@ impl ClusterState {
                             crate::substrate::matrix_events::delta_from_bytes(&bytes)
                                 .map(|delta| {
                                     delta.pdus.iter().any(|pdu| {
-                                        if pdu.kind != "m.room.member" { return false; }
+                                        if pdu.kind != "m.room.member" || pdu.room_id != room_id { return false; }
                                         let Ok(content_val) = serde_json::from_slice::<serde_json::Value>(&pdu.content) else { return false; };
                                         if content_val.get("membership").and_then(|m| m.as_str()) != Some("invite") { return false; }
                                         let Some(invited_user) = content_val.get("state_key").and_then(|k| k.as_str()) else { return false; };
@@ -2374,6 +2391,9 @@ pub struct PushState {
     /// routes/push.rs::dispatch_push to decide who/where to POST message
     /// notifications. Node-local only — NOT persisted, NOT cluster-replicated.
     pub pushers: Mutex<HashMap<(String, String, String), PusherRecord>>,
+    /// Gateways that may be at a private address, when set here instead of
+    /// MATRIX_HS_PUSH_ALLOW_HOSTS.
+    pub allow_hosts: Mutex<Option<Vec<String>>>,
 }
 
 // AccountData:start
@@ -3718,7 +3738,7 @@ impl AppState {
     //   sideEffects: account_state.jsonl; the record's epoch and kept_token
     // AppState::revoke_sessions:end
     pub fn revoke_sessions(&self, localpart: &str, keep: Option<String>) -> Result<(), String> {
-        static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        static ONE: mrgd_core::sync::Mutex<()> = mrgd_core::sync::Mutex::new(());
         let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
         let epoch = match self.users.lock().map_err(|e| e.to_string())?.get(localpart) {
             Some(record) => record.epoch.saturating_add(1),
@@ -6427,13 +6447,8 @@ pub fn selective_note_invite(
             "{}.secret",
             crate::persist::sanitize_filename(room_id)
         ));
-        if std::fs::write(&path, secret).is_err() {
+        if mrgd_core::durable::replace_file(&path, secret, true).is_err() {
             return false;
-        }
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
         }
     }
     if let Ok(mut m) = state.room_secrets.lock() {

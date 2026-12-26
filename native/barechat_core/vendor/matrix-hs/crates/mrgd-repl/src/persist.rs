@@ -116,7 +116,11 @@ pub fn sanitize_filename(s: &str) -> String {
     }
     // Truncate at 200 bytes (safe well below typical NAME_MAX=255).
     if out.len() > 200 {
-        out.truncate(200);
+        let mut end = 200;
+        while !out.is_char_boundary(end) {
+            end -= 1;
+        }
+        out.truncate(end);
     }
     out
 }
@@ -137,7 +141,7 @@ pub struct PersistCtx {
     pub data_dir: Option<PathBuf>,
     /// Journal lines of what is already in memory and could not be written, in
     /// the order they must reach the disk.
-    unwritten: std::sync::Mutex<std::collections::VecDeque<(PathBuf, String)>>,
+    unwritten: mrgd_core::sync::Mutex<std::collections::VecDeque<(PathBuf, String)>>,
     behind: std::sync::atomic::AtomicBool,
 }
 // PersistCtx:end
@@ -153,9 +157,13 @@ impl PersistCtx {
     pub fn new(data_dir: Option<PathBuf>) -> Self {
         if let Some(ref dir) = data_dir {
             // Best-effort: create directory structure.  Errors are printed but not fatal.
-            if let Err(e) = fs::create_dir_all(dir.join("rooms")) {
+            // What is here is closed to other accounts, and so is what older
+            // versions left.
+            let made = mrgd_core::durable::create_private_dir(&dir.join("rooms"))
+                .and_then(|()| mrgd_core::durable::close_to_others(dir));
+            if let Err(e) = made {
                 eprintln!(
-                    "matrix-hs persist: create_dir_all {}/rooms: {e}",
+                    "matrix-hs persist: private directory {}: {e}",
                     dir.display()
                 );
             }
@@ -260,7 +268,7 @@ fn write_line(path: &Path, line: &str, force_sync: bool) -> Result<(), String> {
                     Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
                     _ => {}
                 }
-                v.insert(OpenOptions::new().create(true).append(true).open(path)?)
+                v.insert(mrgd_core::durable::owner_only(OpenOptions::new().create(true).append(true)).open(path)?)
             }
         };
         // Durability policy. Default: fsync every line (the journal is the ONLY
@@ -319,8 +327,8 @@ fn fsync_interval_ms() -> u64 {
 //   input:   none (static)
 //   output:  none
 //   sideEffects: none
-static LAST_FSYNC: std::sync::Mutex<Option<std::time::Instant>> =
-    std::sync::Mutex::new(None);
+static LAST_FSYNC: mrgd_core::sync::Mutex<Option<std::time::Instant>> =
+    mrgd_core::sync::Mutex::new(None);
 // LAST_FSYNC:end
 
 // fsync_due:start
@@ -357,7 +365,7 @@ fn fsync_due(interval: u64) -> bool {
 //   output:  none
 //   sideEffects: none
 static APPEND_FILES: std::sync::OnceLock<
-    std::sync::Mutex<std::collections::HashMap<PathBuf, std::fs::File>>,
+    mrgd_core::sync::Mutex<std::collections::HashMap<PathBuf, std::fs::File>>,
 > = std::sync::OnceLock::new();
 // APPEND_FILES:end
 
@@ -368,8 +376,8 @@ static APPEND_FILES: std::sync::OnceLock<
 //   output: &'static Mutex<HashMap<PathBuf, File>>
 //   sideEffects: initialises on first call
 fn append_files(
-) -> &'static std::sync::Mutex<std::collections::HashMap<PathBuf, std::fs::File>> {
-    APPEND_FILES.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
+) -> &'static mrgd_core::sync::Mutex<std::collections::HashMap<PathBuf, std::fs::File>> {
+    APPEND_FILES.get_or_init(|| mrgd_core::sync::Mutex::new(std::collections::HashMap::new()))
 }
 // append_files:end
 
@@ -412,8 +420,8 @@ pub(crate) fn forget_append_handle(path: &Path) {
 //   sideEffects: runs and removes the registered hook for that path
 // compaction_test_hook:end
 pub type CompactionHook = Box<dyn FnOnce() + Send>;
-pub static COMPACTION_HOOKS: std::sync::Mutex<Vec<(PathBuf, CompactionHook)>> =
-    std::sync::Mutex::new(Vec::new());
+pub static COMPACTION_HOOKS: mrgd_core::sync::Mutex<Vec<(PathBuf, CompactionHook)>> =
+    mrgd_core::sync::Mutex::new(Vec::new());
 // CONTRACT: Test-only: run and remove the hook registered for this path, if any, before compaction proceeds.
 fn compaction_test_hook(path: &Path) {
     let hook = {
@@ -431,8 +439,8 @@ fn compaction_test_hook(path: &Path) {
 //            (e.g. the in-memory timeline) at the instant the journal line lands,
 //            to pin the write-order invariant compaction relies on.
 // append_test_hook:end
-pub static APPEND_HOOKS: std::sync::Mutex<Vec<(PathBuf, CompactionHook)>> =
-    std::sync::Mutex::new(Vec::new());
+pub static APPEND_HOOKS: mrgd_core::sync::Mutex<Vec<(PathBuf, CompactionHook)>> =
+    mrgd_core::sync::Mutex::new(Vec::new());
 // CONTRACT: Test-only: run and remove the hook registered for this path, if any, before an append proceeds.
 fn append_test_hook(path: &Path) {
     let hook = {
@@ -596,7 +604,7 @@ fn swap_journal_file_carry(
 //   output: a mutex taken around read -> temp -> swap
 //   sideEffects: none
 // REWRITE_LOCK:end
-static REWRITE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+static REWRITE_LOCK: mrgd_core::sync::Mutex<()> = mrgd_core::sync::Mutex::new(());
 
 // CONTRACT: Take REWRITE_LOCK; a poisoned lock guards no data, so it is taken anyway.
 fn rewrite_guard() -> std::sync::MutexGuard<'static, ()> {
@@ -663,7 +671,7 @@ fn dedup_journal_file(path: &Path) {
         if !dropped {
             return Ok(());
         }
-        let mut tmp = File::create(&tmp_path)?;
+        let mut tmp = mrgd_core::durable::owner_only(OpenOptions::new().write(true).create(true).truncate(true)).open(&tmp_path)?;
         tmp.write_all(&kept)?;
         tmp.sync_data()?;
         drop(tmp);
@@ -798,7 +806,7 @@ pub fn compact_room_pdumeta_above(dir: &Path, room_id: &str, event_ids_kept: &Ha
             return Ok(());
         }
 
-        let mut tmp = File::create(&tmp_path)?;
+        let mut tmp = mrgd_core::durable::owner_only(OpenOptions::new().write(true).create(true).truncate(true)).open(&tmp_path)?;
         for line in &lines {
             tmp.write_all(line.as_bytes())?;
         }
@@ -835,9 +843,9 @@ pub fn persist_room_gc(dir: &Path, room_id: &str, depth: u64) {
         .join("rooms")
         .join(format!("{}.gc", sanitize_filename(room_id)));
     if let Some(parent) = path.parent() {
-        let _ = fs::create_dir_all(parent);
+        let _ = mrgd_core::durable::create_private_dir(parent);
     }
-    if let Err(e) = mrgd_core::durable::replace_file(&path, depth.to_string().as_bytes(), false) {
+    if let Err(e) = mrgd_core::durable::replace_file(&path, depth.to_string().as_bytes(), true) {
         eprintln!("matrix-hs persist_room_gc {room_id}: {e}");
     }
 }
@@ -971,7 +979,7 @@ pub fn prune_room_journal(dir: &Path, room_id: &str, event_ids_kept: &HashSet<St
             }
         }
 
-        let mut tmp = File::create(&tmp_path)?;
+        let mut tmp = mrgd_core::durable::owner_only(OpenOptions::new().write(true).create(true).truncate(true)).open(&tmp_path)?;
         for line in &lines {
             tmp.write_all(line.as_bytes())?;
         }
@@ -1067,7 +1075,7 @@ pub fn compact_to_device_journal(dir: &Path, keep_msg_ids: &HashSet<String>) {
             return Ok(());
         }
 
-        let mut tmp = File::create(&tmp_path)?;
+        let mut tmp = mrgd_core::durable::owner_only(OpenOptions::new().write(true).create(true).truncate(true)).open(&tmp_path)?;
         for line in &kept {
             tmp.write_all(line.as_bytes())?;
             tmp.write_all(b"\n")?;
@@ -1455,11 +1463,11 @@ impl AppState {
         let media_dir = dir.join("media");
         let filename = sanitize_filename(media_id);
         let blob_path = media_dir.join(&filename);
-        let written = fs::create_dir_all(&media_dir)
-            .and_then(|()| mrgd_core::durable::replace_file(&blob_path, bytes, false))
+        let written = mrgd_core::durable::create_private_dir(&media_dir)
+            .and_then(|()| mrgd_core::durable::replace_file(&blob_path, bytes, true))
             .and_then(|()| {
                 let ct_path = media_dir.join(format!("{filename}.ct"));
-                mrgd_core::durable::replace_file(&ct_path, content_type.as_bytes(), false)
+                mrgd_core::durable::replace_file(&ct_path, content_type.as_bytes(), true)
             });
         written.map_err(|e| {
             let _ = fs::remove_file(&blob_path);
@@ -1855,14 +1863,9 @@ fn backfill_missing_room_secrets(state: &std::sync::Arc<AppState>, data_dir: &Pa
         }
         // Generate and persist the secret
         let room_secret: Vec<u8> = (0..32).map(|_| rand::random::<u8>()).collect();
-        if let Err(e) = std::fs::write(&secret_path, &room_secret) {
+        if let Err(e) = mrgd_core::durable::replace_file(&secret_path, &room_secret, true) {
             mrgd_core::wall_eprintln!("[matrix-hs] backfill: secret sidecar for {room_id}: {e}");
             continue;
-        }
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(&secret_path, std::fs::Permissions::from_mode(0o600));
         }
         if let Ok(mut m) = state.room_secrets.lock() {
             m.insert(room_id.to_string(), room_secret.clone());
@@ -3087,7 +3090,7 @@ impl BoundedIdSet {
     }
 
     fn seeded_from_timeline(
-        timeline: &std::sync::Mutex<HashMap<String, crate::state::RoomTimeline>>,
+        timeline: &mrgd_core::sync::Mutex<HashMap<String, crate::state::RoomTimeline>>,
         room_id: &str,
         cap: usize,
     ) -> Self {
@@ -3975,5 +3978,14 @@ mod replay_load_tests {
             assert_eq!(meta.take(id).map(|m| m.depth), Some(depth), "{id}");
         }
         assert!(meta.take("$x").is_none() && meta.take("$a").is_none());
+    }
+}
+
+#[cfg(test)]
+mod long_name_tests {
+    #[test]
+    fn a_long_name_is_cut_between_characters() {
+        let name = super::sanitize_filename(&format!("!{}\u{e9}", "a".repeat(196)));
+        assert!(name.len() <= 200 && name.starts_with("%21aaa"), "{name}");
     }
 }

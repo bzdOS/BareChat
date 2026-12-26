@@ -27,7 +27,8 @@
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, LazyLock, Mutex};
+use mrgd_core::sync::Mutex;
+use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
@@ -716,7 +717,7 @@ fn first_load(served: &Served, branch: &str) -> Result<(git_sync::Pack, std::fs:
     let name = |tip: Oid| format!("{prefix}.{tip}.pack");
     let _one = served.building.lock().unwrap_or_else(|e| e.into_inner());
     let ready = dir.join(name(tip));
-    if let Ok(file) = std::fs::File::open(&ready) {
+    if let Ok(file) = crate::hub_write::open(&ready) {
         // A first load ends at the one commit it brought.
         let pack = git_sync::Pack {
             branch,
@@ -738,13 +739,13 @@ fn first_load(served: &Served, branch: &str) -> Result<(git_sync::Pack, std::fs:
     stage("pack built");
     let ready = dir.join(name(pack.tip));
     std::fs::rename(&next, &ready).map_err(io)?;
-    for entry in std::fs::read_dir(&dir).map_err(io)?.flatten() {
+    for entry in crate::hub_write::read_dir(&dir).map_err(io)?.flatten() {
         let old = entry.file_name().to_string_lossy().into_owned();
         if old.starts_with(&format!("{prefix}.")) && old != name(pack.tip) {
             let _ = std::fs::remove_file(entry.path());
         }
     }
-    let file = std::fs::File::open(&ready).map_err(io)?;
+    let file = crate::hub_write::open(&ready).map_err(io)?;
     Ok((pack, file))
 }
 
@@ -908,7 +909,7 @@ struct Joined {
 fn joined(hub_dir: &Path) -> Result<Joined, String> {
     let state = hub_dir.join(".git").join(STATE_DIR);
     let read = |name: &str| {
-        std::fs::read_to_string(state.join(name))
+        crate::hub_write::read_to_string(state.join(name))
             .map_err(|_| "hub peer: this hub has not joined a node".to_string())
     };
     let invite: Invite =
@@ -925,7 +926,7 @@ fn joined(hub_dir: &Path) -> Result<Joined, String> {
 /// The hub side's last answer about a commit this hub sent.
 pub fn verdict(hub_dir: &Path) -> Option<Verdict> {
     let file = hub_dir.join(".git").join(STATE_DIR).join("verdict.json");
-    serde_json::from_slice(&std::fs::read(file).ok()?).ok()
+    serde_json::from_slice(&crate::hub_write::read(file).ok()?).ok()
 }
 
 // The answer as the node last gave it; none clears the stored one.
@@ -1502,7 +1503,7 @@ fn drop_placeholder(hub_dir: &Path) -> Result<(), String> {
     let card = hub_dir.join("projects").join("home.md");
     let mut own = Vec::new();
     for dir in [hub_dir.to_path_buf(), hub_dir.join("projects")] {
-        let Ok(entries) = std::fs::read_dir(&dir) else {
+        let Ok(entries) = crate::hub_write::read_dir(&dir) else {
             continue;
         };
         for entry in entries.flatten() {
@@ -1516,7 +1517,7 @@ fn drop_placeholder(hub_dir: &Path) -> Result<(), String> {
         }
     }
     let placeholder = |path: &PathBuf| {
-        let text = std::fs::read_to_string(path).unwrap_or_default();
+        let text = crate::hub_write::read_to_string(path).unwrap_or_default();
         (path == &card && text == "# Home\n")
             || (path == &hub_dir.join(".gitignore") && text == ".mxstate/\n")
     };
@@ -1569,6 +1570,7 @@ pub fn join(hub_dir: &Path, node_id: &str, invite_json: &str) -> Result<(), HubE
     crate::hub_write::write(&info.join("exclude"), ".mxstate/\n")
         .map_err(|e| format!("{}: {e}", info.display()))?;
     let repo = git_sync::open(hub_dir)?;
+    git_sync::check_names(&repo, tip).map_err(|why| HubError::new(kind::REFUSED, why))?;
     #[cfg(feature = "hub-git")]
     super::space::require_checkout(&repo, None, tip)?;
     super::unpack::checkout_first(&repo, &branch, tip, &|_, _| ())?;

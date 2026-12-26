@@ -19,7 +19,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
-use std::sync::{Arc, Mutex, RwLock};
+use mrgd_core::sync::{Mutex, RwLock};
+use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -74,7 +75,7 @@ struct Joining {
 }
 
 fn saved(hub_dir: &Path) -> Joining {
-    std::fs::read_to_string(state_dir(hub_dir).join(RECORD))
+    crate::hub_write::read_to_string(state_dir(hub_dir).join(RECORD))
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default()
@@ -100,7 +101,7 @@ fn pause(attempt: u32) -> u64 {
 }
 
 fn stored_link(hub_dir: &Path) -> Option<Link> {
-    let text = std::fs::read_to_string(state_dir(hub_dir).join("link.json")).ok()?;
+    let text = crate::hub_write::read_to_string(state_dir(hub_dir).join("link.json")).ok()?;
     serde_json::from_str(&text).ok()
 }
 
@@ -355,7 +356,14 @@ fn download(hub: &Hub, link: &Link, joining: &mut Joining) -> Result<Oid, HubErr
         );
         !hub.stop.load(Ordering::SeqCst)
     };
-    let (fetched, heard) = remote::fetch_main(hub.dir, link, identity, depth, &taken);
+    let (fetched, heard) = remote::fetch_main(
+        hub.dir,
+        link,
+        identity,
+        depth,
+        &remote::main_refspec(),
+        &taken,
+    );
     *joining = seen.into_inner().unwrap_or_else(|e| e.into_inner());
     joining.answered |= heard.answered;
 
@@ -473,13 +481,14 @@ fn prepare(
 //   output: Ok
 //   sideEffects: the worktree, the branch, .mxstate
 // check_out:end
-fn check_out(
+pub(super) fn check_out(
     hub_dir: &Path,
     node: &str,
     main: Oid,
     written: &dyn Fn(usize, usize),
 ) -> Result<(), HubError> {
     let repo = git_sync::open(hub_dir)?;
+    git_sync::check_names(&repo, main).map_err(|why| HubError::new(kind::REFUSED, why))?;
     let state = hub_dir.join(".mxstate");
     hub_write::create_dir_all(&state).map_err(at(&state))?;
     let marker = state.join(CHECKING_OUT);
@@ -516,7 +525,9 @@ fn remove_tree_files(repo: &Repository, hub_dir: &Path, main: Oid) -> Result<(),
     tree.walk(TreeWalkMode::PreOrder, |dir, entry| {
         if entry.kind() != Some(ObjectType::Tree) {
             if let Ok(name) = entry.name() {
-                let _ = hub_write::remove_file(&hub_dir.join(format!("{dir}{name}")));
+                if let Ok(file) = hub_write::join_tree(hub_dir, &format!("{dir}{name}")) {
+                    let _ = hub_write::remove_file(&file);
+                }
             }
         }
         TreeWalkResult::Ok
@@ -531,7 +542,7 @@ fn files_of(dir: &Path) -> Result<Vec<String>, HubError> {
     let mut left = vec![String::new()];
     while let Some(prefix) = left.pop() {
         let path = dir.join(&prefix);
-        let entries = match std::fs::read_dir(&path) {
+        let entries = match crate::hub_write::read_dir(&path) {
             Ok(entries) => entries,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
             Err(e) => return Err(at(&path)(e)),
@@ -573,7 +584,7 @@ fn named_for(relative: &str, node: &str) -> String {
 //   sideEffects: writes the target
 // move_record:end
 fn move_record(source: &Path, target: &Path) -> Result<(), HubError> {
-    let content = std::fs::read(source).map_err(at(source))?;
+    let content = crate::hub_write::read(source).map_err(at(source))?;
     if let Some(parent) = target.parent() {
         hub_write::create_dir_all(parent).map_err(at(parent))?;
     }
@@ -591,7 +602,7 @@ fn set_aside(hub_dir: &Path, held: &Path, node: &str) -> Result<(), HubError> {
         let placeholder = [PLACEHOLDER_CARD, PLACEHOLDER_IGNORE]
             .iter()
             .any(|(name, text)| {
-                relative == *name && std::fs::read_to_string(&source).is_ok_and(|t| t == *text)
+                relative == *name && crate::hub_write::read_to_string(&source).is_ok_and(|t| t == *text)
             });
         if placeholder {
             hub_write::remove_file(&source).map_err(at(&source))?;

@@ -21,7 +21,8 @@
 
 use std::io::Write;
 use std::path::Path;
-use std::sync::{Arc, RwLock};
+use mrgd_core::sync::RwLock;
+use std::sync::Arc;
 
 use git2::{
     build::CheckoutBuilder, IndexAddOption, ObjectType, Oid, PushOptions, Remote, RemoteCallbacks,
@@ -242,7 +243,7 @@ fn leave_torn_lines(index: &mut git2::Index, dir: &Path) -> Result<(), String> {
             continue;
         }
         let at = |e: std::io::Error| format!("git add: {}: {e}", path.display());
-        let content = std::fs::read(&path).map_err(at)?;
+        let content = crate::hub_write::read(&path).map_err(at)?;
         let whole = content.iter().rposition(|b| *b == b'\n').map_or(0, |i| i + 1);
         let tail = &content[whole..];
         if tail.is_empty() || serde_json::from_slice::<serde::de::IgnoredAny>(tail).is_ok() {
@@ -268,7 +269,7 @@ fn leave_torn_lines(index: &mut git2::Index, dir: &Path) -> Result<(), String> {
 fn ends_open(path: &Path) -> bool {
     use std::io::{Read as _, Seek as _, SeekFrom};
     let mut last = [b'\n'];
-    let read = std::fs::File::open(path).and_then(|mut file| {
+    let read = crate::hub_write::open(path).and_then(|mut file| {
         file.seek(SeekFrom::End(-1))?;
         file.read_exact(&mut last)
     });
@@ -344,6 +345,28 @@ fn open_remote<'r>(repo: &'r Repository, remote: &str) -> Result<Remote<'r>, Str
     }
 }
 
+// CONTRACT: Every name in the tree of `id` (a commit or a tree) is an ordinary
+// file name. Asked of anything received, before a file is written or removed.
+pub(crate) fn check_names(repo: &Repository, id: Oid) -> Result<(), String> {
+    let tree = repo
+        .find_object(id, None)
+        .and_then(|object| object.peel_to_tree())
+        .map_err(git_error("tree"))?;
+    let mut refused = None;
+    let walked = tree.walk(git2::TreeWalkMode::PreOrder, |dir, entry| {
+        if entry.name().is_ok_and(crate::hub_write::safe_name) {
+            return git2::TreeWalkResult::Ok;
+        }
+        let name = String::from_utf8_lossy(entry.name_bytes());
+        refused = Some(format!("{dir}{name}"));
+        git2::TreeWalkResult::Abort
+    });
+    match refused {
+        Some(path) => Err(format!("hub: the repository is refused, it holds an unsafe file name: {path:?}")),
+        None => walked.map_err(git_error("tree")),
+    }
+}
+
 // fetch:start
 //   purpose: Bring one branch of a peer into the repository and record it in
 //            FETCH_HEAD, the catalog's own fetch record.
@@ -353,6 +376,14 @@ fn open_remote<'r>(repo: &'r Repository, remote: &str) -> Result<Remote<'r>, Str
 //   sideEffects: objects, FETCH_HEAD and the remote-tracking ref
 // fetch:end
 pub(crate) fn fetch(remote: &str, branch: &str, cwd: &Path) -> Result<Option<Oid>, String> {
+    let tip = fetch_tip(remote, branch, cwd)?;
+    if let Some(tip) = tip {
+        check_names(&open(cwd)?, tip)?;
+    }
+    Ok(tip)
+}
+
+fn fetch_tip(remote: &str, branch: &str, cwd: &Path) -> Result<Option<Oid>, String> {
     let repo = open_to_write(cwd)?;
     let _writing = crate::hub_sync::recover::writing(&repo)?;
     let url = remote_url(&repo, remote);
@@ -465,7 +496,8 @@ pub(crate) fn push(remote: &str, branch: &str, cwd: &Path) -> Result<(), String>
 //   output: Ok, or the library's refusal for any other local change
 //   sideEffects: the worktree and the index
 // checkout_safely:end
-fn checkout_safely(repo: &Repository, target: &git2::Object<'_>) -> Result<(), git2::Error> {
+pub(crate) fn checkout_safely(repo: &Repository, target: &git2::Object<'_>) -> Result<(), git2::Error> {
+    check_names(repo, target.id()).map_err(|why| git2::Error::from_str(&why))?;
     let mut checkout = CheckoutBuilder::new();
     checkout.safe();
     let (Some(root), Ok(head)) = (repo.workdir(), repo.head().and_then(|h| h.peel_to_tree()))
@@ -576,6 +608,7 @@ pub(crate) fn ahead_behind(dir: &Path, local: Oid, theirs: Oid) -> Result<(usize
 // fast_forward:end
 pub(crate) fn fast_forward(dir: &Path, target: Oid) -> Result<(), String> {
     let repo = open_to_write(dir)?;
+    check_names(&repo, target)?;
     let _writing = crate::hub_sync::recover::writing(&repo)?;
     crate::hub_sync::recover::settle(&repo)?;
     let commit = repo
@@ -616,6 +649,7 @@ pub(crate) fn merge(
     email: &str,
 ) -> Result<Vec<String>, String> {
     let repo = open_to_write(dir)?;
+    check_names(&repo, theirs)?;
     let _writing = crate::hub_sync::recover::writing(&repo)?;
     crate::hub_sync::recover::settle(&repo)?;
     let ours = repo
@@ -944,7 +978,7 @@ pub(crate) fn end_history(dir: &Path, tip: Oid, boundary: &[Oid]) -> Result<(), 
     let git_dir = repo.path().to_path_buf();
     if !boundary.is_empty() {
         let path = git_dir.join("shallow");
-        let mut ends = std::fs::read_to_string(&path).unwrap_or_default();
+        let mut ends = crate::hub_write::read_to_string(&path).unwrap_or_default();
         for id in boundary {
             let line = format!("{id}\n");
             if !ends.contains(&line) {

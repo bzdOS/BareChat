@@ -50,6 +50,9 @@ AI chats and reminders, and fixes for people with more than one account.
 - The key of your own AI provider could be sent to an address you had used
   before.
 - Files with your sign-in are now readable by your user only.
+- A hub repository with unusual file names is refused, and links inside the hub
+  are not read.
+- Libraries with known flaws are updated.
 - A server's answer to signing in could move the app to an unencrypted
   connection. The address you signed in to now stays.
 - A damaged storage key or a crafted session file is now refused, instead of
@@ -80,6 +83,8 @@ AI chats and reminders, and fixes for people with more than one account.
   come from the hub (waiting for review, for build and tests, external review),
   the people and what they are doing, pace, machines, the morning report and what is new, the
   task graph, laws and the project journal. A tapped task tells its history.
+  The board says where a task stands: awaiting review, awaiting build and
+  tests, returned, merged and awaiting a release, or waiting for you.
 - **Resources of the hub.** The most linked resource and its neighbours beside
   the projects, and a screen of all resource cards by kind with a search and the
   links of a chosen card.

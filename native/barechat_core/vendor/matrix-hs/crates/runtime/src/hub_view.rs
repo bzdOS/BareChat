@@ -12,7 +12,7 @@
 // END_AI_HEADER
 
 use crate::hub::{hub_room_id, project_slug_from_room_id, redact_secrets};
-use crate::hub_scan::{self, Fields, Stamp};
+use crate::hub_scan::{self, Fields, Review, Stamp};
 use serde_json::{json, Map, Value};
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
@@ -44,12 +44,15 @@ pub(crate) fn scope_of(arg: &str, bare_slug: bool) -> Scope {
     if arg == hub_room_id() {
         return Scope::All;
     }
-    match project_slug_from_room_id(arg) {
-        Some(slug) => Scope::Project(slug.to_string()),
-        None if bare_slug && !arg.is_empty() && !arg.starts_with('!') => {
-            Scope::Project(arg.to_string())
-        }
-        None => Scope::Nothing,
+    let slug = match project_slug_from_room_id(arg) {
+        Some(slug) => slug,
+        None if bare_slug && !arg.starts_with('!') => arg,
+        None => return Scope::Nothing,
+    };
+    // The slug names a file under projects/.
+    match crate::hub_write::safe_name(slug) {
+        true => Scope::Project(slug.to_string()),
+        false => Scope::Nothing,
     }
 }
 
@@ -96,6 +99,7 @@ fn scrub_event(v: &mut Value) -> bool {
 struct Card<'a> {
     id: &'a str,
     fields: &'a Fields,
+    review: &'a Review,
     last: &'a Stamp,
 }
 
@@ -135,7 +139,7 @@ impl Card<'_> {
         }
     }
 
-    fn to_value(&self) -> Value {
+    fn to_value(&self, wanted: &[String]) -> Value {
         let title = [&self.fields.title, &self.fields.text]
             .into_iter()
             .flatten()
@@ -161,6 +165,36 @@ impl Card<'_> {
         out.insert("status".into(), json!(self.status()));
         if let Some(at) = self.updated() {
             out.insert("updated".into(), json!(at));
+        }
+        if !self.closed() {
+            let extra: Map<String, Value> = self
+                .fields
+                .extra
+                .iter()
+                .filter(|(k, _)| wanted.iter().any(|w| **w == **k))
+                .map(|(k, v)| (k.to_string(), v.clone()))
+                .collect();
+            if !extra.is_empty() {
+                let mut extra = Value::Object(extra);
+                scrub_event(&mut extra);
+                out.insert("extra".into(), extra);
+            }
+            // only while a project has not agreed
+            if self.review.iter().any(|(_, said)| *said != Some(true)) {
+                let marks: Vec<Value> = self
+                    .review
+                    .iter()
+                    .map(|(project, said)| {
+                        let said = match said {
+                            Some(true) => "agree",
+                            Some(false) => "object",
+                            None => "pending",
+                        };
+                        json!({"project": &**project, "said": said})
+                    })
+                    .collect();
+                out.insert("review".into(), Value::Array(marks));
+            }
         }
         Value::Object(out)
     }
@@ -258,7 +292,7 @@ pub(crate) struct Kanban {
 
 // CONTRACT: Open cards: blocked and in progress, then high priority, then the
 // rest, freshest first within each; then the most recently closed.
-pub(crate) fn task_cards(dir: &Path, scope: &Scope) -> Kanban {
+pub(crate) fn task_cards(dir: &Path, scope: &Scope, wanted: &[String]) -> Kanban {
     if matches!(scope, Scope::Nothing) {
         return Kanban::default();
     }
@@ -273,6 +307,7 @@ pub(crate) fn task_cards(dir: &Path, scope: &Scope) -> Kanban {
                 Card {
                     id,
                     fields: &t.fields,
+                    review: &t.review,
                     last: &t.last,
                 },
                 t.seq,
@@ -290,7 +325,7 @@ pub(crate) fn task_cards(dir: &Path, scope: &Scope) -> Kanban {
         items: open
             .iter()
             .chain(&closed)
-            .map(|(c, _)| c.to_value())
+            .map(|(c, _)| c.to_value(wanted))
             .collect(),
     }
 }
@@ -305,6 +340,7 @@ pub(crate) fn activity(dir: &Path, slugs: &[String]) -> Vec<(usize, Option<u64>)
         let card = Card {
             id,
             fields: &t.fields,
+            review: &t.review,
             last: &t.last,
         };
         if let Some(project) = t.fields.project.as_deref().filter(|_| !card.closed()) {
@@ -341,16 +377,17 @@ pub(crate) fn activity(dir: &Path, slugs: &[String]) -> Vec<(usize, Option<u64>)
 }
 
 // CONTRACT: The folded card of one task, however old or closed; None if unknown.
-pub(crate) fn task_card(dir: &Path, id: &str) -> Option<Value> {
+pub(crate) fn task_card(dir: &Path, id: &str, wanted: &[String]) -> Option<Value> {
     let folded = hub_scan::tasks(dir);
     let task = folded.tasks.get(id)?;
     Some(
         Card {
             id,
             fields: &task.fields,
+            review: &task.review,
             last: &task.last,
         }
-        .to_value(),
+        .to_value(wanted),
     )
 }
 
@@ -459,4 +496,19 @@ pub(crate) fn presence(dir: &Path, within: Option<Duration>) -> Vec<Value> {
     rows.truncate(PEOPLE_MAX);
     rows.iter_mut().for_each(scrub);
     rows
+}
+
+#[cfg(test)]
+mod scope_tests {
+    use super::*;
+
+    #[test]
+    fn a_slug_that_is_not_a_file_name_is_no_project() {
+        let room = |slug: &str| crate::hub::project_room_id(slug);
+        for slug in ["../outside", "..", "a/b", "a\\b", ".git"] {
+            assert!(matches!(scope_of(slug, true), Scope::Nothing), "{slug}");
+            assert!(matches!(scope_of(&room(slug), false), Scope::Nothing), "{slug}");
+        }
+        assert!(matches!(scope_of("alpha.v2", true), Scope::Project(s) if s == "alpha.v2"));
+    }
 }

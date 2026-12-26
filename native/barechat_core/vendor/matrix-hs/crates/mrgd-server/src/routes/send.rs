@@ -219,12 +219,12 @@ pub async fn insert_pdu(
         // at 0, so a collected room cannot silently swallow the first new event
         // (add() refuses anything at or below collected_depth).
         let (prev_events, depth) = match log.head() {
-            Some((id, d)) => (vec![id], d + 1),
+            Some((id, d)) => (vec![id], d.saturating_add(1)),
             None => {
                 // Empty log: keep the historical depth 0 unless a watermark is
                 // set, in which case 0 would be silently refused by add().
                 let wm = log.collected_depth();
-                (vec![], if wm == 0 { 0 } else { wm + 1 })
+                (vec![], if wm == 0 { 0 } else { wm.saturating_add(1) })
             }
         };
 
@@ -290,9 +290,9 @@ pub async fn insert_pdu(
         {
             delta_bytes = crate::substrate::matrix_events::delta_to_bytes(&crate::substrate::matrix_events::RoomLogDelta {
                 pdus: vec![pdu.clone()],
-                // Carry this room's GC watermark on every send, so peers adopt it
-                // from ordinary traffic instead of waiting for a catch-up pass.
-                collected_depth: log.collected_depth(),
+                // Carry this room's GC watermark on every send, so peers stop
+                // waiting for what is below it without a catch-up pass.
+                collected_depth: log.gone_depth(),
             });
         }
 
@@ -514,6 +514,25 @@ mod tests {
                 .any(|e| e.event_id == id),
             "the sent event must be visible to room_log readers"
         );
+    }
+
+    #[tokio::test]
+    async fn send_after_the_deepest_possible_event_does_not_overflow() {
+        let state = state_with_cap(0);
+        let room = "!hub-deep:hubtest";
+        state.ensure_room(room);
+        state.lock_rooms().get_mut(room).expect("room").add(crate::substrate::matrix_events::Pdu::new(
+            room.to_string(),
+            "@u:hubtest".to_string(),
+            "m.room.message".to_string(),
+            b"{}".to_vec(),
+            vec![],
+            u64::MAX,
+            1,
+        ));
+        insert_pdu(&state, room, "@op:hubtest".to_string(), "m.reaction".to_string(), b"{}".to_vec(), json!({}), None)
+            .await
+            .expect("send");
     }
 
     // test:send_roomlog_chains_from_head_not_ordered_tail:start

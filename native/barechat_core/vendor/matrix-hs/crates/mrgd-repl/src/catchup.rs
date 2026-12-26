@@ -947,7 +947,7 @@ fn try_promote_room_from_pdu_delta(
     use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 
     for pdu in &delta.pdus {
-        if pdu.kind != "m.room.member" {
+        if pdu.kind != "m.room.member" || pdu.room_id != room_id {
             continue;
         }
         let content_val: serde_json::Value = match serde_json::from_slice(&pdu.content) {
@@ -1375,7 +1375,13 @@ pub fn merge_state_catchup(
     room_id: &str,
     msg: crate::state::StateCatchupMsg,
 ) -> (usize, usize, usize) {
-    let events = msg.into_events();
+    let mut events = msg.into_events();
+    // A state event joins only the room whose channel it came by.
+    let foreign = events.len();
+    events.retain(|ev| ev.room_id == room_id);
+    if events.len() < foreign {
+        mrgd_core::wall_eprintln!("[matrix-hs] DENY {} state event(s) of other rooms in {room_id}", foreign - events.len());
+    }
     // selective_store_gate:start
     //   purpose: Store replicated state only for rooms in this node's selective
     //            set. A batch carrying an invite for a local user promotes the
@@ -2913,11 +2919,11 @@ fn drain_invite_delay_secs(fails: u32) -> u64 {
 // drain_invite_backoff_map:end
 #[cfg(feature = "cluster")]
 fn drain_invite_backoff_map(
-) -> &'static std::sync::Mutex<std::collections::HashMap<String, DrainInviteBackoffEntry>> {
+) -> &'static mrgd_core::sync::Mutex<std::collections::HashMap<String, DrainInviteBackoffEntry>> {
     static MAP: std::sync::OnceLock<
-        std::sync::Mutex<std::collections::HashMap<String, DrainInviteBackoffEntry>>,
+        mrgd_core::sync::Mutex<std::collections::HashMap<String, DrainInviteBackoffEntry>>,
     > = std::sync::OnceLock::new();
-    MAP.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
+    MAP.get_or_init(|| mrgd_core::sync::Mutex::new(std::collections::HashMap::new()))
 }
 
 // drain_cluster_state:start
@@ -2983,6 +2989,10 @@ pub async fn drain_cluster_state(state: &Arc<AppState>) -> Result<(), HsError> {
                 Err(_) => continue, // malformed sample — skip, never panic on network input
             };
             let ev: StateEvent = msg.into();
+            if ev.room_id != *room_id {
+                mrgd_core::wall_eprintln!("[matrix-hs] DENY state event of another room in {room_id}");
+                continue;
+            }
             if state
                 .apply_remote_state_event(ev)
                 .map_err(HsError::Internal)?
@@ -3156,11 +3166,11 @@ mod front_tests {
     ) -> (
         tokio::sync::mpsc::UnboundedSender<FrontEvent>,
         Arc<AtomicUsize>,
-        Arc<std::sync::Mutex<Vec<u64>>>,
+        Arc<mrgd_core::sync::Mutex<Vec<u64>>>,
     ) {
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
         let n = Arc::new(AtomicUsize::new(0));
-        let times = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let times = Arc::new(mrgd_core::sync::Mutex::new(Vec::new()));
         let start = tokio::time::Instant::now();
         let (n2, t2) = (n.clone(), times.clone());
         tokio::spawn(drive_fronts(
