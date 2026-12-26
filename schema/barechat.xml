@@ -401,6 +401,11 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="follow-user" action="tap-text" value="matrix:u/zara:localhost" platforms="headless" />
     <step id="expect-profile" action="expect-present" semantics-id="dialog.link-user-message" platforms="headless" />
     <step id="close-profile" action="tap" semantics-id="dialog.cancel" platforms="headless" />
+    <step id="enter-web-user" action="enter-text" semantics-id="chat.chat-composer-field" value="https://matrix.to/#/@zara:localhost" platforms="headless" />
+    <step id="send-web-user" action="tap" semantics-id="chat.chat-send-button" platforms="headless" />
+    <step id="follow-web-user" action="tap-text" value="https://matrix.to/#/@zara:localhost" platforms="headless" />
+    <step id="expect-web-profile" action="expect-present" semantics-id="dialog.link-user-message" platforms="headless" />
+    <step id="close-web-profile" action="tap" semantics-id="dialog.cancel" platforms="headless" />
     <step id="enter-alias" action="enter-text" semantics-id="chat.chat-composer-field" value="matrix:r/nobody:localhost" platforms="headless" />
     <step id="send-alias" action="tap" semantics-id="chat.chat-send-button" platforms="headless" />
     <step id="follow-alias" action="tap-text" value="matrix:r/nobody:localhost" platforms="headless" />

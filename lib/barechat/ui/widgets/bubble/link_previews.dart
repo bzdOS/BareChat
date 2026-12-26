@@ -4,6 +4,7 @@
 
 // START_BUBBLE_LINK_PREVIEWS
 
+import 'package:barechat/barechat/ui/open_link.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/url_preview.dart';
@@ -77,6 +78,12 @@ extension BubbleLinkPreviews on BCMessageBubbleInputs {
               ? resolveMxc(ogData!.image!)
               : null,
           outgoing: outgoing,
+          open: (context, url) => openMessageLink(
+            context,
+            url,
+            roomId: roomId,
+            onJumpToEvent: onJumpToEvent,
+          ),
         ),
   ];
 }

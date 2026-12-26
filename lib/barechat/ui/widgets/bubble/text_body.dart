@@ -4,6 +4,7 @@
 
 // START_BUBBLE_TEXT_BODY
 
+import 'package:barechat/barechat/ui/open_link.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
@@ -82,6 +83,13 @@ extension BubbleTextBody on BCMessageBubbleInputs {
                                 .colorScheme
                                 .onSurfaceVariant,
                     ),
+                    linkOwner: context,
+                    onLink: (uri) => openMessageLink(
+                      context,
+                      uri.toString(),
+                      roomId: roomId,
+                      onJumpToEvent: onJumpToEvent,
+                    ),
                     imageSpan: htmlImageSpan,
                     linkColor: BCPalette.of(
                       context,
@@ -119,7 +127,7 @@ extension BubbleTextBody on BCMessageBubbleInputs {
       );
 
   /// A message with formatted_body.
-  Widget formattedTextBody({required ThemeData theme, required L10n? l10n}) =>
+  Widget formattedTextBody(BuildContext context, {required ThemeData theme, required L10n? l10n}) =>
       codeBody(
         Tooltip(
           message:
@@ -130,6 +138,13 @@ extension BubbleTextBody on BCMessageBubbleInputs {
               children: parseHtmlToStyled(
                 event.formattedBody!,
                 richBodyStyle(theme),
+                linkOwner: context,
+                onLink: (uri) => openMessageLink(
+                  context,
+                  uri.toString(),
+                  roomId: roomId,
+                  onJumpToEvent: onJumpToEvent,
+                ),
                 imageSpan: htmlImageSpan,
               ),
             ),

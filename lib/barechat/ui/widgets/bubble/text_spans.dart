@@ -9,7 +9,6 @@ import 'dart:async';
 
 import 'package:barechat/barechat/ui/open_link.dart';
 import 'package:barechat/barechat/ui/open_media.dart';
-import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/features/media_request.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/utils.dart';
@@ -17,14 +16,11 @@ import 'package:barechat/barechat/ui/widgets/bc_long_press.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:go_router/go_router.dart';
 // Prefixed: intl exports its own TextDirection, which would otherwise
 // collide with dart:ui/material's TextDirection (already used unqualified
 // throughout this file for RTL/LTR text rendering).
-import 'package:barechat/barechat/ui/room_location.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/inputs.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/location_content.dart';
-import 'package:barechat/barechat/ui/widgets/bubble/permalink.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/text_widgets.dart';
 import 'package:barechat/barechat/features/open_external.dart';
 
@@ -403,47 +399,10 @@ extension BubbleTextSpans on BCMessageBubbleInputs {
       );
   }
 
-  /// Open a tapped link. matrix.to permalinks to a room the user already
-  /// joined open in-app; everything else goes to the external browser.
-  /// FC #2722: open matrix.to permalinks in-app.
-  /// REQ-MISC-005 (FC #154): when the permalink also names a specific
-  /// event, that's threaded through as `?event=<id>` so the room lands on
-  /// (and highlights) that exact message instead of just opening the room
-  /// — see BCChatView.initialEventId, read back out in
-  /// lib/config/routes.dart's `:roomid` route.
-  /// REQ-CHAT-039: a permalink naming an event in THIS room (the one
-  /// already on screen) calls [onJumpToEvent] directly instead of
-  /// navigating — `context.go()` to the room's own current route only
-  /// resets the initial-open jump's one-shot state on a real room change,
-  /// so clicking the exact same permalink again while already viewing this
-  /// room would otherwise silently do nothing (see onJumpToEvent's own doc
-  /// comment). A different room still navigates via context.go as before.
-  Future<void> _openUrl(BuildContext context, String url) async {
-    if (url.startsWith('matrix:')) {
-      final uri = Uri.tryParse(url);
-      if (uri != null) followLink(GoRouter.of(context), uri);
-      return;
-    }
-    final target = url.startsWith('matrix.to') ? 'https://$url' : url;
-    final parsed = matrixToTarget(target);
-    if (parsed != null &&
-        BareChatBackend().rooms.any((r) => r.id == parsed.roomId)) {
-      final eventId = parsed.eventId;
-      if (permalinkTargetsCurrentRoomEvent(parsed, roomId) &&
-          onJumpToEvent != null) {
-        onJumpToEvent!(eventId!);
-        return;
-      }
-      context.go(
-        roomLocation(
-          parsed.roomId,
-          suffix: eventId == null
-              ? ''
-              : '?event=${Uri.encodeQueryComponent(eventId)}',
-        ),
-      );
-      return;
-    }
-    await sayIfNotOpened(context, openWebAddress(target));
-  }
+  Future<void> _openUrl(BuildContext context, String url) => openMessageLink(
+    context,
+    url,
+    roomId: roomId,
+    onJumpToEvent: onJumpToEvent,
+  );
 }

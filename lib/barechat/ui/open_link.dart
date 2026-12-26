@@ -7,15 +7,19 @@
 // PURPOSE: what the app shows for a link that named a room or a user: the
 //   chat, the user's profile, or a sentence saying why neither. Opening a link
 //   joins nothing and sends nothing: a chat with a user is made only by the
-//   button of the profile.
+//   button of the profile. Every link pressed in a message goes through
+//   [openMessageLink].
 // END_AI_HEADER
 
 import 'dart:async';
 
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/features/deep_links.dart';
+import 'package:barechat/barechat/features/open_external.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
+import 'package:barechat/barechat/ui/open_media.dart';
 import 'package:barechat/barechat/ui/room_location.dart';
+import 'package:barechat/barechat/ui/widgets/bubble/permalink.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -54,6 +58,60 @@ Future<void> openLinkTarget(GoRouter router, String id, String? eventId) async {
           ? ''
           : '?event=${Uri.encodeQueryComponent(eventId)}',
     ),
+  );
+}
+
+/// Opens [link], pressed in a message of the room [roomId]: its text, its
+/// formatted body or its preview card.
+///
+/// A matrix.to address opens inside when it names a user or a room we have, by
+/// its id or its alias; another room is left to the browser, which offers to
+/// join it. [onJumpToEvent] moves to an event of the room on screen, as often
+/// as the same link is pressed.
+Future<void> openMessageLink(
+  BuildContext context,
+  String link, {
+  required String roomId,
+  void Function(String eventId)? onJumpToEvent,
+}) async {
+  final address = link.startsWith('matrix.to') ? 'https://$link' : link;
+  final uri = Uri.tryParse(address);
+  if (uri?.scheme == 'matrix') {
+    followLink(GoRouter.of(context), uri!);
+    return;
+  }
+  final target = matrixToTarget(address);
+  if (target != null) {
+    final id = target.roomId;
+    if (id.startsWith('@')) {
+      followLink(GoRouter.of(context), uri!);
+      return;
+    }
+    final known = BareChatBackend().rooms.where(
+      (r) => id.startsWith('#') ? r.canonicalAlias == id : r.id == id,
+    );
+    if (known.isNotEmpty) {
+      final room = (roomId: known.first.id, eventId: target.eventId);
+      if (onJumpToEvent != null &&
+          permalinkTargetsCurrentRoomEvent(room, roomId)) {
+        onJumpToEvent(room.eventId!);
+        return;
+      }
+      final eventId = room.eventId;
+      context.go(
+        roomLocation(
+          room.roomId,
+          suffix: eventId == null
+              ? ''
+              : '?event=${Uri.encodeQueryComponent(eventId)}',
+        ),
+      );
+      return;
+    }
+  }
+  await sayIfNotOpened(
+    context,
+    uri?.scheme == 'mailto' ? openOutside(uri!) : openWebAddress(address),
   );
 }
 

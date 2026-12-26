@@ -6,6 +6,11 @@ send-user	tap	chat.chat-send-button	-	-	-	-	-	yes
 follow-user	tap-text	-	-	-	-	matrix:u/zara:localhost	-	yes
 expect-profile	expect-present	dialog.link-user-message	-	-	-	-	-	yes
 close-profile	tap	dialog.cancel	-	-	-	-	-	yes
+enter-web-user	enter-text	chat.chat-composer-field	-	-	-	https://matrix.to/#/@zara:localhost	-	yes
+send-web-user	tap	chat.chat-send-button	-	-	-	-	-	yes
+follow-web-user	tap-text	-	-	-	-	https://matrix.to/#/@zara:localhost	-	yes
+expect-web-profile	expect-present	dialog.link-user-message	-	-	-	-	-	yes
+close-web-profile	tap	dialog.cancel	-	-	-	-	-	yes
 enter-alias	enter-text	chat.chat-composer-field	-	-	-	matrix:r/nobody:localhost	-	yes
 send-alias	tap	chat.chat-send-button	-	-	-	-	-	yes
 follow-alias	tap-text	-	-	-	-	matrix:r/nobody:localhost	-	yes

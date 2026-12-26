@@ -134,7 +134,7 @@ extension BubbleBody on BCMessageBubbleInputs {
           ),
         )
       else if (hasFormatted)
-        formattedTextBody(theme: theme, l10n: l10n)
+        formattedTextBody(context, theme: theme, l10n: l10n)
       else if (displaySpans != null &&
           displaySpans.any(
             (s) => s.style?.fontFamily == BCTokens.fontMono,

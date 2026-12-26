@@ -5,7 +5,6 @@
 // START_BUBBLE_LINK_CARDS
 /// purpose: The collapsed "Show preview" row and its minimal card.
 // END_BUBBLE_LINK_CARDS
-import 'package:barechat/barechat/ui/open_media.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'dart:async';
 
@@ -17,7 +16,6 @@ import 'package:flutter/material.dart';
 // throughout this file for RTL/LTR text rendering).
 import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
-import 'package:barechat/barechat/features/open_external.dart';
 
 /// Collapsed link-preview toggle: when the room 'linkPreviews' setting is off,
 /// a message with a URL shows a small muted hint row ('Show preview') instead
@@ -30,7 +28,11 @@ class CollapsedLinkHint extends StatefulWidget {
   final String? resolvedImage;
   final bool outgoing;
 
+  /// What a press on the link card does.
+  final Future<void> Function(BuildContext context, String url) open;
+
   const CollapsedLinkHint({super.key, 
+    required this.open,
     required this.url,
     required this.domain,
     this.ogData,
@@ -120,7 +122,11 @@ class _CollapsedLinkHintState extends State<CollapsedLinkHint> {
                   : og.image,
             )
           else
-            _MinimalLinkCard(url: widget.url, domain: widget.domain),
+            _MinimalLinkCard(
+              url: widget.url,
+              domain: widget.domain,
+              open: widget.open,
+            ),
           InkWell(
             onTap: () => setState(() => _forcePreview = false),
             borderRadius: BorderRadius.circular(4),
@@ -147,16 +153,18 @@ class _CollapsedLinkHintState extends State<CollapsedLinkHint> {
 class _MinimalLinkCard extends StatelessWidget {
   final String url;
   final String domain;
-  const _MinimalLinkCard({required this.url, required this.domain});
+  final Future<void> Function(BuildContext context, String url) open;
+  const _MinimalLinkCard({
+    required this.url,
+    required this.domain,
+    required this.open,
+  });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return InkWell(
-      onTap: () async {
-        final target = url.startsWith('matrix.to') ? 'https://$url' : url;
-        await sayIfNotOpened(context, openWebAddress(target));
-      },
+      onTap: () => open(context, url),
       borderRadius: BorderRadius.circular(8),
       child: Container(
         width: double.infinity,

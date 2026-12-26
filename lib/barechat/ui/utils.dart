@@ -9,8 +9,6 @@
 import 'dart:async' show Completer, Timer;
 import 'dart:io' show File, Platform;
 
-import 'package:barechat/barechat/features/deep_links.dart';
-import 'package:barechat/barechat/features/open_external.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/core_error_kind.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart'
@@ -18,12 +16,12 @@ import 'package:barechat/barechat/domain/matrix_backend.dart'
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/linux_file_picker.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
+import 'package:barechat/barechat/ui/html_link.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -204,28 +202,6 @@ List<BCUser> sortMembersByPowerLevel(List<BCUser> members) {
 ///   branch, message_bubble.dart, which is what a non-empty
 ///   `formatted_body` actually goes through — not [parseHtmlToSpans], which
 ///   is a separate, narrower helper used only for search/caption contexts).
-/// Tap recognizers for HTML links, one per URL and reused across rebuilds.
-/// parseHtmlToStyled runs inside build(), where nothing can dispose what it
-/// creates; a fresh recognizer per build would pile up. An idle recognizer
-/// holds no timer or pointer route, so sharing one per URL (bounded, oldest
-/// dropped) is safe: the closure only ever opens that one URL.
-final Map<String, TapGestureRecognizer> _htmlLinkRecognizers = {};
-
-TapGestureRecognizer _htmlLinkRecognizer(Uri uri) {
-  final key = uri.toString();
-  final existing = _htmlLinkRecognizers.remove(key);
-  final r = existing ??
-      (TapGestureRecognizer()
-        ..onTap = () => uri.scheme == 'matrix'
-            ? DeepLinkHandler.instance.follow(uri)
-            : openOutside(uri));
-  _htmlLinkRecognizers[key] = r; // re-insert: most recently used last
-  if (_htmlLinkRecognizers.length > 256) {
-    _htmlLinkRecognizers.remove(_htmlLinkRecognizers.keys.first);
-  }
-  return r;
-}
-
 /// Upper bound (logical pixels) for an `<img>` width/height taken from the
 /// HTML attributes of a message; larger values are clamped to it.
 const double kHtmlImageMaxExtent = 320;
@@ -256,6 +232,8 @@ List<InlineSpan> parseHtmlToStyled(
   imageSpan,
   // Link colour; callers with a BuildContext pass BCPalette.of(context).blue.
   Color? linkColor,
+  Object? linkOwner,
+  void Function(Uri uri)? onLink,
 }) {
   final result = <InlineSpan>[];
   var bold = false, italic = false, link = false, strike = false, code = false;
@@ -372,7 +350,7 @@ List<InlineSpan> parseHtmlToStyled(
             fontFamily: code ? BCTokens.fontMono : baseStyle.fontFamily,
           ),
           recognizer: link && linkUri != null
-              ? _htmlLinkRecognizer(linkUri!)
+              ? htmlLinkRecognizer(linkUri!, linkOwner, onLink)
               : null,
         ),
       );
