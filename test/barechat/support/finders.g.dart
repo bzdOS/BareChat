@@ -1123,6 +1123,8 @@ abstract final class HubOverviewFinders {
       find.bySemanticsIdentifier(HubOverviewIds.progress);
   static Finder get columnReview =>
       find.bySemanticsIdentifier(HubOverviewIds.columnReview);
+  static Finder get columnCi =>
+      find.bySemanticsIdentifier(HubOverviewIds.columnCi);
   static Finder get reviewMarks =>
       find.bySemanticsIdentifier(HubOverviewIds.reviewMarks);
   static Finder get tempo => find.bySemanticsIdentifier(HubOverviewIds.tempo);
@@ -1230,6 +1232,10 @@ abstract final class HubOverviewFinders {
       find.bySemanticsIdentifier(HubOverviewIds.cardStatus);
   static Finder cardStatusByKey(String taskId) =>
       find.byKey(HubOverviewKeys.cardStatus(taskId));
+  static Finder get cardMark =>
+      find.bySemanticsIdentifier(HubOverviewIds.cardMark);
+  static Finder cardMarkByKey(String taskId) =>
+      find.byKey(HubOverviewKeys.cardMark(taskId));
   static Finder get cardPriority =>
       find.bySemanticsIdentifier(HubOverviewIds.cardPriority);
   static Finder cardPriorityByKey(String taskId) =>
@@ -1573,6 +1579,7 @@ final Map<String, ValueKey<String> Function(String)> keyFactoriesBySemanticsId =
   HubOverviewIds.resourcesDepth: HubOverviewKeys.resourcesDepth,
   HubOverviewIds.resource: HubOverviewKeys.resource,
   HubOverviewIds.cardStatus: HubOverviewKeys.cardStatus,
+  HubOverviewIds.cardMark: HubOverviewKeys.cardMark,
   HubOverviewIds.cardPriority: HubOverviewKeys.cardPriority,
   HubOverviewIds.cardAssignee: HubOverviewKeys.cardAssignee,
   HubOverviewIds.cardUpdated: HubOverviewKeys.cardUpdated,

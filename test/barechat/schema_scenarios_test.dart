@@ -2929,6 +2929,36 @@ final Map<String, Fixture> fixtures = {
         },
       ],
   ),
+  // a board the package describes: its own columns, a mark on the card
+  'hub-board-columns': _hubLocalFixture(
+    () => FakeHub()
+      ..boardColumns = const [
+        {
+          'id': 'open',
+          'title': {'en': 'Open'},
+        },
+        {
+          'id': 'ci',
+          'title': {'en': 'Awaiting build and tests'},
+          'tone': 'wait',
+        },
+        {
+          'id': 'closed',
+          'title': {'en': 'Done'},
+          'tone': 'done',
+          'done': true,
+        },
+      ]
+      ..cardFields = const {
+        'column': 'ci',
+        'marks': [
+          {
+            'text': {'en': 'queued, waiting 2 h'},
+            'tone': 'wait',
+          },
+        ],
+      },
+  ),
   // the resource part and the plugin's `resources`, over a core that hands
   // over every card and over one that hands over its first ones only
   'hub-resources': _hubResourcesFixture(cards: 3),

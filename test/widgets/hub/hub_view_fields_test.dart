@@ -26,7 +26,9 @@ import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 /// The words drawn inside what [f] found.
 String _read(WidgetTester t, Finder f) => t
-    .widgetList<Text>(find.descendant(of: f, matching: find.byType(Text), matchRoot: true))
+    .widgetList<Text>(
+      find.descendant(of: f, matching: find.byType(Text), matchRoot: true),
+    )
     .map((w) => w.data ?? w.textSpan?.toPlainText())
     .join('\n');
 
@@ -65,12 +67,92 @@ Map<String, dynamic> _data(Map<String, dynamic> package, String type) =>
         )['data']
         as Map<String, dynamic>;
 
+/// A package that describes its board: long names, marks, a card for a column
+/// it does not name.
+Map<String, dynamic> _described() {
+  Map<String, Object?> column(
+    String id,
+    String en,
+    String ru, [
+    String? tone,
+  ]) => {
+    'id': id,
+    'title': {'en': en, 'ru': ru},
+    'tone': ?tone,
+    if (id == 'closed') 'done': true,
+  };
+  return {
+    'widgets': [
+      {
+        'type': 'TaskCard',
+        'data': {
+          'tasks': 7,
+          'board': {
+            'columns': [
+              column('open', 'Open', 'Открыто'),
+              column('work', 'In progress', 'В работе', 'active'),
+              column('review', 'Awaiting review', 'Ожидает ревью', 'wait'),
+              column(
+                'ci',
+                'Awaiting build and tests',
+                'Ожидает сборки и тестов',
+                'wait',
+              ),
+              column('closed', 'Done', 'Сделано', 'done'),
+            ],
+          },
+          'columns': {
+            'open': [
+              {
+                'id': 't1',
+                'title': 'plain',
+                'checks': ['pending'],
+                'marks': [
+                  {
+                    'text': {
+                      'en': 'External review: waits billing',
+                      'ru': 'Внешнее ревью: ждёт billing',
+                    },
+                    'tone': 'warn',
+                  },
+                ],
+              },
+              {
+                'id': 't2',
+                'title': 'returned',
+                'column': 'work',
+                'marks': [
+                  {
+                    'text': {'en': 'build red', 'ru': 'сборка красная'},
+                    'tone': 'bad',
+                  },
+                ],
+              },
+              {'id': 't3', 'title': 'handed in', 'column': 'review'},
+              {'id': 't4', 'title': 'building', 'column': 'ci', 'live': true},
+              {'id': 't5', 'title': 'elsewhere', 'column': 'no-such'},
+            ],
+            'closed': [
+              {'id': 't6', 'title': 'finished'},
+            ],
+          },
+        },
+      },
+    ],
+  };
+}
+
 void main() {
+  // the languages are loaded outside any test's clock: one a test began to load
+  // never finishes for the tests after it
+  setUpAll(() async {
+    await L10n.delegate.load(const Locale('en'));
+    await L10n.delegate.load(const Locale('ru'));
+  });
+
   for (final name in ['hub_view_package.json', 'hub_view_package_v2.json']) {
     testWidgets('$name: no blank task card or journal row', (t) async {
-      final bytes = File(
-        'test/widgets/hub/fixtures/$name',
-      ).readAsBytesSync();
+      final bytes = File('test/widgets/hub/fixtures/$name').readAsBytesSync();
       final package = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
       final columns = _data(package, 'TaskCard')['columns'] as Map;
       final ids = [...columns['open'] as List, ...columns['closed'] as List];
@@ -99,7 +181,9 @@ void main() {
     });
   }
 
-  testWidgets('a card draws the fields that came, a column its count', (t) async {
+  testWidgets('a card draws the fields that came, a column its count', (
+    t,
+  ) async {
     await _open(
       t,
       utf8.encode(
@@ -132,22 +216,26 @@ void main() {
     await t.pumpAndSettle();
     expect(_read(t, HubOverviewFinders.cardStatusByKey('t1')), 'Blocked');
     expect(
-        t
-            .widget<BCIcon>(find.descendant(
+      t
+          .widget<BCIcon>(
+            find.descendant(
               of: HubOverviewFinders.cardPriorityByKey('t1'),
               matching: find.byType(BCIcon),
               matchRoot: true,
-            ))
-            .semanticLabel,
-        'High',
-      );
+            ),
+          )
+          .semanticLabel,
+      'High',
+    );
     expect(t.widget<HubTaskCard>(find.byType(HubTaskCard)).updated, isNotEmpty);
     await t.tap(find.bySemanticsIdentifier(HubOverviewIds.closedToggle));
     await t.pumpAndSettle();
     expect(find.byType(HubTaskCard), findsNothing);
   });
 
-  testWidgets('a card changed before today shows its date, as the chat list', (t) async {
+  testWidgets('a card changed before today shows its date, as the chat list', (
+    t,
+  ) async {
     final now = DateTime.now();
     final at = DateTime(now.year, now.month, now.day - 1, 6, 12);
     await _open(
@@ -160,7 +248,11 @@ void main() {
               'data': {
                 'columns': {
                   'open': [
-                    {'id': 't1', 'title': 'yesterday', 'updated': at.millisecondsSinceEpoch ~/ 1000},
+                    {
+                      'id': 't1',
+                      'title': 'yesterday',
+                      'updated': at.millisecondsSinceEpoch ~/ 1000,
+                    },
                   ],
                 },
               },
@@ -170,7 +262,10 @@ void main() {
       ),
     );
     final shown = t.widget<HubTaskCard>(find.byType(HubTaskCard)).updated;
-    expect(shown, formatTimestamp(at.millisecondsSinceEpoch, const Locale('en')));
+    expect(
+      shown,
+      formatTimestamp(at.millisecondsSinceEpoch, const Locale('en')),
+    );
     expect(shown, isNot(contains(':')));
   });
 
@@ -303,20 +398,169 @@ void main() {
   });
 
   for (final width in [390.0, 320.0]) {
-    testWidgets('the four column filters stand in one line at $width', (t) async {
+    testWidgets('the four column filters stand in one line at $width', (
+      t,
+    ) async {
       await _open(
         t,
-        File('test/widgets/hub/fixtures/hub_view_package.json').readAsBytesSync(),
+        File(
+          'test/widgets/hub/fixtures/hub_view_package.json',
+        ).readAsBytesSync(),
       );
       t.view.physicalSize = Size(width, 4000);
       await t.pumpAndSettle();
       final chips = find.byType(FilterChip);
       expect(chips, findsNWidgets(4));
-      expect(
-        {for (var i = 0; i < 4; i++) t.getTopLeft(chips.at(i)).dy},
-        hasLength(1),
-      );
+      expect({
+        for (var i = 0; i < 4; i++) t.getTopLeft(chips.at(i)).dy,
+      }, hasLength(1));
       expect(t.takeException(), isNull);
     });
   }
+
+  for (final (width, language) in [
+    (390.0, 'ru'),
+    (1280.0, 'ru'),
+    (1280.0, 'en'),
+  ]) {
+    testWidgets('a described board at $width in $language', (t) async {
+      t.view.physicalSize = Size(width, 1600);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(
+        MaterialApp(
+          locale: Locale(language),
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(
+            body: HubViewBoard(package: _described(), openCount: 6),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      final ru = language == 'ru';
+      final build = ru ? 'Ожидает сборки и тестов' : 'Awaiting build and tests';
+      final external = ru
+          ? 'Внешнее ревью: ждёт billing'
+          : 'External review: waits billing';
+      expect(find.textContaining(build), findsOneWidget);
+      // the mark stands in place of the old review marks, in the app's words
+      expect(find.text(external), findsOneWidget);
+      expect(find.byType(HubReviewMarks), findsNothing);
+      if (width > 700) {
+        for (final (id, title) in [
+          (HubOverviewIds.columnOpen, 'plain'),
+          (HubOverviewIds.columnOpen, 'elsewhere'),
+          (HubOverviewIds.columnWork, 'returned'),
+          (HubOverviewIds.columnReview, 'handed in'),
+          (HubOverviewIds.columnCi, 'building'),
+        ]) {
+          expect(
+            find.descendant(
+              of: find.bySemanticsIdentifier(id),
+              matching: find.text(title),
+            ),
+            findsOneWidget,
+            reason: title,
+          );
+        }
+        expect(find.text(ru ? 'сборка красная' : 'build red'), findsOneWidget);
+      }
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('more columns than the window holds scroll sideways', (t) async {
+    t.view.physicalSize = const Size(1000, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final package = {
+      'widgets': [
+        {
+          'type': 'TaskCard',
+          'data': {
+            'board': {
+              'columns': [
+                for (var i = 0; i < 8; i++)
+                  {
+                    'id': 'c$i',
+                    'title': {'en': 'Awaiting something long $i'},
+                  },
+              ],
+            },
+            'columns': {
+              'open': [
+                for (var i = 0; i < 8; i++) {'id': 't$i', 'column': 'c$i'},
+              ],
+              'closed': <Object?>[],
+            },
+          },
+        },
+      ],
+    };
+    await t.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(body: HubViewBoard(package: package)),
+      ),
+    );
+    await t.pumpAndSettle();
+    final cards = find.byType(HubTaskCard);
+    expect(t.getSize(cards.first).width, greaterThan(150));
+    final last = find.text('t7');
+    await t.scrollUntilVisible(
+      last,
+      300,
+      scrollable: find.byWidgetPredicate(
+        (w) => w is Scrollable && w.axisDirection == AxisDirection.right,
+      ),
+    );
+    expect(last.hitTestable(), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('the package names a status, a priority and a kind', (t) async {
+    await _open(
+      t,
+      utf8.encode(
+        jsonEncode({
+          'widgets': [
+            {
+              'type': 'TaskCard',
+              'data': {
+                'columns': {
+                  'open': [
+                    {
+                      'id': 't1',
+                      'status': 'parked',
+                      'statusWord': {'en': 'Parked'},
+                      'priority': 'urgent',
+                      'priorityWord': {'en': 'Urgent'},
+                    },
+                  ],
+                  'closed': <Object?>[],
+                },
+              },
+            },
+            {
+              'type': 'JournalRow',
+              'data': {
+                'entries': [
+                  {
+                    'kind': 'shipped',
+                    'kindWord': {'en': 'Shipped'},
+                    'text': 'x',
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      ),
+    );
+    expect(find.text('Parked'), findsOneWidget);
+    expect(find.bySemanticsLabel('Urgent'), findsOneWidget);
+    expect(find.text('Shipped'), findsOneWidget);
+  });
 }

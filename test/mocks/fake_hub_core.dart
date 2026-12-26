@@ -162,7 +162,9 @@ class FakeHub {
               'open':
                   open[p.key] ??
                   tasks
-                      .where((t) => t['project'] == p.key && t['closed'] == false)
+                      .where(
+                        (t) => t['project'] == p.key && t['closed'] == false,
+                      )
                       .length,
             },
         ];
@@ -231,6 +233,10 @@ class FakeHub {
   /// The most open cards the core puts into one view.
   static const openCap = 100;
 
+  /// The columns the package describes its board with; null is a package that
+  /// describes none.
+  List<Map<String, Object?>>? boardColumns;
+
   Object _view(String roomId) {
     List<Object> column(bool closed) {
       final cards = [
@@ -252,6 +258,7 @@ class FakeHub {
                 .where((t) => roomId == '!hub-${t['project']}:hubd')
                 .length,
             'columns': {'open': column(false), 'closed': column(true)},
+            if (boardColumns != null) 'board': {'columns': boardColumns},
           },
         },
         {'type': 'HubFallback', 'role': 'graph'},

@@ -804,6 +804,7 @@ abstract final class HubOverviewIds {
   static const depGraph = 'hub-overview.dep-graph';
   static const progress = 'hub-overview.progress';
   static const columnReview = 'hub-overview.column-review';
+  static const columnCi = 'hub-overview.column-ci';
   static const reviewMarks = 'hub-overview.review-marks';
   static const tempo = 'hub-overview.tempo';
   static const machines = 'hub-overview.machines';
@@ -855,6 +856,7 @@ abstract final class HubOverviewIds {
   static const projectHead = 'hub-overview.project-head';
   static const metric = 'hub-overview.metric';
   static const cardStatus = 'hub-overview.card-status';
+  static const cardMark = 'hub-overview.card-mark';
   static const cardPriority = 'hub-overview.card-priority';
   static const cardAssignee = 'hub-overview.card-assignee';
   static const cardUpdated = 'hub-overview.card-updated';
@@ -871,6 +873,8 @@ abstract final class HubOverviewKeys {
       ValueKey<String>('hub-resource-$name');
   static ValueKey<String> cardStatus(String taskId) =>
       ValueKey<String>('hub-card-status-$taskId');
+  static ValueKey<String> cardMark(String taskId) =>
+      ValueKey<String>('hub-card-mark-$taskId');
   static ValueKey<String> cardPriority(String taskId) =>
       ValueKey<String>('hub-card-priority-$taskId');
   static ValueKey<String> cardAssignee(String taskId) =>

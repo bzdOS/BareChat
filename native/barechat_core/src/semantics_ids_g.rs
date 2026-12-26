@@ -421,6 +421,7 @@ pub mod hub_overview {
     pub const DEP_GRAPH: &str = "hub-overview.dep-graph";
     pub const PROGRESS: &str = "hub-overview.progress";
     pub const COLUMN_REVIEW: &str = "hub-overview.column-review";
+    pub const COLUMN_CI: &str = "hub-overview.column-ci";
     pub const REVIEW_MARKS: &str = "hub-overview.review-marks";
     pub const TEMPO: &str = "hub-overview.tempo";
     pub const MACHINES: &str = "hub-overview.machines";
@@ -472,6 +473,7 @@ pub mod hub_overview {
     pub const PROJECT_HEAD: &str = "hub-overview.project-head";
     pub const METRIC: &str = "hub-overview.metric";
     pub const CARD_STATUS: &str = "hub-overview.card-status";
+    pub const CARD_MARK: &str = "hub-overview.card-mark";
     pub const CARD_PRIORITY: &str = "hub-overview.card-priority";
     pub const CARD_ASSIGNEE: &str = "hub-overview.card-assignee";
     pub const CARD_UPDATED: &str = "hub-overview.card-updated";

@@ -110,6 +110,7 @@ class HubTaskCard extends StatelessWidget {
     this.depText,
     this.live = false,
     this.checks = const <String>[],
+    this.marks = const <({String text, String? tone})>[],
     this.onOpen,
   });
 
@@ -131,6 +132,11 @@ class HubTaskCard extends StatelessWidget {
 
   /// Review marks, one per project that must rule.
   final List<String> checks;
+
+  /// What the package says about the task, ready to show, with a tone
+  /// (`bad`, `warn`, `ok`, `wait` or none). A card with marks draws them in
+  /// place of [checks].
+  final List<({String text, String? tone})> marks;
   final VoidCallback? onOpen;
 
   @override
@@ -240,7 +246,19 @@ class HubTaskCard extends StatelessWidget {
                   ),
                 if (depText case final text? when text.isNotEmpty)
                   _HubTag(text, p.ink2),
-                if (checks.isNotEmpty) HubReviewMarks(checks),
+                if (checks.isNotEmpty && marks.isEmpty) HubReviewMarks(checks),
+                for (final (i, mark) in marks.indexed)
+                  _field(
+                    HubOverviewIds.cardMark,
+                    HubOverviewKeys.cardMark('$id:$i'),
+                    _HubTag(mark.text, switch (mark.tone) {
+                      'bad' => p.red,
+                      'warn' => p.amber,
+                      'ok' => p.acc,
+                      'wait' => p.blue,
+                      _ => p.ink2,
+                    }),
+                  ),
                 if (updated case final when_? when when_.isNotEmpty)
                   _field(
                     HubOverviewIds.cardUpdated,

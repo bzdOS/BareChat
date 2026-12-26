@@ -1700,6 +1700,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="dep-graph" kind="list" semantics-id="hub-overview.dep-graph" />
     <widget id="progress" kind="text" semantics-id="hub-overview.progress" />
     <widget id="column-review" kind="list" semantics-id="hub-overview.column-review" />
+    <widget id="column-ci" kind="list" semantics-id="hub-overview.column-ci" />
     <widget id="review-marks" kind="text" semantics-id="hub-overview.review-marks" />
     <widget id="tempo" kind="text" semantics-id="hub-overview.tempo" />
     <widget id="machines" kind="text" semantics-id="hub-overview.machines" />
@@ -1751,6 +1752,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="project-head" kind="text" semantics-id="hub-overview.project-head" />
     <widget id="metric" kind="text" semantics-id="hub-overview.metric" />
     <widget id="card-status" kind="text" semantics-id="hub-overview.card-status" key="hub-card-status-" param="taskId" />
+    <widget id="card-mark" kind="text" semantics-id="hub-overview.card-mark" key="hub-card-mark-" param="taskId" />
     <widget id="card-priority" kind="text" semantics-id="hub-overview.card-priority" key="hub-card-priority-" param="taskId" />
     <widget id="card-assignee" kind="text" semantics-id="hub-overview.card-assignee" key="hub-card-assignee-" param="taskId" />
     <widget id="card-updated" kind="text" semantics-id="hub-overview.card-updated" key="hub-card-updated-" param="taskId" />
@@ -1819,6 +1821,16 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="add-task" action="tap" semantics-id="hub-overview.add-task" platforms="headless" />
     <step id="expect-status" action="expect-text" semantics-id="hub-overview.card-status" l10n-key="hubStatusBlocked" platforms="headless" />
     <step id="expect-graph" action="expect-present" semantics-id="hub-overview.dep-graph" platforms="headless" />
+  </scenario>
+
+  <!-- The package names the board's columns and marks its cards: the app draws
+       what came. -->
+  <scenario id="hub-board-columns">
+    <step id="open-hub" action="tap" semantics-id="hub-overview.entry" platforms="headless" />
+    <step id="type-title" action="enter-text" semantics-id="hub-overview.new-task" value="write the report" platforms="headless" />
+    <step id="add-task" action="tap" semantics-id="hub-overview.add-task" platforms="headless" />
+    <step id="expect-column" action="expect-text" semantics-id="hub-overview.column-ci" value="write the report" platforms="headless" />
+    <step id="expect-mark" action="expect-text" semantics-id="hub-overview.card-mark" value="queued, waiting 2 h" platforms="headless" />
   </scenario>
 
   <!-- What the package reports: review marks, pace, machines and the two reports. -->

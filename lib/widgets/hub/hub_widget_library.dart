@@ -38,6 +38,29 @@ List<String> _stringList(DataSource source, List<Object> key) {
   return out;
 }
 
+/// purpose: the package's word `{en, ru}` in the app's language, else English;
+///   null when it sent none.
+String? _said(DataSource source, List<Object> key, Locale? locale) =>
+    source.v<String>([...key, locale?.languageCode ?? 'en']) ??
+    source.v<String>([...key, 'en']);
+
+/// purpose: a card's marks, `{text: {en, ru}, tone}`, in the app's language.
+List<({String text, String? tone})> _marks(
+  DataSource source,
+  List<Object> key,
+  Locale? locale,
+) {
+  final n = source.length(key);
+  final out = <({String text, String? tone})>[];
+  for (var i = 0; i < n; i++) {
+    final text = _said(source, [...key, i, 'text'], locale);
+    if (text != null && text.isNotEmpty) {
+      out.add((text: text, tone: source.v<String>([...key, i, 'tone'])));
+    }
+  }
+  return out;
+}
+
 List<double> _numList(DataSource source, List<Object> key) {
   final n = source.length(key);
   final out = <double>[];
@@ -103,19 +126,29 @@ Widget _taskCard(
     id: id,
     title: source.v<String>([...at, 'title']) ?? '',
     priority: priority,
-    priorityText: switch (priority) {
-      'high' => l10n?.hubPriorityHigh,
-      'med' => l10n?.hubPriorityMed,
-      'low' => l10n?.hubPriorityLow,
-      _ => null,
-    },
+    priorityText:
+        _said(source, [
+          ...at,
+          'priorityWord',
+        ], Localizations.maybeLocaleOf(context)) ??
+        switch (priority) {
+          'high' => l10n?.hubPriorityHigh,
+          'med' => l10n?.hubPriorityMed,
+          'low' => l10n?.hubPriorityLow,
+          _ => null,
+        },
     status: status,
-    statusText: switch (status) {
-      'open' || 'in_progress' || 'done' || 'closed' => null,
-      'blocked' => l10n?.hubStatusBlocked,
-      // A status this build has no word for is shown as it came.
-      _ => status,
-    },
+    statusText:
+        _said(source, [
+          ...at,
+          'statusWord',
+        ], Localizations.maybeLocaleOf(context)) ??
+        switch (status) {
+          'open' || 'in_progress' || 'done' || 'closed' => null,
+          'blocked' => l10n?.hubStatusBlocked,
+          // A status this build has no word for is shown as it came.
+          _ => status,
+        },
     updated: updated == null
         ? null
         : formatTimestamp(updated * 1000, Localizations.maybeLocaleOf(context)),
@@ -129,6 +162,10 @@ Widget _taskCard(
     },
     live: source.v<bool>([...at, 'live']) ?? false,
     checks: _stringList(source, [...at, 'checks']),
+    marks: _marks(source, [
+      ...at,
+      'marks',
+    ], Localizations.maybeLocaleOf(context)),
     onOpen: source.voidHandler(['onOpen'], <String, Object>{'id': id}),
   );
 }
@@ -219,7 +256,9 @@ Widget _kanbanCard(BuildContext context, DataSource source) {
 
 Widget _journalRows(BuildContext context, DataSource source) {
   final l10n = Localizations.of<L10n>(context, L10n);
+  final locale = Localizations.maybeLocaleOf(context);
   Map<Object?, Object?> read(List<Object> at) => {
+    'kindWord': ?_said(source, [...at, 'kindWord'], locale),
     for (final field in const ['kind', 'text', 'time', 'tone', 'agent'])
       field: ?source.v<String>([...at, field]),
     'ts': ?(source.v<double>([...at, 'ts']) ?? source.v<int>([...at, 'ts'])),
@@ -237,7 +276,9 @@ Widget _journalRows(BuildContext context, DataSource source) {
     icon: BCIcons.book,
     title: l10n?.hubJournalTitle ?? '',
     child: HubJournalList(
-      [for (var i = 0; i < count; i++) read(['entries', i])],
+      [
+        for (var i = 0; i < count; i++) read(['entries', i]),
+      ],
       onTaps: [
         for (var i = 0; i < count; i++)
           source.voidHandler(['entries', i, 'onTap']),

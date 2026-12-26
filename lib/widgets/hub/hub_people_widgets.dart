@@ -116,8 +116,14 @@ HubJournalRow hubJournalRow(
   final l10n = Localizations.of<L10n>(context, L10n);
   final kind = '${entry['kind'] ?? ''}';
   final text = '${entry['text'] ?? ''}';
+  // the package's word for the kind: a language map, or already picked
+  final word = switch (entry['kindWord']) {
+    final Map<Object?, Object?> words =>
+      words[Localizations.maybeLocaleOf(context)?.languageCode] ?? words['en'],
+    final said => said,
+  };
   return HubJournalRow(
-    kind: hubKindWord(l10n, kind) ?? kind,
+    kind: word is String ? word : hubKindWord(l10n, kind) ?? kind,
     text: by && entry['agent'] is String ? '${entry['agent']} · $text' : text,
     time: hubJournalTime(context, entry['time'], entry['ts']),
     tone:

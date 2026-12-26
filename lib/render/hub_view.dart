@@ -10,8 +10,8 @@
 //   field this build does not know is left out, the rest is drawn.
 // contract: package `{"data": {...}, "widgets": [{"type", "data"?}]}`; a tap on
 //   a task card answers its id through `onTask`. Fetches nothing. A package with
-//   kanban columns is laid out as a board (people, three columns, graph with
-//   laws and journal); any other package is its entries one under another.
+//   kanban columns is laid out as a board (people, the columns the package
+//   describes or the built-in ones, graph with laws and journal); any other package is its entries one under another.
 // END_AI_HEADER
 
 import 'dart:convert';
@@ -169,27 +169,95 @@ const double hubBoardFrom = 680;
 const double _headHeight = 40;
 
 // START_HUB_BOARD_SPLIT
-/// The columns of the board, left to right.
-const List<String> _boardColumns = <String>['open', 'work', 'review', 'closed'];
+/// A column of the board, as the package describes it or, for a package that
+/// does not, one of the built-in set.
+class _Column {
+  const _Column(this.id, {this.title, this.tone, this.done = false});
+  final String id;
 
-/// purpose: the package's kanban as the board's columns: a card of the open
-///   column that the plugin put in `work` (else: has a live worker or is in
-///   progress) stands in the work column.
+  /// The package's words for the column by language; null for a built-in one.
+  final Map<Object?, Object?>? title;
+
+  /// `active`, `wait`, `done`, `bad` or nothing.
+  final String? tone;
+
+  /// Holds what is finished: it folds.
+  final bool done;
+}
+
+/// The columns of a package that describes none, left to right.
+const List<_Column> _builtInColumns = <_Column>[
+  _Column('open'),
+  _Column('work', tone: 'active'),
+  _Column('review', tone: 'wait'),
+  _Column('closed', tone: 'done', done: true),
+];
+
+/// purpose: the columns a package's kanban describes in `board.columns`
+///   (`{id, title: {en, ru}, tone, done}`), in its order; null when none does.
+List<_Column>? _describedColumns(List<Object?> entries) {
+  for (final entry in entries) {
+    final data = entry is Map ? entry['data'] : null;
+    final board = data is Map ? data['board'] : null;
+    final columns = board is Map ? board['columns'] : null;
+    if (columns is! List) continue;
+    final out = <_Column>[
+      for (final c in columns)
+        if (c is Map && c['id'] is String)
+          _Column(
+            c['id'] as String,
+            title: c['title'] is Map
+                ? c['title'] as Map<Object?, Object?>
+                : null,
+            tone: c['tone'] is String ? c['tone'] as String : null,
+            done: c['done'] == true,
+          ),
+    ];
+    if (out.isNotEmpty) return out;
+  }
+  return null;
+}
+
+/// purpose: the package's kanban as the board's columns. A described board puts
+///   a card where its `column` says (else: the first column, a finished card in
+///   the done one). Without a description a card of the open column that the
+///   plugin put in `work` or `review` (else: has a live worker or is in
+///   progress) stands there.
 /// output: null when the package has no kanban columns; else the cards by
 ///   column, the other entries, and the totals the plugin counted.
 _Board? _splitBoard(Object? entries, int? openCount) {
   if (entries is! List) return null;
+  final described = _describedColumns(entries);
+  final columns = described ?? _builtInColumns;
+  final first = columns.first.id;
+  final flagged = columns.where((c) => c.done).firstOrNull?.id;
+  // finished cards of a board that marks no column stand in its last one
+  final done = flagged ?? columns.last.id;
   final cards = <String, List<Map<Object?, Object?>>>{
-    for (final c in _boardColumns) c: <Map<Object?, Object?>>[],
+    for (final c in columns) c.id: <Map<Object?, Object?>>[],
   };
+  String place(Map<Object?, Object?> card, String part) {
+    if (part == 'closed') return done;
+    final named = card['column'];
+    if (described != null) {
+      return named is String && cards.containsKey(named) ? named : first;
+    }
+    if (named == 'review') return 'review';
+    final work =
+        named == 'work' ||
+        card['live'] == true ||
+        card['status'] == 'in_progress';
+    return work ? 'work' : first;
+  }
+
   final rest = <Object?>[];
   var found = false;
   bool? collapsed;
   int? total;
   for (final entry in entries) {
     final data = entry is Map ? entry['data'] : null;
-    final columns = data is Map ? data['columns'] : null;
-    if (data is! Map || columns is! Map) {
+    final parts = data is Map ? data['columns'] : null;
+    if (data is! Map || parts is! Map) {
       // a graph without a single wait would hold an empty half of the board
       final bare =
           entry is Map &&
@@ -202,52 +270,50 @@ _Board? _splitBoard(Object? entries, int? openCount) {
     found = true;
     if (data['tasks'] case final int n) total = n;
     if (data['collapsed'] case final bool c) collapsed = c;
-    for (final column in const ['open', 'closed']) {
-      final items = columns[column];
+    for (final part in const ['open', 'closed']) {
+      final items = parts[part];
       if (items is! List) continue;
       for (final item in items) {
         final card = item is Map ? item : <Object?, Object?>{'id': item};
-        final review = column == 'open' && card['column'] == 'review';
-        final work =
-            !review &&
-            column == 'open' &&
-            (card['column'] == 'work' ||
-                card['live'] == true ||
-                card['status'] == 'in_progress');
-        cards[review
-                ? 'review'
-                : work
-                ? 'work'
-                : column]!
-            .add(card);
+        cards[place(card, part)]!.add(card);
       }
     }
   }
   if (!found) return null;
-  final open = cards['open']!.length, work = cards['work']!.length;
-  final closed = cards['closed']!.length;
-  final review = cards['review']!.length;
   int atLeast(int? known, int shown) =>
       known != null && known > shown ? known : shown;
-  return _Board(cards, rest, <String, int>{
-    'open': atLeast(openCount == null ? null : openCount - work - review, open),
-    'work': work,
-    'review': review,
-    'closed': atLeast(
+  final elsewhere = <int>[
+    for (final c in columns)
+      if (c.id != first && c.id != done) cards[c.id]!.length,
+  ].fold(0, (a, b) => a + b);
+  return _Board(columns, cards, rest, <String, int>{
+    for (final c in columns) c.id: cards[c.id]!.length,
+    first: atLeast(
+      openCount == null ? null : openCount - elsewhere,
+      cards[first]!.length,
+    ),
+    done: atLeast(
       total != null && openCount != null ? total - openCount : null,
-      closed,
+      cards[done]!.length,
     ),
   }, collapsed);
 }
 
 class _Board {
-  _Board(this.cards, this.rest, this.counts, this.collapsed);
+  _Board(this.columns, this.cards, this.rest, this.counts, this.collapsed);
+  final List<_Column> columns;
   final Map<String, List<Map<Object?, Object?>>> cards;
   final List<Object?> rest;
   final Map<String, int> counts;
 
   /// What the package says about the closed column.
   final bool? collapsed;
+
+  String get first => columns.first.id;
+
+  /// The column that holds what is finished and folds; null when the package
+  /// marks none.
+  String? get done => columns.where((c) => c.done).firstOrNull?.id;
 }
 // END_HUB_BOARD_SPLIT
 
@@ -294,7 +360,7 @@ class _ColumnTitle extends StatelessWidget {
             Flexible(
               child: Text(
                 name,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: style,
               ),
@@ -423,7 +489,7 @@ class _HubViewBoardState extends State<HubViewBoard> {
         }
       }
 
-      for (final column in _boardColumns) {
+      for (final column in board.columns.map((c) => c.id)) {
         add(column, [
           for (final card in board.cards[column]!)
             ConstructorCall('TaskCard', <String, Object?>{
@@ -508,15 +574,26 @@ class _HubViewBoardState extends State<HubViewBoard> {
 
   bool _folded(_Board board) =>
       !(_closedShown ?? board.collapsed == false) &&
-      board.counts['closed']! > 0;
+      (board.counts[board.done] ?? 0) > 0;
 
-  String _columnName(BuildContext context, String column) {
+  _Column _columnOf(_Board board, String id) =>
+      board.columns.firstWhere((c) => c.id == id);
+
+  /// The package's word for the column in the app's language, else English,
+  /// else the built-in one.
+  String _columnName(BuildContext context, _Board board, String column) {
     final l10n = Localizations.of<L10n>(context, L10n);
+    if (_columnOf(board, column).title case final title?) {
+      final language = Localizations.maybeLocaleOf(context)?.languageCode;
+      final word = title[language] ?? title['en'];
+      if (word is String && word.isNotEmpty) return word;
+    }
     return switch (column) {
           'open' => l10n?.hubColumnOpen,
           'work' => l10n?.hubStatusInProgress,
           'review' => l10n?.hubReviewColumn,
-          _ => l10n?.hubColumnDone,
+          'closed' => l10n?.hubColumnDone,
+          _ => null,
         } ??
         column;
   }
@@ -525,23 +602,25 @@ class _HubViewBoardState extends State<HubViewBoard> {
     'open': HubOverviewIds.columnOpen,
     'work': HubOverviewIds.columnWork,
     'review': HubOverviewIds.columnReview,
+    'ci': HubOverviewIds.columnCi,
     'closed': HubOverviewIds.columnClosed,
   };
 
-  /// purpose: blue for work under way, green for done, grey for waiting.
-  Color _columnColor(BuildContext context, String column) {
+  /// purpose: blue for work under way, green for done, grey for the rest.
+  Color _columnColor(BuildContext context, _Board board, String column) {
     final scheme = Theme.of(context).colorScheme;
-    return switch (column) {
-      'work' => scheme.secondary,
-      'review' => scheme.tertiary,
-      'closed' => scheme.primary,
+    return switch (_columnOf(board, column).tone) {
+      'active' => scheme.secondary,
+      'wait' => scheme.tertiary,
+      'done' => scheme.primary,
+      'bad' => scheme.error,
       _ => scheme.outline,
     };
   }
 
   /// purpose: a column's dot, name and count; the closed column folds by it.
   Widget _head(BuildContext context, _Board board, String column) {
-    final closed = column == 'closed';
+    final closed = column == board.done;
     final folded = closed && _folded(board);
     // one height for every head: a button in one of them must not push its
     // cards below those of the others
@@ -555,18 +634,18 @@ class _HubViewBoardState extends State<HubViewBoard> {
               width: 8,
               height: 8,
               decoration: BoxDecoration(
-                color: _columnColor(context, column),
+                color: _columnColor(context, board, column),
                 shape: BoxShape.circle,
               ),
             ),
             const SizedBox(width: 8),
             Expanded(
               child: _ColumnTitle(
-                name: _columnName(context, column),
+                name: _columnName(context, board, column),
                 count: board.counts[column]!,
               ),
             ),
-            if (column == 'open' && widget.composer != null)
+            if (column == board.first && widget.composer != null)
               Semantics(
                 identifier: HubOverviewIds.newTaskOpen,
                 button: true,
@@ -595,7 +674,8 @@ class _HubViewBoardState extends State<HubViewBoard> {
         behavior: HitTestBehavior.opaque,
         onTap: () => setState(() => _closedShown = folded),
         child: Semantics(
-          label: '${_columnName(context, column)} · ${board.counts[column]}',
+          label:
+              '${_columnName(context, board, column)} · ${board.counts[column]}',
           excludeSemantics: true,
           child: head,
         ),
@@ -624,7 +704,7 @@ class _HubViewBoardState extends State<HubViewBoard> {
   }
 
   Widget _boardColumn(BuildContext context, _Board board, String column) {
-    final folded = column == 'closed' && _folded(board);
+    final folded = column == board.done && _folded(board);
     final box = DecoratedBox(
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
@@ -634,7 +714,7 @@ class _HubViewBoardState extends State<HubViewBoard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _head(context, board, column),
-          if (column == 'open' && widget.composing) ?widget.composer,
+          if (column == board.first && widget.composing) ?widget.composer,
           Expanded(
             child: folded
                 ? const SizedBox.shrink()
@@ -676,7 +756,6 @@ class _HubViewBoardState extends State<HubViewBoard> {
     'WhatsNew',
     'TempoLine',
     'MachinesPlate',
-    ..._boardColumns,
     'PresenceStrip',
     'GraphView',
     'LawsCard',
@@ -684,18 +763,50 @@ class _HubViewBoardState extends State<HubViewBoard> {
   ];
 
   /// Entries that have no place of their own.
-  List<Widget> _others() => [
+  List<Widget> _others(_Board board) => [
     for (final e in _slots.entries)
-      if (!_placed.contains(e.key))
+      if (!_placed.contains(e.key) && !board.cards.containsKey(e.key))
         for (final i in e.value) _padded(i),
   ];
 
+  /// purpose: the columns side by side in equal shares; more of them than the
+  ///   window holds at [_columnLeast] each scroll sideways.
+  Widget _columnRow(BuildContext context, _Board board) => LayoutBuilder(
+    builder: (context, size) {
+      final ids = [for (final c in board.columns) c.id];
+      final gaps = 12.0 * (ids.length - 1);
+      final share = (size.maxWidth - gaps) / ids.length;
+      final least = _columnLeast * MediaQuery.textScalerOf(context).scale(1);
+      final row = Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, column) in ids.indexed) ...[
+            if (i > 0) const SizedBox(width: 12),
+            Expanded(child: _boardColumn(context, board, column)),
+          ],
+        ],
+      );
+      // four built-in columns always fit a wide board
+      if (ids.length <= _builtInColumns.length || share >= least) return row;
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: SizedBox(width: least * ids.length + gaps, child: row),
+      );
+    },
+  );
+
+  static const double _columnLeast = 200;
+
   // START_HUB_BOARD_WIDE
-  /// purpose: people on top, the three columns, below them the graph with laws
+  /// purpose: people on top, the columns, below them the graph with laws
   ///   and journal on its right. A short window scrolls the whole board.
   Widget _wide(BuildContext context, _Board board, double height) {
     final graph = _slot('GraphView');
-    final side = [..._slot('LawsCard'), ..._slot('JournalRow'), ..._others()];
+    final side = [
+      ..._slot('LawsCard'),
+      ..._slot('JournalRow'),
+      ..._others(board),
+    ];
     final least = 620 * MediaQuery.textScalerOf(context).scale(1);
     return SingleChildScrollView(
       child: SizedBox(
@@ -707,18 +818,7 @@ class _HubViewBoardState extends State<HubViewBoard> {
             children: [
               _topRow(context, board),
               ..._slot('PresenceStrip'),
-              Expanded(
-                flex: 5,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final (i, column) in _boardColumns.indexed) ...[
-                      if (i > 0) const SizedBox(width: 12),
-                      Expanded(child: _boardColumn(context, board, column)),
-                    ],
-                  ],
-                ),
-              ),
+              Expanded(flex: 5, child: _columnRow(context, board)),
               if (graph.isNotEmpty || side.isNotEmpty) ...[
                 const SizedBox(height: 14),
                 Expanded(
@@ -800,9 +900,9 @@ class _HubViewBoardState extends State<HubViewBoard> {
   Widget _narrow(BuildContext context, _Board board) {
     bool has(String c) => _slots[c]?.isNotEmpty ?? false;
     final chosen =
-        _column ??
-        const ['open', 'work', 'review'].where(has).firstOrNull ??
-        'open';
+        (board.cards.containsKey(_column) ? _column : null) ??
+        board.columns.where((c) => !c.done && has(c.id)).firstOrNull?.id ??
+        board.first;
     Widget pill(String column) {
       final chip = FilterChip(
         showCheckmark: false,
@@ -811,7 +911,7 @@ class _HubViewBoardState extends State<HubViewBoard> {
         padding: const EdgeInsets.symmetric(horizontal: 6),
         selectedColor: Theme.of(context).colorScheme.secondaryContainer,
         label: Text(
-          '${_columnName(context, column)} · ${board.counts[column]}',
+          '${_columnName(context, board, column)} · ${board.counts[column]}',
           style: chosen == column
               ? TextStyle(
                   color: hubTextColor(
@@ -824,7 +924,7 @@ class _HubViewBoardState extends State<HubViewBoard> {
         selected: chosen == column,
         onSelected: (_) => setState(() => _column = column),
       );
-      return column == 'closed'
+      return column == board.done
           ? Semantics(identifier: HubOverviewIds.closedToggle, child: chip)
           : chip;
     }
@@ -854,7 +954,8 @@ class _HubViewBoardState extends State<HubViewBoard> {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    for (final (i, c) in _boardColumns.indexed) ...[
+                    for (final (i, c)
+                        in board.columns.map((c) => c.id).indexed) ...[
                       if (i > 0) const SizedBox(width: 6),
                       pill(c),
                     ],
@@ -883,7 +984,7 @@ class _HubViewBoardState extends State<HubViewBoard> {
               ..._slot('TempoLine'),
               ..._slot('LawsCard'),
               ..._slot('JournalRow'),
-              ..._others(),
+              ..._others(board),
               ..._slot('MachinesPlate'),
             ],
           ),

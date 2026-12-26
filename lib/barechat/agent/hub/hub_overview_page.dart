@@ -1241,18 +1241,24 @@ class _TaskDialogState extends State<_TaskDialog> {
     final ts = event['ts'];
     final time = ts is String ? DateTime.tryParse('${ts}Z') : null;
     final by = event['by'];
-    final what = switch (event['status']) {
-      'open' => l10n.hubStatusOpen,
-      'in_progress' => l10n.hubStatusInProgress,
-      'blocked' => l10n.hubStatusBlocked,
-      'done' => l10n.hubStatusDone,
-      'closed' => l10n.hubStatusClosed,
-      _ => switch (event['ev']) {
-        'add' => l10n.hubHistoryAdded,
-        'review' => l10n.hubReviewColumn,
-        _ => l10n.hubHistoryChanged,
-      },
-    };
+    // the package's own word for the event, when it has one
+    final label = event['label'];
+    final language = Localizations.maybeLocaleOf(context)?.languageCode;
+    final said = label is Map ? label[language] ?? label['en'] : null;
+    final what = said is String
+        ? said
+        : switch (event['status']) {
+            'open' => l10n.hubStatusOpen,
+            'in_progress' => l10n.hubStatusInProgress,
+            'blocked' => l10n.hubStatusBlocked,
+            'done' => l10n.hubStatusDone,
+            'closed' => l10n.hubStatusClosed,
+            _ => switch (event['ev']) {
+              'add' => l10n.hubHistoryAdded,
+              'review' => l10n.hubReviewColumn,
+              _ => l10n.hubHistoryChanged,
+            },
+          };
     return [
       if (time != null)
         formatTimestamp(
