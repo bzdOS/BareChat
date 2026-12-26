@@ -14,9 +14,9 @@
 # context: usage is gen_logo.py. Needs rsvg-convert (librsvg) in PATH and
 #   Pillow. Writes assets/logo/img and assets/logo/mini (the sources of
 #   flutter_launcher_icons), the Android icons (launcher, adaptive layers,
-#   notification, splash), the Windows icon file, the web icons of 16, 32 and
-#   48 px and the store icon. Then run `dart run flutter_launcher_icons` for the
-#   iOS, macOS and web sets. test/barechat/app_icons_test.dart reads the result.
+#   notification, splash), the Windows icon file, the web icons and favicon and
+#   the store icon. Then run `dart run flutter_launcher_icons` for the iOS and
+#   macOS sets. test/barechat/app_icons_test.dart reads the result.
 # END_GEN_LOGO
 
 import io
@@ -57,11 +57,17 @@ FILES = [
     ("logo_mono.svg", "assets/logo/mini/logo_mono_mini.png", 500),
     # Play Store listing
     ("logo_standalone.svg", "android/fastlane/metadata/android/en-US/images/icon.png", 512),
-    # web icons that flutter_launcher_icons does not make
-    ("logo_standalone.svg", "web/icons/Icon-16.png", 16),
+    # the web: the mark of logo_standalone.svg is inside the circle a maskable
+    # icon keeps, so both sets are the same drawing
     ("logo_standalone.svg", "web/icons/Icon-32.png", 32),
     ("logo_standalone.svg", "web/icons/Icon-48.png", 48),
+    ("logo_standalone.svg", "web/icons/Icon-192.png", 192),
+    ("logo_standalone.svg", "web/icons/Icon-512.png", 512),
+    ("logo_standalone.svg", "web/icons/Icon-maskable-192.png", 192),
+    ("logo_standalone.svg", "web/icons/Icon-maskable-512.png", 512),
 ]
+# drawn with the heavier mark of a few pixels (see small_svg)
+SMALL_FILES = [("web/favicon.png", 16), ("web/icons/Icon-16.png", 16)]
 FILES += [
     ("logo_notification.svg", f"{ANDROID_RES}/drawable-{dpi}/notifications_icon.png", px)
     for dpi, px in (("mdpi", 24), ("hdpi", 36), ("xhdpi", 48), ("xxhdpi", 72), ("xxxhdpi", 96))
@@ -129,11 +135,11 @@ def gray(png):
     return out.getvalue()
 
 
-def small_svg():
-    """logo.svg with the mark drawn for a few pixels."""
+def small_svg(name="logo.svg"):
+    """A logo source with the mark drawn for a few pixels."""
     share, stroke, node = SMALL_MARK
     off = 1024 * (1 - share) / 2
-    text = read("logo.svg").decode("utf-8")
+    text = read(name).decode("utf-8")
     for pattern, new in (
         (r'transform="translate\([^)]*\) scale\([^)]*\)"',
          f'transform="translate({off:g} {off:g}) scale({1024 * share / 24:.6f})"'),
@@ -142,7 +148,7 @@ def small_svg():
     ):
         text, found = re.subn(pattern, new, text)
         if found != 1:
-            sys.exit(f"gen_logo.py: logo.svg: expected one {pattern}, found {found}")
+            sys.exit(f"gen_logo.py: {name}: expected one {pattern}, found {found}")
     return text.encode("utf-8")
 
 
@@ -212,6 +218,8 @@ def main():
     for svg, png, px in FILES:
         data = render(read(svg), px)
         write(png, gray(data) if png.endswith(GRAY) else data)
+    for png, px in SMALL_FILES:
+        write(png, render(small_svg("logo_standalone.svg"), px))
     splash = splash_svg()
     for dpi, px in SPLASH_PX.items():
         write(f"{ANDROID_RES}/drawable-{dpi}/splash.png", render(splash, px))

@@ -313,8 +313,9 @@ flutter_launcher_icons:
   # the Windows icon file is made by scripts/gen_logo.py, with every side
   windows:
     generate: false
+  # the web icons are made by scripts/gen_logo.py
   web:
-    generate: true
+    generate: false
     image_path: assets/logo/img/logo_standalone.png
     background_color: "#FFFFFF"
     theme_color: "#0E7A5C"

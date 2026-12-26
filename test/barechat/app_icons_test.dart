@@ -325,6 +325,45 @@ void main() {
     });
   });
 
+  group('web: the square of the design, in the tab and installed', () {
+    const files = {
+      'web/favicon.png': 16,
+      'web/icons/Icon-16.png': 16,
+      'web/icons/Icon-32.png': 32,
+      'web/icons/Icon-48.png': 48,
+      'web/icons/Icon-192.png': 192,
+      'web/icons/Icon-512.png': 512,
+      'web/icons/Icon-maskable-192.png': 192,
+      'web/icons/Icon-maskable-512.png': 512,
+      'android/fastlane/metadata/android/en-US/images/icon.png': 512,
+    };
+
+    testWidgets('every picture is the gradient with the mark', (t) async {
+      for (final MapEntry(key: path, value: side) in files.entries) {
+        final img = await _load(t, path);
+        expect([img.w, img.h], [side, side], reason: path);
+        expect(img.at(0, 0), _isColour(_start, tolerance: 14), reason: path);
+        expect(img.share(0.5, 0.45), _isGreen, reason: path);
+        final brightest = [
+          for (var x = 0; x < side ~/ 2; x++)
+            img.at(x, (side * _strokeY).floor()).r,
+        ].reduce((a, b) => a > b ? a : b);
+        expect(brightest, greaterThan(200), reason: '$path: the left stroke');
+      }
+    });
+
+    test('nothing in web/icons is left out, and the colour is the accent', () {
+      final there = [for (final f in Directory('web/icons').listSync()) f.path];
+      expect(files.keys, containsAll(there));
+      final manifest =
+          jsonDecode(File('web/manifest.json').readAsStringSync()) as Map;
+      expect(manifest['theme_color'], '#0E7A5C');
+      for (final icon in (manifest['icons'] as List).cast<Map>()) {
+        expect(files.keys, contains('web/${icon['src']}'));
+      }
+    });
+  });
+
   group('where the icon is shown as a picture', () {
     for (final path in [
       'assets/logo/img/logo_standalone.png',
