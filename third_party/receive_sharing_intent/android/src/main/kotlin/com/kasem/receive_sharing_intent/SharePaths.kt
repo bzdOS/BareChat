@@ -1,11 +1,14 @@
 package com.kasem.receive_sharing_intent
 
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
 import java.util.UUID
 
 /**
- * BareChat patch: where a shared file is copied and which paths may be handed
- * on. The sender chooses the name and the Uri, so neither is taken as it is.
+ * BareChat patch: where and under what name a shared file is copied. The sender
+ * chooses the name, so it is not taken as it is.
  * No Android types: scripts/test_share_intake_kotlin.py compiles and runs it.
  */
 object SharePaths {
@@ -45,21 +48,20 @@ object SharePaths {
     }
 
     /**
-     * Whether a path someone else named may be handed on: absolute, and once
-     * links and dots are resolved not in the app's own directories, the copies
-     * made here aside; not under /proc or /dev; and not something that exists
-     * but is no regular file (reading a pipe or a device never ends).
+     * What `open` gives, written piece by piece into a directory of the
+     * transfer's own under `name`, or `fallback` when that leaves nothing.
+     * Throws, leaving nothing behind, when it cannot be read whole.
      */
-    fun readable(path: String, own: List<File>, copies: File): Boolean {
-        if (!File(path).isAbsolute) return false
-        val file = File(path).canonicalFile
-        val real = file.path
-        if (listOf(path, real).any { it.startsWith("/proc/") || it.startsWith("/dev/") }) return false
-        if (file.exists() && !file.isFile) return false
-        fun under(root: File): Boolean {
-            val r = root.canonicalPath
-            return real == r || real.startsWith(r + File.separator)
+    fun copyIn(cacheDir: File, name: String?, fallback: String, open: () -> InputStream?): File {
+        val dir = freshDir(cacheDir)
+        try {
+            val target = baseName(name)?.let { inside(dir, it) } ?: File(dir, fallback)
+            val source = open() ?: throw IOException("nothing to read")
+            source.use { input -> FileOutputStream(target).use { input.copyTo(it) } }
+            return target
+        } catch (exception: Exception) {
+            dir.deleteRecursively()
+            throw exception
         }
-        return under(copies) || own.none { under(it) }
     }
 }

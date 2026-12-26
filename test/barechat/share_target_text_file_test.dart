@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // REQ-MEDIA-041: a shared text file goes into the room as a file, never as a
-// message holding its path; shared text stays text.
+// message holding its path; shared text stays text; a file that could not be
+// read is reported without a path.
 @TestOn('linux || mac-os')
 library;
 
@@ -75,7 +76,9 @@ Future<_Fake> _send(
   Directory(copies).createSync(recursive: true);
   final files = shared(copies);
   for (final f in files) {
-    if (f.path.startsWith(copies)) File(f.path).writeAsStringSync('a,b');
+    if (f.path.startsWith(copies) && !File(f.path).existsSync()) {
+      File(f.path).writeAsStringSync('a,b');
+    }
   }
   await tester.pumpWidget(
     MaterialApp(
@@ -110,6 +113,37 @@ void main() {
       final fake = await _send(tester, (copies) => [typed('$copies/$name')]);
       expect(fake.texts, isEmpty);
       expect(fake.files, [name]);
+    });
+  }
+
+  // the Android side hands on the bare name of a file it could not copy; a
+  // copy that cannot be opened fails only when its bytes are read
+  for (final unreadable in ['not copied', 'not opened']) {
+    testWidgets('a file $unreadable is reported without a path', (
+      tester,
+    ) async {
+      final fake = await _send(tester, (copies) {
+        final path = '$copies/blob.bin';
+        if (unreadable == 'not copied') {
+          return [
+            SharedMediaFile(path: 'blob.bin', type: SharedMediaType.file),
+          ];
+        }
+        File(path).writeAsStringSync('a');
+        Process.runSync('chmod', ['000', path]);
+        return [SharedMediaFile(path: path, type: SharedMediaType.file)];
+      });
+      expect(fake.files, isEmpty);
+      expect(fake.texts, isEmpty);
+      final l10n = L10n.of(tester.element(find.byType(BCShareTargetPage)));
+      final shown = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((t) => t.data)
+          .toList();
+      expect(
+        shown,
+        contains(l10n.shareTargetFailedToShare(l10n.couldNotReadSelectedFile)),
+      );
     });
   }
 

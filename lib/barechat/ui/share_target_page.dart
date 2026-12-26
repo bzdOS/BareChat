@@ -13,7 +13,8 @@ import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/incoming_share.dart';
 import 'package:barechat/barechat/features/share_intent_handler.dart';
-import 'package:barechat/barechat/ui/chat_controller.dart' show checkAttachmentSize;
+import 'package:barechat/barechat/ui/chat_controller.dart'
+    show checkAttachmentSize;
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -101,15 +102,18 @@ class _BCShareTargetPageState extends State<BCShareTargetPage> {
         // default to the previously-open room.
         context.go(roomLocation(room.id));
       }
+    } on FileSystemException {
+      // the exception names a path, which tells the user nothing
+      if (mounted) _showError(L10n.of(context).couldNotReadSelectedFile);
     } catch (e) {
-      if (mounted)
-        setState(
-          () => _error = L10n.of(context).shareTargetFailedToShare('$e'),
-        );
+      if (mounted) _showError('$e');
     } finally {
       if (mounted) setState(() => _sending = null);
     }
   }
+
+  void _showError(String error) =>
+      setState(() => _error = L10n.of(context).shareTargetFailedToShare(error));
 
   Future<void> _sendOne(String roomId, SharedMediaFile file) async {
     if (isSharedText(file)) {

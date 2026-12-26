@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Compiles SharePaths.kt (the share plugin's rules for names and paths) with
-the Kotlin compiler the Android build has downloaded, and runs it. Skipped
-where that compiler is not there."""
+"""Compiles the share plugin's SharePaths.kt and FileDirectory.kt, the latter
+against stand-ins for Android, with the Kotlin compiler the Android build has
+downloaded, and runs them. Skipped where that compiler is not there."""
 
 import os
 import shutil
@@ -13,11 +13,17 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE = ROOT / ('third_party/receive_sharing_intent/android/src/main/kotlin/'
-                 'com/kasem/receive_sharing_intent/SharePaths.kt')
+PLUGIN = ROOT / ('third_party/receive_sharing_intent/android/src/main/kotlin/'
+                 'com/kasem/receive_sharing_intent')
+SOURCES = [PLUGIN / 'SharePaths.kt', PLUGIN / 'FileDirectory.kt']
 CASES = r'''
+import android.content.Context
+import android.net.Uri
+import com.kasem.receive_sharing_intent.FileDirectory
 import com.kasem.receive_sharing_intent.SharePaths
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
 import java.nio.file.Files
 
 fun must(ok: Boolean, what: String) { if (!ok) throw AssertionError(what) }
@@ -37,36 +43,155 @@ fun main(args: Array<String>) {
     must(SharePaths.sharedType(true, "video/mp4") == "video", "video")
     must(SharePaths.baseName("ж".repeat(400))!!.toByteArray().size <= 200, "long name")
 
-    val app = File(root, "app")
-    val cache = File(app, "cache")
+    val cache = File(root, "app/cache")
     val one = SharePaths.freshDir(cache)
     val two = SharePaths.freshDir(cache)
     must(one != two && one.isDirectory && two.isDirectory, "a directory per transfer")
     must(SharePaths.inside(one, "a") == File(one, "a"), "inside")
     must(SharePaths.inside(one, "..") == null, "parent")
-    File(app, "files").mkdirs()
-    File(app, "files/s").writeText("s")
-    Files.createSymbolicLink(File(one, "l").toPath(), File(app, "files/s").toPath())
+    File(root, "s").writeText("s")
+    Files.createSymbolicLink(File(one, "l").toPath(), File(root, "s").toPath())
     must(SharePaths.inside(one, "l") == null, "link out of the directory")
 
     val copies = File(cache, SharePaths.COPIES)
-    fun readable(path: String) = SharePaths.readable(path, listOf(app), copies)
-    must(readable(File(one, "a").path), "own copy")
-    must(readable(File(root, "elsewhere/x").path), "another place")
-    must(!readable(File(app, "files/s").path), "own file")
-    must(!readable("${copies.path}/../../files/s"), "dots")
-    must(!readable(File(one, "l").path), "link")
-    must(!readable(app.path), "the directory itself")
-    must(!readable("files/s"), "relative")
-    must(!readable("/proc/self/environ"), "proc")
-    must(!readable("/dev/zero"), "device")
-    must(!readable(File(root, "elsewhere").apply { mkdirs() }.path), "a directory")
-    val pipe = File(root, "elsewhere/pipe")
-    must(ProcessBuilder("mkfifo", pipe.path).start().waitFor() == 0, "mkfifo")
-    must(!readable(pipe.path), "a pipe")
+    copies.deleteRecursively()
+    val context = Context(cache)
+    val resolver = context.contentResolver
+    fun take(uri: String) = FileDirectory.getAbsolutePath(context, Uri(uri))
+    fun copy(uri: String): File {
+        val file = File(take(uri)!!)
+        must(file.isAbsolute && file.parentFile.parentFile == copies, "not a copy: $uri $file")
+        return file
+    }
+
+    // every kind of provider, the ones the system Files app hands over among them
+    for (uri in listOf(
+            "content://com.android.externalstorage.documents/document/primary%3ADownload%2Fa",
+            "content://com.android.providers.downloads.documents/document/7",
+            "content://com.android.providers.media.documents/document/image%3A7",
+            "content://media/external/file/7",
+            "content://other.provider/x")) {
+        resolver.name = "blob.bin"
+        resolver.open = { uri.byteInputStream() }
+        val file = copy(uri)
+        must(file.name == "blob.bin" && file.readText() == uri, "name and bytes: $uri")
+    }
+    // several files of one name, each its own copy
+    must(copy("content://o/1") != copy("content://o/1"), "two copies")
+    resolver.name = "../../s"
+    must(copy("content://o/1").name == "s", "traversal")
+    resolver.name = null
+    must(copy("content://o/1").name.startsWith("FILE_"), "no name")
+
+    // larger than the heap this runs with: copied piece by piece
+    val size = 128L * 1024 * 1024
+    resolver.name = "big"
+    resolver.open = {
+        object : InputStream() {
+            var left = size
+            override fun read(): Int = if (left-- > 0) 0 else -1
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (left <= 0) return -1
+                val n = minOf(len.toLong(), left).toInt()
+                left -= n
+                return n
+            }
+        }
+    }
+    val big = copy("content://o/big")
+    must(big.length() == size, "big")
+    big.delete()
+
+    // a copy that fails gives the bare name and leaves nothing
+    val broken = object : InputStream() {
+        var first = true
+        override fun read(): Int = throw IOException("cut")
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (first) { first = false; return 1 }
+            throw IOException("cut")
+        }
+    }
+    val before = copies.list()!!.size
+    for (open in listOf<() -> InputStream?>(
+            { null }, { throw SecurityException("no") }, { broken })) {
+        resolver.name = "/storage/emulated/0/Download/blob.bin"
+        resolver.open = open
+        must(take("content://o/1") == "blob.bin", "failed copy")
+    }
+    must(copies.list()!!.size == before, "left behind")
+
+    resolver.open = { "x".byteInputStream() }
+    must(take("file:///proc/self/environ") == null, "file uri")
+    must(take("content://own.provider/x") == null, "own provider")
+    must(take("content://10@own.provider/x") == null, "own provider with a user")
     println("ok")
 }
 '''
+
+# Only what FileDirectory.kt may touch: a shortcut through Environment,
+# DocumentsContract or MediaStore does not compile here.
+STUBS = {
+    'Context.kt': '''
+package android.content
+import android.content.pm.PackageManager
+import java.io.File
+class Context(val cacheDir: File) {
+    val packageName = "own"
+    val packageManager = PackageManager()
+    val contentResolver = ContentResolver()
+}
+''',
+    'ContentResolver.kt': '''
+package android.content
+import android.database.Cursor
+import android.net.Uri
+import java.io.InputStream
+class ContentResolver {
+    var name: String? = null
+    var open: () -> InputStream? = { null }
+    fun query(uri: Uri, projection: Array<String>, selection: String?, args: Array<String>?,
+              order: String?): Cursor? = Cursor(name)
+    fun openInputStream(uri: Uri): InputStream? = open()
+    fun getType(uri: Uri): String? = null
+}
+''',
+    'PackageManager.kt': '''
+package android.content.pm
+class ProviderInfo(val packageName: String)
+class PackageManager {
+    fun resolveContentProvider(authority: String, flags: Int): ProviderInfo? =
+            ProviderInfo(if (authority == "own.provider") "own" else "other")
+}
+''',
+    'Cursor.kt': '''
+package android.database
+class Cursor(private val name: String?) : java.io.Closeable {
+    fun moveToFirst() = true
+    fun getColumnIndexOrThrow(column: String) = 0
+    fun getString(index: Int): String? = name
+    override fun close() {}
+}
+''',
+    'Uri.kt': '''
+package android.net
+class Uri(value: String) {
+    private val uri = java.net.URI(value)
+    val scheme: String? = uri.scheme
+    val authority: String? = uri.authority
+}
+''',
+    'Log.kt': '''
+package android.util
+object Log { fun w(tag: String, message: String, error: Throwable? = null) = 0 }
+''',
+    'MimeTypeMap.kt': '''
+package android.webkit
+class MimeTypeMap {
+    fun getExtensionFromMimeType(type: String): String? = null
+    companion object { fun getSingleton() = MimeTypeMap() }
+}
+''',
+}
 
 
 def jar(name):
@@ -90,14 +215,17 @@ class SharePathsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=parent) as tmp:
             tmp = Path(tmp)
             (tmp / 'Cases.kt').write_text(CASES, encoding='utf-8')
+            for name, code in STUBS.items():
+                (tmp / name).write_text(code, encoding='utf-8')
             build = subprocess.run(
                 ['java', '-cp', classpath, 'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler',
                  '-no-stdlib', '-no-reflect', '-classpath', str(jars['kotlin-stdlib']),
-                 '-d', str(tmp / 'out'), str(SOURCE), str(tmp / 'Cases.kt')],
+                 '-d', str(tmp / 'out'), *map(str, SOURCES), str(tmp / 'Cases.kt'),
+                 *(str(tmp / name) for name in STUBS)],
                 capture_output=True, text=True, timeout=600)
             self.assertEqual(build.returncode, 0, build.stderr)
             run = subprocess.run(
-                ['java', '-cp', os.pathsep.join([str(tmp / 'out'), str(jars['kotlin-stdlib'])]),
+                ['java', '-Xmx48m', '-cp', os.pathsep.join([str(tmp / 'out'), str(jars['kotlin-stdlib'])]),
                  'CasesKt', str(tmp)], capture_output=True, text=True, timeout=120)
             self.assertEqual(run.stdout.strip(), 'ok', run.stderr)
 

@@ -72,15 +72,16 @@ unreadable attachment.
 ## Shared files and names
 
 `SharePaths.kt`, `FileDirectory.getAbsolutePath()`, `toJsonObject()`: only
-`content://` Uris of other apps' providers are taken; a shared name is reduced
-to its last component and written into a new directory of the transfer under
-`cacheDir/shared_in`, the thumbnail too, and the Dart side removes them when the
-transfer is over; a path into the app's own directories (internal, external,
-obb), under `/proc` or `/dev`, or to anything but a regular file is not handed
-on;
-`EXTRA_TEXT` without a file is always of type text, and a file is never of
-type text whatever its MIME type. Guarded by
-`scripts/test_share_intake_kotlin.py`.
+`content://` Uris of other apps' providers are taken, and each is copied through
+`openInputStream` into a new directory of the transfer under
+`cacheDir/shared_in`; no Uri is turned into a path of the file behind it (the
+app may not read shared storage, and the grant opens the Uri only). The copy is
+named by `DISPLAY_NAME` reduced to its last component. A file that cannot be
+copied leaves nothing behind and is handed on as its bare name, which the Dart
+side reports as unreadable. The thumbnail goes under `shared_in` too, and the
+Dart side removes the copies when the transfer is over. `EXTRA_TEXT` without a
+file is always of type text, and a file is never of type text whatever its MIME
+type. Guarded by `scripts/test_share_intake_kotlin.py`.
 
 ## How to remove this fork
 
@@ -91,7 +92,7 @@ newer version fixes it):
 
 - Upstream merges a fix for
   [#173](https://github.com/KasemJaffer/receive_sharing_intent/issues/173)
-  (or any fix that wraps `FileDirectory.getDataColumn()`'s
+  (or any fix that wraps `FileDirectory`'s
   `ContentResolver` calls in exception handling) and BareChat upgrades
   past that release, or
 - BareChat migrates off this plugin entirely for a share-intent handling
