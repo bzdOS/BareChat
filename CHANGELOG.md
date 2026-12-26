@@ -50,6 +50,10 @@ AI chats and reminders, and fixes for people with more than one account.
 - The key of your own AI provider could be sent to an address you had used
   before.
 - Files with your sign-in are now readable by your user only.
+- A server's answer to signing in could move the app to an unencrypted
+  connection. The address you signed in to now stays.
+- A damaged storage key or a crafted session file is now refused, instead of
+  saving your sign-in unencrypted or hanging the app.
 
 ### Upgrading from 0.7.0
 

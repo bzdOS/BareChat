@@ -149,6 +149,8 @@ core::arch::global_asm!(".linker_option \"-lz\"", ".linker_option \"-liconv\"");
 mod e2ee_guard;
 mod client_types;
 mod client_build;
+#[cfg(test)]
+mod tests_core_inputs;
 mod room_json;
 mod room_probe;
 mod http_observer;

@@ -79,10 +79,10 @@ pub extern "C" fn barechat_send_media(
     let reply_id_str = ffi_core::cstr_arg!(bc, reply_event_id).to_owned();
     let info_str = ffi_core::cstr_arg!(bc, info_json).to_owned();
     let thumb_mime_str = ffi_core::cstr_arg!(bc, thumb_mime).to_owned();
-    let data_vec = unsafe { std::slice::from_raw_parts(data, len.max(0) as usize) }.to_vec();
-    let thumb_vec: Option<Vec<u8>> = if thumb_len > 0 && !thumb_data.is_null() {
-        Some(unsafe { std::slice::from_raw_parts(thumb_data, thumb_len as usize) }.to_vec())
-    } else { None };
+    let Some(data_vec) = unsafe { ffi_bytes(data, len) }.map(<[u8]>::to_vec) else {
+        return err_json("bad data buffer");
+    };
+    let thumb_vec = unsafe { ffi_bytes(thumb_data, thumb_len) }.filter(|t| !t.is_empty()).map(<[u8]>::to_vec);
     // The core's own copy of what it needs to keep if the send fails before the queue.
     let hold = MediaHold::first(bc.db_path.as_deref(), bc.store_key.as_ref(), HeldMediaSource {
         room_id: room.room_id().to_string(),
@@ -146,11 +146,11 @@ pub extern "C" fn barechat_send_media_start(
     let op_name = unsafe { cstr(op) }.to_owned();
     // Owned copies first: nothing below may touch the caller's pointers
     // after this function returns.
-    let data_vec = if data.is_null() { Vec::new() }
-        else { unsafe { std::slice::from_raw_parts(data, len.max(0) as usize) }.to_vec() };
-    let thumb_vec: Option<Vec<u8>> = if thumb_len > 0 && !thumb_data.is_null() {
-        Some(unsafe { std::slice::from_raw_parts(thumb_data, thumb_len as usize) }.to_vec())
-    } else { None };
+    let data_vec = unsafe { ffi_bytes(data, len) }.map(<[u8]>::to_vec);
+    let thumb_vec = unsafe { ffi_bytes(thumb_data, thumb_len) }.filter(|t| !t.is_empty()).map(<[u8]>::to_vec);
+    let Some(data_vec) = data_vec else {
+        return start_failed_job(bc, &op_name, "bad data buffer".to_owned());
+    };
     let room = match room_or_text(bc, ffi_core::cstr_arg!(bc, room_id)) {
         Ok(r) => r, Err(e) => return start_failed_job(bc, &op_name, e),
     };
@@ -741,8 +741,7 @@ pub extern "C" fn barechat_hold_media(
     caption: *const c_char,
 ) -> i32 {
     let bc = handle_ref!(handle, -1);
-    let bytes = if data.is_null() { Vec::new() }
-        else { unsafe { std::slice::from_raw_parts(data, len.max(0) as usize) }.to_vec() };
+    let Some(bytes) = unsafe { ffi_bytes(data, len) }.map(<[u8]>::to_vec) else { return -1 };
     let src = HeldMediaSource {
         room_id: ffi_core::cstr_arg!(bc, room_id).to_owned(),
         fname: ffi_core::cstr_arg!(bc, filename).to_owned(),

@@ -20,7 +20,7 @@ pub extern "C" fn barechat_upload_media(
     let op = ffi_core::cstr_arg!(bc, op).to_owned();
     let mime_str = ffi_core::cstr_arg!(bc, mime_type).to_owned();
     let fname = if filename.is_null() { String::new() } else { ffi_core::cstr_arg!(bc, filename).to_owned() };
-    let data_vec = unsafe { std::slice::from_raw_parts(data, len as usize) }.to_vec();
+    let Some(data_vec) = unsafe { ffi_bytes(data, len) }.map(<[u8]>::to_vec) else { return -1 };
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
     spawn_async_job(bc, &op, async move {
@@ -326,7 +326,7 @@ pub extern "C" fn barechat_upload_media_for_room(
     let room = match room_or_int(bc, ffi_core::cstr_arg!(bc, room_id)) { Ok(r) => r, Err(e) => return e };
     let mime_str = ffi_core::cstr_arg!(bc, mime_type).to_owned();
     let fname = if filename.is_null() { String::new() } else { ffi_core::cstr_arg!(bc, filename).to_owned() };
-    let data_vec = unsafe { std::slice::from_raw_parts(data, len as usize) }.to_vec();
+    let Some(data_vec) = unsafe { ffi_bytes(data, len) }.map(<[u8]>::to_vec) else { return -1 };
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 
     spawn_async_job(bc, &op, async move {
@@ -1015,9 +1015,8 @@ pub extern "C" fn barechat_archive_sent_media(
     data: *const u8,
     len: i32,
 ) -> i32 {
-    if handle.is_null() || data.is_null() || len < 0 { return -1; }
     let bc = handle_ref!(handle, -1);
-    let bytes = unsafe { std::slice::from_raw_parts(data, len as usize) };
+    let Some(bytes) = (unsafe { ffi_bytes(data, len) }) else { return -1 };
     let Some(key) = media_archive_key(bc) else { return -1 };
     use sha2::Digest;
     let hash: String = sha2::Sha256::digest(bytes).iter().map(|b| format!("{:02x}", b)).collect();

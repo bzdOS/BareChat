@@ -77,6 +77,8 @@
       _destroyed = false;
       _openPath = dbPath;
       _handle = _init(path, key);
+      // No handle: the core refused the storage key it was given.
+      if (_handle == nullptr) throw StateError('barechat_init refused');
     } finally {
       // The Rust side copies both out of these buffers before returning
       // (cstr + to_owned), so freeing here is safe and avoids leaking one
@@ -861,6 +863,7 @@
       return;
     }
     _handle = Pointer<Void>.fromAddress(address);
+    if (address == 0) throw StateError('barechat_init refused');
   }
   /// Static on purpose, for the reason given at [_stringCallIsolate]: only the
   /// two strings are in scope, never this backend or its [DynamicLibrary].

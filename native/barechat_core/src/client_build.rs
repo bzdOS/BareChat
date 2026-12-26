@@ -140,6 +140,16 @@ pub(crate) fn decode_store_key(b64: &str) -> Option<[u8; 32]> {
     <[u8; 32]>::try_from(bytes.as_slice()).ok()
 }
 
+/// The store key as a caller passes it. Empty: the platform has no secure
+/// storage, so there is none. Any other text that is not a key is an error,
+/// never "none": that would write the session in the open.
+pub(crate) fn passed_store_key(text: &str) -> Result<Option<[u8; 32]>, &'static str> {
+    match text {
+        "" => Ok(None),
+        text => decode_store_key(text).map(Some).ok_or("the storage key is not 32 bytes of base64"),
+    }
+}
+
 /// What we know about the store directory at `db_path`, without opening it.
 ///
 /// Deliberately decided by a marker file we write ourselves rather than by
@@ -277,6 +287,10 @@ pub(crate) fn app_http_client(server: &str) -> Result<reqwest::Client, String> {
 pub(crate) fn app_client_builder(server: &str) -> Result<matrix_sdk::ClientBuilder, String> {
     Ok(Client::builder()
         .http_client(app_http_client(server)?)
+        // The address a person signed in to stays: the login answer may name
+        // another one, plain http included. Delegation is discovery's, before
+        // the sign-in.
+        .respect_login_well_known(false)
         .with_encryption_settings(encryption_settings())
         .handle_refresh_tokens())
 }

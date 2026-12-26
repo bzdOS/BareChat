@@ -315,7 +315,7 @@ pub extern "C" fn barechat_post_story(
     let fname = if filename.is_null() { String::new() } else { ffi_core::cstr_arg!(bc, filename).to_owned() };
     let media_msgtype = ffi_core::cstr_arg!(bc, story_media_msgtype).to_owned();
     let overlay = if overlay_text.is_null() { String::new() } else { ffi_core::cstr_arg!(bc, overlay_text).to_owned() };
-    let data_vec = unsafe { std::slice::from_raw_parts(data, len.max(0) as usize) }.to_vec();
+    let Some(data_vec) = unsafe { ffi_bytes(data, len) }.map(<[u8]>::to_vec) else { return -1 };
     let data_len = data_vec.len();
     let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
 

@@ -72,8 +72,8 @@ void main() {
         final alicePath = aliceDir.path.toNativeUtf8();
         final bobPath = bobDir.path.toNativeUtf8();
 
-        final alice = init(alicePath, alicePath);
-        final bob = init(bobPath, bobPath);
+        final alice = init(alicePath, nullptr);
+        final bob = init(bobPath, nullptr);
 
         // Both handles are non-null (valid pointers).
         expect(alice.address, isNot(0), reason: 'alice handle is null');

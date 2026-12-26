@@ -61,6 +61,10 @@ pub(crate) const SESSION_EXPORT_FORMAT: &str = "barechat-session-export-v1";
 pub(crate) const SESSION_EXPORT_KDF: &str = "pbkdf2-hmac-sha256";
 pub(crate) const SESSION_EXPORT_ITERATIONS: u32 = 600_000;
 pub(crate) const SESSION_EXPORT_SALT_LEN: usize = 16;
+/// The rounds an imported file may ask for. Every version wrote
+/// [SESSION_EXPORT_ITERATIONS]; fewer would be a weakened file, far more one
+/// made to hang the import.
+const SESSION_IMPORT_ITERATIONS: std::ops::RangeInclusive<u32> = SESSION_EXPORT_ITERATIONS..=10_000_000;
 
 /// On-disk/on-wire shape of an exported session file. Every binary field is
 /// base64 (standard alphabet) so the whole thing is a plain JSON text file —
@@ -125,7 +129,7 @@ pub(crate) fn decrypt_session_export(export_json: &str, passphrase: &str) -> Res
     let salt = BASE64_STANDARD.decode(&file.salt).map_err(|_| "Corrupt export file".to_string())?;
     let nonce_bytes = BASE64_STANDARD.decode(&file.nonce).map_err(|_| "Corrupt export file".to_string())?;
     let ciphertext = BASE64_STANDARD.decode(&file.ciphertext).map_err(|_| "Corrupt export file".to_string())?;
-    if nonce_bytes.len() != 12 {
+    if nonce_bytes.len() != 12 || !SESSION_IMPORT_ITERATIONS.contains(&file.kdf_iterations) {
         return Err("Corrupt export file".to_string());
     }
     let key_bytes = derive_export_key(passphrase, &salt, file.kdf_iterations);
@@ -237,7 +241,11 @@ pub extern "C" fn barechat_import_session(
     let db_path = ffi_core::cstr_arg!(db_path);
     let export_json = ffi_core::cstr_arg!(export_json);
     let passphrase = ffi_core::cstr_arg!(passphrase);
-    let store_key = if store_key.is_null() { None } else { decode_store_key(ffi_core::cstr_arg!(store_key)) };
+    let store_key = if store_key.is_null() { "" } else { ffi_core::cstr_arg!(store_key) };
+    let store_key = match passed_store_key(store_key) {
+        Ok(key) => key,
+        Err(e) => return to_c_string(&serde_json::json!({"error": e}).to_string()),
+    };
     if db_path.is_empty() {
         return to_c_string(&serde_json::json!({"error": "No local storage path"}).to_string());
     }

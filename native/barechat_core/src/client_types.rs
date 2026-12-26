@@ -435,6 +435,19 @@ pub(crate) fn set_err(bc: &BareChatClient, e: impl std::fmt::Display) {
     *bc.last_error.lock().unwrap_or_else(|p| p.into_inner()) = e.to_string();
 }
 
+/// The bytes a caller passed as a pointer and a length: the one place that
+/// makes a slice of them. None for a negative length, or NULL with a length.
+///
+/// # Safety
+/// A non-null `data` points at `len` readable bytes that outlive the slice.
+pub(crate) unsafe fn ffi_bytes<'a>(data: *const u8, len: i32) -> Option<&'a [u8]> {
+    match usize::try_from(len).ok()? {
+        0 => Some(&[]),
+        _ if data.is_null() => None,
+        len => Some(unsafe { std::slice::from_raw_parts(data, len) }),
+    }
+}
+
 pub(crate) fn client_or<'a>(bc: &'a BareChatClient, err: *mut c_char) -> Result<&'a Client, *mut c_char> {
     bc.client.as_ref().ok_or(err)
 }

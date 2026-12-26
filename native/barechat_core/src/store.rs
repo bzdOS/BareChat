@@ -123,7 +123,8 @@ pub extern "C" fn barechat_random_bytes_base64(n: u32) -> *mut c_char {
 /// `barechat_store_state` for how a caller learns whether an existing store
 /// expects one — passing a key to a store that was created without one would
 /// orphan every row already in it, so the decision belongs to the caller,
-/// before this call, not to a silent fallback in here.
+/// before this call, not to a silent fallback in here. A key that is passed
+/// and cannot be read gives NULL, no handle.
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_init(
     db_path: *const c_char,
@@ -140,7 +141,14 @@ pub extern "C" fn barechat_init(
     let store_key = if store_key.is_null() {
         None
     } else {
-        decode_store_key(unsafe { cstr(store_key) })
+        match passed_store_key(unsafe { cstr(store_key) }) {
+            Ok(key) => key,
+            // No handle: nothing is opened or written under a broken key.
+            Err(e) => {
+                tracing::error!("init refused: {e}");
+                return std::ptr::null_mut();
+            }
+        }
     };
     let verification: Arc<Mutex<VerificationState>> = Arc::new(Mutex::new(VerificationState::default()));
     let account = AccountState::shared();
