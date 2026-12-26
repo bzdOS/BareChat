@@ -193,6 +193,9 @@ const List<_Column> _builtInColumns = <_Column>[
   _Column('closed', tone: 'done', done: true),
 ];
 
+/// More columns than this are not a board any more; the rest are left out.
+const int _columnsMost = 16;
+
 /// purpose: the columns a package's kanban describes in `board.columns`
 ///   (`{id, title: {en, ru}, tone, done}`), in its order; null when none does.
 List<_Column>? _describedColumns(List<Object?> entries) {
@@ -201,9 +204,11 @@ List<_Column>? _describedColumns(List<Object?> entries) {
     final board = data is Map ? data['board'] : null;
     final columns = board is Map ? board['columns'] : null;
     if (columns is! List) continue;
+    // two columns of one id would be one place: the first word stands
+    final seen = <String>{};
     final out = <_Column>[
       for (final c in columns)
-        if (c is Map && c['id'] is String)
+        if (c is Map && c['id'] is String && seen.add(c['id'] as String))
           _Column(
             c['id'] as String,
             title: c['title'] is Map
@@ -213,7 +218,7 @@ List<_Column>? _describedColumns(List<Object?> entries) {
             done: c['done'] == true,
           ),
     ];
-    if (out.isNotEmpty) return out;
+    if (out.isNotEmpty) return out.take(_columnsMost).toList();
   }
   return null;
 }

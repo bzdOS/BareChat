@@ -72,8 +72,9 @@ AI chats and reminders, and fixes for people with more than one account.
   a date and a time.
 - **Voice messages by holding.** Hold the microphone to record, release to send;
   a short tap starts and stops as before.
-- **The hub page is a board.** Work columns with review marks, the people and
-  what they are doing, pace, machines, the morning report and what is new, the
+- **The hub page is a board.** Work columns whose names, order and card marks
+  come from the hub (waiting for review, for build and tests, external review),
+  the people and what they are doing, pace, machines, the morning report and what is new, the
   task graph, laws and the project journal. A tapped task tells its history.
 - **Resources of the hub.** The most linked resource and its neighbours beside
   the projects, and a screen of all resource cards by kind with a search and the

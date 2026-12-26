@@ -443,28 +443,25 @@ void main() {
       final external = ru
           ? 'Внешнее ревью: ждёт billing'
           : 'External review: waits billing';
-      expect(find.textContaining(build), findsOneWidget);
+      final board = _read(t, FleetHubFinders.hubBoard);
+      expect(board, contains(build));
       // the mark stands in place of the old review marks, in the app's words
-      expect(find.text(external), findsOneWidget);
+      expect(_read(t, HubOverviewFinders.cardMarkByKey('t1:0')), external);
       expect(find.byType(HubReviewMarks), findsNothing);
       if (width > 700) {
-        for (final (id, title) in [
-          (HubOverviewIds.columnOpen, 'plain'),
-          (HubOverviewIds.columnOpen, 'elsewhere'),
-          (HubOverviewIds.columnWork, 'returned'),
-          (HubOverviewIds.columnReview, 'handed in'),
-          (HubOverviewIds.columnCi, 'building'),
+        for (final (column, title) in [
+          (HubOverviewFinders.columnOpen, 'plain'),
+          (HubOverviewFinders.columnOpen, 'elsewhere'),
+          (HubOverviewFinders.columnWork, 'returned'),
+          (HubOverviewFinders.columnReview, 'handed in'),
+          (HubOverviewFinders.columnCi, 'building'),
         ]) {
-          expect(
-            find.descendant(
-              of: find.bySemanticsIdentifier(id),
-              matching: find.text(title),
-            ),
-            findsOneWidget,
-            reason: title,
-          );
+          expect(_read(t, column), contains(title), reason: title);
         }
-        expect(find.text(ru ? 'сборка красная' : 'build red'), findsOneWidget);
+        expect(
+          _read(t, HubOverviewFinders.cardMarkByKey('t2:0')),
+          ru ? 'сборка красная' : 'build red',
+        );
       }
       expect(t.takeException(), isNull);
     });
@@ -490,7 +487,16 @@ void main() {
             },
             'columns': {
               'open': [
-                for (var i = 0; i < 8; i++) {'id': 't$i', 'column': 'c$i'},
+                for (var i = 0; i < 8; i++)
+                  {
+                    'id': 't$i',
+                    'column': 'c$i',
+                    'marks': [
+                      {
+                        'text': {'en': 'mark $i'},
+                      },
+                    ],
+                  },
               ],
               'closed': <Object?>[],
             },
@@ -508,7 +514,7 @@ void main() {
     await t.pumpAndSettle();
     final cards = find.byType(HubTaskCard);
     expect(t.getSize(cards.first).width, greaterThan(150));
-    final last = find.text('t7');
+    final last = HubOverviewFinders.cardMarkByKey('t7:0');
     await t.scrollUntilVisible(
       last,
       300,
@@ -559,8 +565,72 @@ void main() {
         }),
       ),
     );
-    expect(find.text('Parked'), findsOneWidget);
-    expect(find.bySemanticsLabel('Urgent'), findsOneWidget);
-    expect(find.text('Shipped'), findsOneWidget);
+    expect(_read(t, HubOverviewFinders.cardStatusByKey('t1')), 'Parked');
+    expect(
+      t
+          .widget<BCIcon>(
+            find.descendant(
+              of: HubOverviewFinders.cardPriorityByKey('t1'),
+              matching: find.byType(BCIcon),
+              matchRoot: true,
+            ),
+          )
+          .semanticLabel,
+      'Urgent',
+    );
+    expect(_read(t, FleetHubFinders.hubBoard), contains('Shipped'));
+  });
+
+  testWidgets('a repeated column is dropped, and there is a most', (t) async {
+    t.view.physicalSize = const Size(5000, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final package = {
+      'widgets': [
+        {
+          'type': 'TaskCard',
+          'data': {
+            'board': {
+              'columns': [
+                {
+                  'id': 'open',
+                  'title': {'en': 'First word'},
+                },
+                {
+                  'id': 'open',
+                  'title': {'en': 'Second word'},
+                },
+                for (var i = 0; i < 100; i++)
+                  {
+                    'id': 'c$i',
+                    'title': {'en': 'c$i'},
+                  },
+              ],
+            },
+            'columns': {
+              'open': [
+                {'id': 't1'},
+              ],
+              'closed': <Object?>[],
+            },
+          },
+        },
+      ],
+    };
+    await t.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(body: HubViewBoard(package: package)),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    final board = _read(t, FleetHubFinders.hubBoard);
+    expect(board, contains('First word'));
+    expect(board, isNot(contains('Second word')));
+    // sixteen columns: the first word of `open` and fifteen of the rest
+    expect(board, contains('c14'));
+    expect(board, isNot(contains('c15')));
   });
 }
