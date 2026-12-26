@@ -284,6 +284,8 @@ abstract final class RoomSettingsFinders {
 }
 
 abstract final class ChatFinders {
+  static Finder get roomUnavailable =>
+      find.bySemanticsIdentifier(ChatIds.roomUnavailable);
   static Finder get chatBack => find.bySemanticsIdentifier(ChatIds.chatBack);
   static Finder get chatBackByKey => find.byKey(ChatKeys.chatBack);
   static Finder get encryptionStrip =>
@@ -520,6 +522,10 @@ abstract final class StartupErrorFinders {
 
 abstract final class DialogFinders {
   static Finder get confirm => find.bySemanticsIdentifier(DialogIds.confirm);
+  static Finder get linkAnswer =>
+      find.bySemanticsIdentifier(DialogIds.linkAnswer);
+  static Finder get linkUserMessage =>
+      find.bySemanticsIdentifier(DialogIds.linkUserMessage);
   static Finder get signingOut =>
       find.bySemanticsIdentifier(DialogIds.signingOut);
   static Finder get cancel => find.bySemanticsIdentifier(DialogIds.cancel);

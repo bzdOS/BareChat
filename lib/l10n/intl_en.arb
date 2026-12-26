@@ -1533,6 +1533,11 @@
             }
         }
     },
+    "chatViewRoomUnavailable": "You don't have this chat. You may need to be invited to it.",
+    "@chatViewRoomUnavailable": {
+        "type": "String",
+        "placeholders": {}
+    },
     "chatViewTranslateFailedMessage": "Couldn't translate this message",
     "chatViewTryFewerWords": "Try fewer or different words.",
     "chatViewTypeMessageBelowHint": "Type a message below",
@@ -2843,6 +2848,11 @@
     },
     "no": "No",
     "@no": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "linkNotUnderstood": "BareChat doesn't understand this link.",
+    "@linkNotUnderstood": {
         "type": "String",
         "placeholders": {}
     },

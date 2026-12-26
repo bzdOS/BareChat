@@ -12,6 +12,7 @@
 // END_CHAT_VIEW
 import 'package:barechat/barechat/features/open_external.dart';
 import 'package:barechat/barechat/features/media_request.dart';
+import 'package:barechat/barechat/ui/widgets/chat_load_error.dart';
 import 'package:barechat/barechat/ui/widgets/day_divider.dart';
 import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 import 'package:barechat/barechat/ui/widgets/bc_state_icon.dart';
@@ -1956,7 +1957,10 @@ class BCChatViewController extends BCChatViewState
     HardwareKeyboard.instance.addHandler(_countTypedKey);
     _backend.cancelRoomNotification(widget.roomId);
     _seedSyncStateFromBackend();
-    _syncStatusSub = _backend.onSync.listen((_) => _markSyncOnline());
+    _syncStatusSub = _backend.onSync.listen((_) {
+      _markSyncOnline();
+      _reviewLoadError();
+    });
     _syncErrorSub = _backend.onSyncError.listen((err) {
       // Ignore sync errors until the first successful sync has landed: a
       // failure during the initial sync window is not a real loss of
@@ -2457,6 +2461,21 @@ class BCChatViewController extends BCChatViewState
     _resumeGraceTimer = Timer(const Duration(seconds: 20), () {
       if (mounted) setState(() => _resyncPending = false);
     });
+  }
+
+  bool get _listsThisRoom => _backend.rooms.any((r) => r.id == widget.roomId);
+
+  bool _roomWasMissing = false;
+
+  /// A failed load is looked at again as the room list moves: a room that has
+  /// appeared is loaded, and what the error says follows the list.
+  void _reviewLoadError() {
+    if (!mounted || _ctrl.loadError == null) return;
+    if (_roomWasMissing && _listsThisRoom) {
+      _roomWasMissing = false;
+      unawaited(_ctrl.loadMessages());
+    }
+    setState(() {});
   }
 
   /// purpose: Starts the offline gate from what the backend already knows.
@@ -5385,6 +5404,10 @@ class BCChatViewController extends BCChatViewState
     final reactions = _ctrl.groupedReactions();
     final events = _ctrl.filteredEvents;
     final c = _ctrl;
+    // a room the user does not have: a link or an old notification led here
+    final listed = _listsThisRoom;
+    if (c.loadError != null && !listed) _roomWasMissing = true;
+    final unavailable = !listed && _backend.roomsListed;
     // REQ-CHAT-058: real m.thread groups — the same relation
     // `_threadReplyCount` above counts for the subtitle — computed once per
     // build, not per row, since it scans every loaded event.
@@ -7959,41 +7982,11 @@ class BCChatViewController extends BCChatViewState
                                   : events.isEmpty &&
                                         c.loadError != null &&
                                         c.searchQuery.isEmpty
-                                  ? Center(
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          BCIcon(
-                                            BCIcons.alert,
-                                            size: 48,
-                                            color: theme.colorScheme.error,
-                                          ),
-                                          const SizedBox(height: 8),
-                                          Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 24,
-                                            ),
-                                            child: Text(
-                                              c.loadError!,
-                                              textAlign: TextAlign.center,
-                                              style: TextStyle(
-                                                color: theme
-                                                    .colorScheme
-                                                    .onSurfaceVariant,
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(height: 8),
-                                          TextButton.icon(
-                                            onPressed: c.loadMessages,
-                                            icon: const BCIcon(
-                                              BCIcons.refresh,
-                                              size: 16,
-                                            ),
-                                            label: Text(l10n.retry),
-                                          ),
-                                        ],
-                                      ),
+                                  ? ChatLoadError(
+                                      message: unavailable
+                                          ? null
+                                          : c.loadError,
+                                      onRetry: c.loadMessages,
                                     )
                                   : events.isEmpty
                                   ? Center(

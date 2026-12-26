@@ -1036,6 +1036,7 @@
     "chatViewTopicUpdated": "Тема обновлена",
     "chatViewTranslateAction": "Перевести",
     "chatViewTranslateDisclosure": "Текст сообщения уйдёт на {host}, вне шифрования чата.",
+    "chatViewRoomUnavailable": "У вас нет этого чата. Возможно, в него нужно приглашение.",
     "chatViewTranslateFailedMessage": "Не удалось перевести это сообщение",
     "chatViewTryFewerWords": "Попробуйте использовать меньше слов или другие слова.",
     "chatViewTypeMessageBelowHint": "Введите сообщение ниже",
@@ -1827,6 +1828,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "linkNotUnderstood": "BareChat не понимает эту ссылку.",
     "noAppAvailableToOpenFile": "Нет приложения, которое может открыть этот файл",
     "noImportableFilesFound": "Файлы для импорта не найдены",
     "noImportedPacksYet": "Импортированных наборов пока нет.",

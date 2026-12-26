@@ -90,6 +90,7 @@ Future<MediaOpening> openEventMedia(
   final opening = openingName(
     sentFileName(content, name) ?? '',
     info is Map ? info['mimetype']?.toString() : null,
+    msgtype: content?['msgtype']?.toString(),
   );
   if (opening == null) return MediaOpening.notOpenable;
   var path = await _localCopy(eventId, content, opening);

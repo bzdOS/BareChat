@@ -80,6 +80,13 @@ const Map<String, String> _mediaKinds = {
   'm.audio': 'audio',
 };
 
+/// What media that says nothing of its type is opened as.
+const Map<String, String> _kindDefaults = {
+  'image': 'jpg',
+  'video': 'mp4',
+  'audio': 'ogg',
+};
+
 /// The extensions a body of each kind may end in to be a file's name.
 const Map<String, Set<String>> _kindExtensions = {
   'image': {
@@ -145,12 +152,14 @@ String? _mediaExtension(String? mimeType) =>
     _mediaExtensions[mimeType?.split(';').first.trim().toLowerCase()];
 
 /// The name under which a message's media is opened: the one it was sent with,
-/// made safe, with the extension of its type when it has none. Null when that
-/// is not a name the system only shows or plays.
-String? openingName(String sent, String? mimeType) {
+/// made safe, with the extension of its type when it has none, or of its kind
+/// ([msgtype]) when the sender gave no type either. Null when that is not a
+/// name the system only shows or plays.
+String? openingName(String sent, String? mimeType, {String? msgtype}) {
   var name = safeFileName(sent);
   if (_extensionOf(name) == null) {
-    final extension = _mediaExtension(mimeType);
+    final extension =
+        _mediaExtension(mimeType) ?? _kindDefaults[_mediaKinds[msgtype]];
     if (extension == null) return null;
     name = safeFileName('$name.$extension');
   }

@@ -134,6 +134,7 @@ AI chats and reminders, and fixes for people with more than one account.
 
 ### Fixed
 
+- Links to a chat or a user (`matrix:`, matrix.to, `im.barechat:`) open it, and one that cannot be opened says so.
 - Signing in through the browser is finished even if the system closed the app
   meanwhile.
 - On Android 11 and later links in messages, the map, mail addresses and the

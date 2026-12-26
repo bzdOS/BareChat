@@ -767,7 +767,9 @@ class _ChatBackend implements MatrixBackend {
     String roomId, {
     String? from,
     int limit = 30,
-  }) async => BCMessagesResult([
+  }) async => roomId != '!r:localhost'
+      ? throw Exception('404 M_NOT_FOUND')
+      : BCMessagesResult([
     ..._edits.reversed,
     ..._sentMediaEvents.reversed,
     for (var i = 0; i < sent.length; i++) _ownEvent(i),
@@ -2780,6 +2782,9 @@ final Map<String, Fixture> fixtures = {
   'exit-guard': _chatListToRoomFixture(exitGuard: true),
   // the same screens; a text typed into the composer and sent shows up as a bubble
   'send-message': _chatListToRoomFixture(),
+  // addresses of chats and users sent as messages and tapped
+  'link-answers': _chatListToRoomFixture(),
+  'link-unknown-room': _chatListToRoomFixture(),
   // the open room gets a message from the other side with the next sync answer
   'receive-message': _chatListToRoomFixture(canEmit: true),
   // long-press a bubble, pick a quick reaction: the backend records it, the chip shows

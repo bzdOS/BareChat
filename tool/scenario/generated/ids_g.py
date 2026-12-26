@@ -113,6 +113,7 @@ SEMANTICS_IDS = {
         'acl-add': 'room-settings.acl-add',
     },
     'chat': {
+        'room-unavailable': 'chat.room-unavailable',
         'chat-back': 'chat.chat-back',
         'encryption-strip': 'chat.encryption-strip',
         'check-keys': 'chat.check-keys',
@@ -193,6 +194,8 @@ SEMANTICS_IDS = {
     },
     'dialog': {
         'confirm': 'dialog.confirm',
+        'link-answer': 'dialog.link-answer',
+        'link-user-message': 'dialog.link-user-message',
         'signing-out': 'dialog.signing-out',
         'cancel': 'dialog.cancel',
         'close': 'dialog.close',

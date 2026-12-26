@@ -4,6 +4,8 @@
 
 // START_BUBBLE_PERMALINK
 
+import 'package:barechat/barechat/features/deep_links.dart';
+
 // Prefixed: intl exports its own TextDirection, which would otherwise
 // collide with dart:ui/material's TextDirection (already used unqualified
 // throughout this file for RTL/LTR text rendering).
@@ -27,21 +29,9 @@ String permalinkFor(String roomId, [String? eventId]) => eventId == null
 /// see test/barechat/permalink_test.dart.
 ({String roomId, String? eventId})? matrixToTarget(String url) {
   final uri = Uri.tryParse(url);
-  if (uri == null ||
-      uri.host != 'matrix.to' ||
-      uri.path != '/' ||
-      uri.fragment.isEmpty ||
-      !uri.fragment.startsWith('/')) {
-    return null;
-  }
-  final parts = uri.fragment.split('/');
-  if (parts.length < 2 || parts[1].isEmpty) return null;
-  String? eventId;
-  if (parts.length > 2 && parts[2].isNotEmpty) {
-    final stripped = parts[2].split('?').first;
-    if (stripped.isNotEmpty) eventId = stripped;
-  }
-  return (roomId: parts[1], eventId: eventId);
+  return uri != null && uri.host == 'matrix.to' && uri.path == '/'
+      ? targetFromUri(uri)
+      : null;
 }
 
 /// REQ-CHAT-039: true exactly when a parsed matrix.to permalink ([parsed],

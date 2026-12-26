@@ -203,6 +203,7 @@ abstract final class RoomSettingsKeys {
 }
 
 abstract final class ChatIds {
+  static const roomUnavailable = 'chat.room-unavailable';
   static const chatBack = 'chat.chat-back';
   static const encryptionStrip = 'chat.encryption-strip';
   static const checkKeys = 'chat.check-keys';
@@ -360,6 +361,8 @@ abstract final class StartupErrorKeys {
 
 abstract final class DialogIds {
   static const confirm = 'dialog.confirm';
+  static const linkAnswer = 'dialog.link-answer';
+  static const linkUserMessage = 'dialog.link-user-message';
   static const signingOut = 'dialog.signing-out';
   static const cancel = 'dialog.cancel';
   static const close = 'dialog.close';

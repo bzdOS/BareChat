@@ -108,6 +108,9 @@ class SessionBackend implements BareChatBackend {
   bool get hasSynced => _real.hasSynced;
 
   @override
+  bool get roomsListed => _real.roomsListed;
+
+  @override
   bool get syncFailing => _real.syncFailing;
 
   @override

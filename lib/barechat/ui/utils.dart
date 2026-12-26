@@ -9,6 +9,7 @@
 import 'dart:async' show Completer, Timer;
 import 'dart:io' show File, Platform;
 
+import 'package:barechat/barechat/features/deep_links.dart';
 import 'package:barechat/barechat/features/open_external.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/core_error_kind.dart';
@@ -215,7 +216,9 @@ TapGestureRecognizer _htmlLinkRecognizer(Uri uri) {
   final existing = _htmlLinkRecognizers.remove(key);
   final r = existing ??
       (TapGestureRecognizer()
-        ..onTap = () => openOutside(uri));
+        ..onTap = () => uri.scheme == 'matrix'
+            ? DeepLinkHandler.instance.follow(uri)
+            : openOutside(uri));
   _htmlLinkRecognizers[key] = r; // re-insert: most recently used last
   if (_htmlLinkRecognizers.length > 256) {
     _htmlLinkRecognizers.remove(_htmlLinkRecognizers.keys.first);

@@ -123,6 +123,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   </screen>
 
   <screen id="chat">
+    <widget id="room-unavailable" kind="text" semantics-id="chat.room-unavailable" l10n-key="chatViewRoomUnavailable" />
     <widget id="chat-back" kind="button" semantics-id="chat.chat-back" key="chat_back" l10n-key="chatViewShortcutBackToRooms" />
     <widget id="encryption-strip" kind="text" semantics-id="chat.encryption-strip" key="encryption_strip" l10n-key="roomSettingsEndToEndEncrypted" />
     <widget id="check-keys" kind="button" semantics-id="chat.check-keys" key="check_keys" l10n-key="chatViewCheckKeys" />
@@ -206,6 +207,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
   <screen id="dialog">
     <widget id="confirm" kind="button" semantics-id="dialog.confirm" />
+    <widget id="link-answer" kind="text" semantics-id="dialog.link-answer" />
+    <widget id="link-user-message" kind="button" semantics-id="dialog.link-user-message" l10n-key="chatViewDirectMessage" />
     <widget id="signing-out" kind="text" semantics-id="dialog.signing-out" l10n-key="signingOut" />
     <widget id="cancel" kind="button" semantics-id="dialog.cancel" />
     <widget id="close" kind="button" semantics-id="dialog.close" l10n-key="close" />
@@ -387,6 +390,29 @@ SPDX-License-Identifier: AGPL-3.0-or-later
   </scenario>
 
   
+  <!-- An address in a message: a user's shows a profile with a button for a chat,
+       an unknown one is answered in words; a room the user does not have says so. -->
+  <scenario id="link-answers">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="enter-user" action="enter-text" semantics-id="chat.chat-composer-field" value="matrix:u/zara:localhost" platforms="headless" />
+    <step id="send-user" action="tap" semantics-id="chat.chat-send-button" platforms="headless" />
+    <step id="follow-user" action="tap-text" value="matrix:u/zara:localhost" platforms="headless" />
+    <step id="expect-profile" action="expect-present" semantics-id="dialog.link-user-message" platforms="headless" />
+    <step id="close-profile" action="tap" semantics-id="dialog.cancel" platforms="headless" />
+    <step id="enter-alias" action="enter-text" semantics-id="chat.chat-composer-field" value="matrix:r/nobody:localhost" platforms="headless" />
+    <step id="send-alias" action="tap" semantics-id="chat.chat-send-button" platforms="headless" />
+    <step id="follow-alias" action="tap-text" value="matrix:r/nobody:localhost" platforms="headless" />
+    <step id="expect-answer" action="expect-present" semantics-id="dialog.link-answer" platforms="headless" />
+  </scenario>
+
+  <scenario id="link-unknown-room">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="enter-room" action="enter-text" semantics-id="chat.chat-composer-field" value="matrix:roomid/gone:localhost" platforms="headless" />
+    <step id="send-room" action="tap" semantics-id="chat.chat-send-button" platforms="headless" />
+    <step id="follow-room" action="tap-text" value="matrix:roomid/gone:localhost" platforms="headless" />
+    <step id="expect-unavailable" action="expect-present" semantics-id="chat.room-unavailable" platforms="headless" />
+  </scenario>
+
   <scenario id="receive-message">
     <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
     <step id="expect-no-incoming-yet" action="expect-absent" semantics-id="chat.message-bubble" value="hello from the other side" platforms="headless" />

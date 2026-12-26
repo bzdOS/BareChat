@@ -328,6 +328,13 @@ class SyncUseCase {
   /// sync agree with the room list.
   bool get hasSynced => _backend is SyncStateSource ? _coreSynced : _hasSynced;
 
+  bool _roomsSeeded = false;
+
+  /// True once [rooms] is the whole list: the rooms of the local store have
+  /// been read and the server has answered, so invites are in it too. Until
+  /// then a room that is not listed may only be not listed yet.
+  bool get roomsListed => _roomsSeeded && hasSynced;
+
   /// True while the latest poll threw: the sync is failing right now (no
   /// poll has answered since the last error). A screen opened after the
   /// first sync reads this together with [hasSynced] to start as offline or
@@ -683,6 +690,7 @@ class SyncUseCase {
     try {
       final sw = Stopwatch()..start();
       final cached = seededAsJoined(await _backend.getRooms());
+      _roomsSeeded = true;
       PerfTrace.event(
         'seed_read',
         n: cached.length,

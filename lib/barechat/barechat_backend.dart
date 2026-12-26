@@ -181,6 +181,9 @@ class BareChatBackend extends ChangeNotifier {
   /// Whether a sync result has already arrived in this session.
   bool get hasSynced => _sync.hasSynced;
 
+  /// Whether [rooms] is the whole list (see [SyncUseCase.roomsListed]).
+  bool get roomsListed => _sync.roomsListed;
+
   /// Whether the latest sync poll failed (see [SyncUseCase.pollFailing]).
   bool get syncFailing => _sync.pollFailing;
 

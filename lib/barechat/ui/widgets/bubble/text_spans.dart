@@ -7,6 +7,7 @@
 // END_BUBBLE_TEXT_SPANS
 import 'dart:async';
 
+import 'package:barechat/barechat/ui/open_link.dart';
 import 'package:barechat/barechat/ui/open_media.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/features/media_request.dart';
@@ -39,6 +40,7 @@ import 'package:barechat/barechat/features/open_external.dart';
 // leading local-part character.
 final linkRegExp = RegExp(
   r'(https?://[^\s<>()]+|matrix\.to/#/[^\s]+|geo:[^\s<>()]+|'
+  r'matrix:(?:r|u|roomid)/[^\s<>()]+|'
   r'[\w][\w.+-]*@[\w-]+(?:\.[\w-]+)*\.[a-zA-Z]{2,}|'
   r'@[\w.=-]+(?::[^\s]+)?|#[\w.=-]+(?::[^\s]+)?)',
 );
@@ -331,7 +333,10 @@ extension BubbleTextSpans on BCMessageBubbleInputs {
     // alternative, which opens the device's mail client via `mailto:`.
     final isGeo = token.startsWith('geo:');
     final isEmail =
-        !isGeo && !token.startsWith('http') && !token.startsWith('matrix.to');
+        !isGeo &&
+        !token.startsWith('http') &&
+        !token.startsWith('matrix.to') &&
+        !token.startsWith('matrix:');
     final actionLabel = isGeo
         ? 'Open location: $token'
         : isEmail
@@ -414,6 +419,11 @@ extension BubbleTextSpans on BCMessageBubbleInputs {
   /// room would otherwise silently do nothing (see onJumpToEvent's own doc
   /// comment). A different room still navigates via context.go as before.
   Future<void> _openUrl(BuildContext context, String url) async {
+    if (url.startsWith('matrix:')) {
+      final uri = Uri.tryParse(url);
+      if (uri != null) followLink(GoRouter.of(context), uri);
+      return;
+    }
     final target = url.startsWith('matrix.to') ? 'https://$url' : url;
     final parsed = matrixToTarget(target);
     if (parsed != null &&

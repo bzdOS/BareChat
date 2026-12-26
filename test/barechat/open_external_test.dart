@@ -269,6 +269,24 @@ void main() {
     expect(copy.existsSync(), isFalse);
   });
 
+  test('media that gives no type is opened as its kind', () async {
+    for (final (kind, opened) in [
+      ('image', 'image.jpg'),
+      ('video', 'video.mp4'),
+      ('audio', 'audio.ogg'),
+    ]) {
+      launcher.opened.clear();
+      expect(
+        await openEventMedia('\$e', {
+          'msgtype': 'm.$kind',
+          'url': 'mxc://s.example/bare-$kind',
+        }),
+        MediaOpening.opened,
+      );
+      expect(launcher.opened.single, endsWith('/$opened'));
+    }
+  });
+
   test('a name with no extension and no media type is not opened', () async {
     expect(
       await openEventMedia('\$e', {'url': 'mxc://s.example/x'}, name: 'notes'),

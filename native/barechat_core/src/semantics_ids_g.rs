@@ -125,6 +125,7 @@ pub mod room_settings {
 }
 
 pub mod chat {
+    pub const ROOM_UNAVAILABLE: &str = "chat.room-unavailable";
     pub const CHAT_BACK: &str = "chat.chat-back";
     pub const ENCRYPTION_STRIP: &str = "chat.encryption-strip";
     pub const CHECK_KEYS: &str = "chat.check-keys";
@@ -208,6 +209,8 @@ pub mod startup_error {
 
 pub mod dialog {
     pub const CONFIRM: &str = "dialog.confirm";
+    pub const LINK_ANSWER: &str = "dialog.link-answer";
+    pub const LINK_USER_MESSAGE: &str = "dialog.link-user-message";
     pub const SIGNING_OUT: &str = "dialog.signing-out";
     pub const CANCEL: &str = "dialog.cancel";
     pub const CLOSE: &str = "dialog.close";

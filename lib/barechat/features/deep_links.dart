@@ -14,57 +14,69 @@ import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:flutter/foundation.dart';
 import 'package:gtk/gtk.dart';
 
-/// Extracts the room id — and, if the link named one, the event id — from
-/// a deep/permalink URI. Handles `im.barechat://chat/<roomId>` (no event id
-/// concept in this app's own scheme) and matrix.to/`matrix:` permalinks
-/// (`.../#/<roomId>` or `.../#/<roomId>/<eventId>`, the latter's trailing
-/// `?via=<server>` — allowed by the permalink spec — stripped since it's
-/// not part of the event id itself).
+/// Whether [uri] is a link of the kinds that lead to a chat: matrix.to,
+/// `matrix:` or this app's own scheme.
+bool isChatLink(Uri uri) =>
+    uri.scheme == 'matrix' ||
+    uri.scheme == 'im.barechat' ||
+    (uri.scheme == 'https' && uri.host == 'matrix.to');
+
+/// What a link names: a room (`!` id or `#` alias) or a user (`@` id), and the
+/// event in a room if it names one. Null when it names none of these. Nothing
+/// else is read from a link: a tail, a query, an action are dropped.
 ///
-/// A top-level pure function (moved out of [DeepLinkHandler], which it
-/// doesn't need any instance state from) specifically so it's directly
-/// unit-testable — [DeepLinkHandler] itself has no existing test coverage
-/// at all, since driving it end-to-end needs the app_links plugin's own
-/// platform channel, which nothing in this test suite mocks yet. See
-/// test/barechat/deep_links_test.dart, and message_bubble.dart's
-/// `matrixToTarget` for the near-identical in-app-tap counterpart of this
-/// same parsing.
+/// The one reader of matrix.to permalinks, `matrix:` URIs (MSC2312: `r/`,
+/// `u/`, `roomid/`, then `e/` for an event) and `im.barechat://chat/<roomId>`.
 ({String roomId, String? eventId})? targetFromUri(Uri? uri) {
-  if (uri == null) return null;
-  if (uri.scheme == 'im.barechat' && uri.host == 'chat') {
-    final path = uri.path;
-    if (path.isNotEmpty) {
-      return (
-        roomId: Uri.decodeComponent(
-          path.startsWith('/') ? path.substring(1) : path,
-        ),
-        eventId: null,
-      );
+  if (uri == null || !isChatLink(uri)) return null;
+  try {
+    if (uri.scheme == 'im.barechat') {
+      final segments = uri.pathSegments;
+      return uri.host == 'chat' && segments.isNotEmpty
+          ? _target(segments.first, null)
+          : null;
     }
-  }
-  if (uri.scheme == 'matrix' ||
-      (uri.scheme == 'https' && uri.host == 'matrix.to')) {
-    // matrix.to/#/<roomId> or matrix:<roomId> forms
-    final frag = uri.fragment;
-    if (frag.startsWith('/')) {
-      final parts = frag.split('/');
-      if (parts.length >= 2 && parts[1].isNotEmpty) {
-        String? eventId;
-        if (parts.length > 2 && parts[2].isNotEmpty) {
-          final stripped = parts[2].split('?').first;
-          if (stripped.isNotEmpty) eventId = stripped;
-        }
-        // Decoded, because the id in a link is text that was encoded when it
-        // was written: `#` is legal inside a fragment, so a link typed by hand
-        // arrives as the three characters %23 — and those would travel on as
-        // part of the room's name, asking the server about a room called
-        // "!a%23b:c" instead of "!a#b:c". Decoding here is also idempotent for
-        // a link that already carries the id decoded.
-        return (roomId: Uri.decodeComponent(parts[1]), eventId: eventId);
-      }
+    // matrix.to/#/<id>/<event>, also written as matrix:#/<id>/<event>
+    final fragment = uri.fragment;
+    if (fragment.startsWith('/')) {
+      // Decoded, because the id in a link is text that was encoded when it was
+      // written: `#` is legal inside a fragment, so a link typed by hand
+      // arrives as %23. Decoding is idempotent for an id already decoded.
+      final parts = [
+        for (final part in fragment.split('?').first.split('/').skip(1))
+          Uri.decodeComponent(part),
+      ];
+      return parts.isEmpty
+          ? null
+          : _target(parts.first, parts.length > 1 ? parts[1] : null);
     }
+    if (uri.scheme != 'matrix') return null;
+    final segments = uri.pathSegments;
+    if (segments.length < 2 || segments[1].isEmpty) return null;
+    final sigil = const {
+      'r': '#',
+      'u': '@',
+      'roomid': '!',
+    }[segments[0].toLowerCase()];
+    if (sigil == null) return null;
+    final event =
+        segments.length > 3 && segments[2] == 'e' && segments[3].isNotEmpty
+        ? '\$${segments[3]}'
+        : null;
+    return _target('$sigil${segments[1]}', event);
+  } on ArgumentError {
+    return null; // a broken percent escape
+  } on FormatException {
+    return null; // bytes that are no text
   }
-  return null;
+}
+
+({String roomId, String? eventId})? _target(String id, String? eventId) {
+  if (id.length < 2 || !'!#@'.contains(id[0])) return null;
+  final event = id[0] != '@' && eventId != null && eventId.startsWith(r'$')
+      ? eventId
+      : null;
+  return (roomId: id, eventId: event);
 }
 
 /// Whether [value] is a link into this app: its own scheme or `matrix:`.
@@ -159,8 +171,13 @@ class DeepLinkHandler {
   /// `matrix.to/#/<roomId>/<eventId>` — so main.dart's `navigateToRoom` can
   /// land the room on that specific event, same as message_bubble.dart's
   /// in-app `_openUrl` already does for a tapped link.
-  void start(void Function(String roomId, [String? eventId]) navigate) {
+  void start(
+    void Function(String roomId, [String? eventId]) navigate, {
+    void Function()? unknown,
+  }) {
     if (_sub != null) return;
+    _navigate = navigate;
+    _unknown = unknown;
     // Accessing `_appLinks.uriLinkStream` here (before the Linux-only
     // GtkApplicationNotifier below is constructed) matters: on Linux,
     // app_links_linux's own `_init()` — which constructs its own
@@ -223,8 +240,11 @@ class DeepLinkHandler {
               _deliverSsoCallback(uri);
               return;
             }
-            final target = uri == null ? null : targetFromUri(uri);
-            if (target == null) return;
+            final target = targetFromUri(uri);
+            if (target == null) {
+              if (uri != null && isChatLink(uri)) _unknown?.call();
+              return;
+            }
             if (!_navigating && _isLoggedIn) {
               navigate(target.roomId, target.eventId);
             } else {
@@ -260,7 +280,22 @@ class DeepLinkHandler {
         '${target == null ? 'null' : 'roomId=${target.roomId} eventId=${target.eventId}'}',
       );
     }
-    if (target != null) navigate(target.roomId, target.eventId);
+    follow(uri);
+  }
+
+  void Function(String roomId, [String? eventId])? _navigate;
+  void Function()? _unknown;
+
+  /// Opens what a link names, from outside or tapped in a message: a chat or a
+  /// profile and nothing more. A link of those kinds that names neither is
+  /// answered as not understood.
+  void follow(Uri uri) {
+    final target = targetFromUri(uri);
+    if (target != null) {
+      _navigate?.call(target.roomId, target.eventId);
+    } else if (isChatLink(uri)) {
+      _unknown?.call();
+    }
   }
 
   bool get _isLoggedIn => BareChatBackend().isLoggedIn;

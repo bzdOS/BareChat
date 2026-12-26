@@ -15,6 +15,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:barechat/barechat/ui/open_link.dart';
 import 'package:barechat/barechat/ui/add_account.dart' show addAccountRoute;
 import 'package:barechat/barechat/app/account_record.dart';
 import 'package:barechat/barechat/app/app_dirs.dart';
@@ -528,14 +529,7 @@ Future<void> _start(List<String> args) async {
   // matrix.to tap handling already does.
   void navigateToRoom(String roomId, [String? eventId]) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      try {
-        final path = roomLocation(roomId);
-        App.router.go(
-          eventId == null
-              ? path
-              : '$path?event=${Uri.encodeQueryComponent(eventId)}',
-        );
-      } catch (_) {}
+      unawaited(openLinkTarget(App.router, roomId, eventId));
     });
   }
 
@@ -544,7 +538,12 @@ Future<void> _start(List<String> args) async {
       App.router.push(addAccountRoute);
     });
   };
-  DeepLinkHandler.instance.start(navigateToRoom);
+  DeepLinkHandler.instance.start(
+    navigateToRoom,
+    unknown: () => WidgetsBinding.instance.addPostFrameCallback(
+      (_) => sayLinkUnknown(App.router),
+    ),
+  );
 
   // REQ-MEDIA-020/041 (issues #1742/#971/#559/#1485): a file/text shared
   // into BareChat from the OS share sheet must show a room-picker, not
