@@ -14,6 +14,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:barechat/barechat/ui/open_link.dart';
 import 'package:barechat/barechat/ui/add_account.dart' show addAccountRoute;
@@ -26,6 +27,7 @@ import 'package:barechat/barechat/agent/domain/agent_log.dart';
 import 'package:barechat/barechat/ui/room_location.dart';
 import 'package:barechat/barechat/app/settings_keys.dart';
 import 'package:barechat/barechat/features/dev_overlay.dart';
+import 'package:barechat/barechat/features/windows_url_scheme.dart';
 import 'package:barechat/barechat/perf_trace.dart';
 import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/app/desktop_prefs_store.dart';
@@ -277,6 +279,9 @@ Future<void> _start(List<String> args) async {
   // JSON, gated on --dart-define=BARECHAT_INSPECT=true. See
   // lib/barechat/features/dev_inspect_server.dart for the protocol.
   unawaited(DevInspectServer.start());
+  // Windows: the browser gives a sign-in back only to a program the registry
+  // names. Off the UI thread, and nothing waits for it.
+  if (Platform.isWindows) unawaited(Isolate.run(registerWindowsUrlSchemes));
 
   // REQ-L10N-003/REQ-SMALL-003: load intl's locale data for every bundled
   // locale (no argument = all of them) up front. Without this, `DateFormat`

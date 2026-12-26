@@ -220,6 +220,8 @@ AI chats and reminders, and fixes for people with more than one account.
 - A screen reader can press the close button of What's new and the copy buttons
   of the room settings.
 - Retry on the start-up error screen works after the keyring did not answer.
+- On Windows a sign-in through the browser and `matrix:` links from outside did
+  not come back to the app: nothing registered it for them.
 
 ### Known
 
