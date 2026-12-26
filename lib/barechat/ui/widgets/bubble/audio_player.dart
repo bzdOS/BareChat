@@ -30,7 +30,6 @@ class AudioMessagePlayer extends StatefulWidget {
   /// doc comment for the same plain-vs-encrypted split (a voice message is
   /// just m.audio, subject to the exact same encrypted-attachment fix as
   /// image/video/file).
-  final String? url;
 
   /// The message's content and body, for opening the attachment outside.
   final Map<String, dynamic>? content;
@@ -43,7 +42,6 @@ class AudioMessagePlayer extends StatefulWidget {
   final bool outgoing;
   final String sizeText;
   const AudioMessagePlayer({super.key, 
-    this.url,
     this.content,
     this.body,
     this.file,
@@ -237,7 +235,7 @@ class _AudioMessagePlayerState extends State<AudioMessagePlayer> {
   @override
   void didUpdateWidget(covariant AudioMessagePlayer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.url != widget.url || oldWidget.file != widget.file) {
+    if (oldWidget.file?['url'] != widget.file?['url']) {
       _rate = 1.0;
       _player?.setPlaybackRate(1.0);
     }
@@ -258,13 +256,11 @@ class _AudioMessagePlayerState extends State<AudioMessagePlayer> {
     super.dispose();
   }
 
-  /// Plain (network) source for an unencrypted voice message, or a decrypted
-  /// local-file source for an encrypted one (matching the recording's own
-  /// encrypted-upload treatment — see ChatController.sendVoiceMessage). Returns
-  /// null if the encrypted attachment couldn't be decrypted.
+  /// The attachment as a local file, encrypted or not; null when there is none
+  /// to play (no attachment, or its download failed).
   Future<Source?> _source() async {
     final file = widget.file;
-    if (file == null) return UrlSource(widget.url ?? '');
+    if (file == null) return null;
     final path = await EncryptedMediaCache.resolve(
       widget.jobId ?? file['url']?.toString() ?? '',
       file,

@@ -9,6 +9,7 @@ import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'dart:async';
 
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/features/encrypted_media.dart';
 import 'package:barechat/barechat/features/outgoing_preview.dart';
 import 'package:barechat/barechat/features/video_thumbnailer.dart';
 import 'package:flutter/material.dart';
@@ -62,13 +63,11 @@ extension BubbleVideoParts on BCMessageBubbleInputs {
     return file is Map ? Map<String, dynamic>.from(file) : null;
   }
 
-  /// The video's own encrypted-attachment file object (`content.file`), or
-  /// null for a plain (or non-video) message.
-  Map<String, dynamic>? _videoFile() {
-    if (event.messageType != 'm.video') return null;
-    final file = event.content?['file'];
-    return file is Map ? Map<String, dynamic>.from(file) : null;
-  }
+  /// The video's own attachment (encrypted or not), or null for a message that
+  /// is not a video.
+  Map<String, dynamic>? _videoFile() => event.messageType == 'm.video'
+      ? EncryptedMediaCache.attachmentOf(event.content)
+      : null;
 
   /// Aspect ratio for the video card/player: prefers the video's own
   /// `info.w`/`info.h`, falls back to the thumbnail's own dimensions, and
@@ -98,13 +97,10 @@ extension BubbleVideoParts on BCMessageBubbleInputs {
       _openVideo(context);
       return;
     }
-    final videoFile = _videoFile();
     context.push(
       '/bc/video',
       extra: {
-        if (videoFile == null)
-          'url': resolveMxc(event.content?['url']?.toString() ?? ''),
-        'file': videoFile,
+        'file': _videoFile(),
         'jobId': event.id,
         'aspectRatio': _videoAspectRatio(),
       },
@@ -174,9 +170,6 @@ extension BubbleVideoParts on BCMessageBubbleInputs {
           : event.messageType == 'm.video' &&
               isVideoNoteContent(event.content)
           ? VideoNoteBubble(
-              videoUrl: _videoFile() == null
-                  ? resolveMxc(event.content?['url']?.toString() ?? '')
-                  : null,
               videoFile: _videoFile(),
               jobId: event.id,
               thumbnailUrl: _videoThumbnailUrl(),

@@ -426,7 +426,11 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   }
 
   Future<void> _prepareVideo(StoryItem item) async {
-    final file = item.file!;
+    final file = EncryptedMediaCache.attachmentOf({
+      'msgtype': item.mediaMsgtype,
+      'file': item.file,
+      'info': item.info,
+    })!;
     final path = await EncryptedMediaCache.resolve(item.eventId, file);
     if (!_stillOnItem(item)) return;
     if (path == null) {

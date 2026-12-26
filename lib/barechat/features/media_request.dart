@@ -51,7 +51,18 @@ String resolveMxcUrl(
     return '';
   }
   final base = mediaServerUrl(homeserver: homeserver, userId: userId);
-  return '$base/_matrix/client/v1/media/download/${parts[0]}/${parts[1]}';
+  return '$base$_downloadPath${parts[0]}/${parts[1]}';
+}
+
+const _downloadPath = '/_matrix/client/v1/media/download/';
+
+/// The inverse of [resolveMxcUrl]: a download address an earlier version kept
+/// (a saved sticker), back as its mxc:// address; anything else as it is.
+String mxcOfDownloadAddress(String url) {
+  final at = url.indexOf(_downloadPath);
+  if (at < 0) return url;
+  final parts = url.substring(at + _downloadPath.length).split('/');
+  return parts.length == 2 ? 'mxc://${parts[0]}/${parts[1]}' : url;
 }
 
 /// What a media request needs to know about the account.

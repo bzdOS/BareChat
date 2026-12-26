@@ -27,6 +27,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:barechat/barechat/features/media_request.dart';
+import 'package:barechat/barechat/features/safe_file_name.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:flutter/material.dart';
 
@@ -95,6 +96,26 @@ class EncryptedMediaCache {
     return out;
   }
 
+  /// The attachment of an event's [content] as [resolve] takes it: `file` when
+  /// it was encrypted, `{url: mxc://…}` when it was not; null without one. An
+  /// address that is not mxc:// is no attachment: a player gets a file only.
+  /// `ext` names the file a video or sound is played from ([playerExtension]).
+  static Map<String, dynamic>? attachmentOf(Map<String, dynamic>? content) {
+    final file = content?['file'];
+    final url = content?['url']?.toString();
+    final Map<String, dynamic> media;
+    if (file is Map) {
+      media = Map<String, dynamic>.from(file)..remove('ext');
+    } else if (url != null && url.startsWith('mxc://')) {
+      media = {'url': url};
+    } else {
+      return null;
+    }
+    final extension = playerExtension(content);
+    if (extension != null) media['ext'] = extension;
+    return media;
+  }
+
   /// [jobId] should be stable and unique per attachment (e.g. the owning
   /// event's id, with a suffix like `:thumb` for its thumbnail) so
   /// decrypting several messages' media concurrently — e.g. scrolling a
@@ -105,7 +126,9 @@ class EncryptedMediaCache {
   /// on failure (a transient failure is retried on the next call — nothing
   /// here caches an error).
   static Future<String?> resolve(String jobId, Map<String, dynamic> file) {
-    final key = file['url']?.toString() ?? jobId;
+    final url = file['url']?.toString() ?? jobId;
+    // a player's request names the file otherwise than a picture's does
+    final key = '$url ${file['ext'] ?? ''}';
     final session = _session;
     return _inflight.putIfAbsent(key, () async {
       try {
@@ -116,7 +139,7 @@ class EncryptedMediaCache {
           jsonEncode(payload),
         );
         if (session != _session) return null;
-        if (path != null) _resolved[key] = path;
+        if (path != null) _resolved[url] = path;
         return path;
       } catch (_) {
         return null;

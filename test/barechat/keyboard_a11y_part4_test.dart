@@ -26,6 +26,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+import 'support/fake_attachments.dart';
 
 // --- Shared Tab-traversal helpers (same pattern as
 // room_settings_keyboard_test.dart / message_bubble_keyboard_test.dart —
@@ -235,11 +236,12 @@ void main() {
     testWidgets(
       'reachable via Tab and activatable via Space, toggles the chrome',
       (tester) async {
+        FakeAttachments();
         await tester.pumpWidget(
           const MaterialApp(
             localizationsDelegates: L10n.localizationsDelegates,
             supportedLocales: L10n.supportedLocales,
-            home: BCVideoPreview(videoUrl: 'https://example.com/v.mp4'),
+            home: BCVideoPreview(videoFile: {'url': 'mxc://example.com/v'}, jobId: 'v'),
           ),
         );
         await tester.pumpAndSettle();
@@ -292,11 +294,12 @@ void main() {
     testWidgets(
       'activatable via Enter too, and toggles back off on a second activation',
       (tester) async {
+        FakeAttachments();
         await tester.pumpWidget(
           const MaterialApp(
             localizationsDelegates: L10n.localizationsDelegates,
             supportedLocales: L10n.supportedLocales,
-            home: BCVideoPreview(videoUrl: 'https://example.com/v.mp4'),
+            home: BCVideoPreview(videoFile: {'url': 'mxc://example.com/v'}, jobId: 'v'),
           ),
         );
         await tester.pumpAndSettle();

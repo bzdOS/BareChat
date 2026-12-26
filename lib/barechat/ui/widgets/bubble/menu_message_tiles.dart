@@ -4,6 +4,7 @@
 
 // START_BUBBLE_MENU_MESSAGE_TILES
 
+import 'package:barechat/barechat/ui/widgets/bubble/permalink.dart';
 import 'package:barechat/barechat/ui/chat_controller.dart'
     show kMediaEditMsgTypes;
 import 'package:barechat/barechat/ui/utils.dart';
@@ -54,7 +55,7 @@ extension BubbleMenuMessageTiles on BCMessageBubbleInputs {
               quote = '> ${event.body ?? ''}\n';
             } else {
               quote =
-                  '> [${event.body ?? 'File'}](${resolveMxc(event.content?['url']?.toString() ?? '')})';
+                  '> [${event.body ?? 'File'}](${permalinkFor(roomId, event.id)})';
             }
             Clipboard.setData(ClipboardData(text: quote));
             Navigator.pop(ctx);

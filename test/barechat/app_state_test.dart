@@ -8,6 +8,7 @@ import 'package:barechat/barechat/app/device_records.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/app/settings_keys.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
+import 'package:barechat/barechat/features/media_request.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -150,6 +151,18 @@ void main() {
   });
 
   // covers: REQ-EMOJI-014
+  test('a download address kept as a sticker is its mxc address again', () {
+    expect(
+      mxcOfDownloadAddress(
+        'https://example.org/_matrix/client/v1/media/download/example.org/abc',
+      ),
+      'mxc://example.org/abc',
+    );
+    for (final other in ['mxc://example.org/abc', 'https://example.org/a.png']) {
+      expect(mxcOfDownloadAddress(other), other);
+    }
+  });
+
   group('savedStickers (REQ-EMOJI-014)', () {
     // AppState() is a singleton, so its in-memory lists (unlike the mock
     // SharedPreferences store) survive between tests in this file — reset

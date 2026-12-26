@@ -215,11 +215,6 @@ extension BubbleContextMenu on BCMessageBubbleInputs {
       case 'open':
         await openMediaOrSay(context, event.id, event.content, name: event.body);
       case 'copyurl':
-        Clipboard.setData(
-          ClipboardData(
-            text: resolveMxc(event.content?['url']?.toString() ?? ''),
-          ),
-        );
       case 'permalink':
         Clipboard.setData(ClipboardData(text: permalinkFor(roomId, event.id)));
       case 'profile':

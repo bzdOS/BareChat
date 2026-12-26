@@ -68,6 +68,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
+import 'support/fake_attachments.dart';
 
 // --- Shared Tab-traversal + pixel-capture helpers (each keyboard/rendering
 // test file in this suite keeps its own copy rather than a shared utility —
@@ -639,6 +640,7 @@ void main() {
       'in DARK theme, Tab-focusing the chrome-toggle area changes real pixels '
       '(white-tint default focusColor is visible against the black video Scaffold)',
       (tester) async {
+        FakeAttachments();
         final theme = await _buildThemeIn(tester, Brightness.dark);
         final boundaryKey = GlobalKey();
         await tester.pumpWidget(
@@ -649,7 +651,7 @@ void main() {
             home: RepaintBoundary(
               key: boundaryKey,
               child: const BCVideoPreview(
-                videoUrl: 'https://example.com/v.mp4',
+                videoFile: {'url': 'mxc://example.com/v'}, jobId: 'v',
               ),
             ),
           ),
@@ -670,6 +672,7 @@ void main() {
       'used to be invisible — Tab-focusing the chrome-toggle area must now '
       'still change real pixels after the fix',
       (tester) async {
+        FakeAttachments();
         final theme = await _buildThemeIn(tester, Brightness.light);
         final boundaryKey = GlobalKey();
         await tester.pumpWidget(
@@ -680,7 +683,7 @@ void main() {
             home: RepaintBoundary(
               key: boundaryKey,
               child: const BCVideoPreview(
-                videoUrl: 'https://example.com/v.mp4',
+                videoFile: {'url': 'mxc://example.com/v'}, jobId: 'v',
               ),
             ),
           ),

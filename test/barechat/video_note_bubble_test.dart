@@ -17,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'support/glyph_finder.dart';
+import 'support/fake_attachments.dart';
 
 class _FakeVideo extends VideoPlayerPlatform {
   final calls = <String>[];
@@ -153,6 +154,7 @@ void main() {
   });
 
   testWidgets('tap plays with sound, second tap pauses', (tester) async {
+    FakeAttachments();
     final fake = _FakeVideo();
     VideoPlayerPlatform.instance = fake;
     await tester.pumpWidget(
@@ -160,7 +162,7 @@ void main() {
         home: Scaffold(
           body: Center(
             child: VideoNoteBubble(
-              videoUrl: 'http://example.org/v.mp4',
+              videoFile: {'url': 'mxc://example.com/v'}, jobId: 'v',
               durationSeconds: 10,
             ),
           ),

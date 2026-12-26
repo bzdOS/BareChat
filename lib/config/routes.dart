@@ -499,7 +499,6 @@ abstract class AppRoutes {
         final file = extra['file'];
         return MaterialPage(
           child: BCVideoPreview(
-            videoUrl: extra['url'] as String?,
             videoFile: file is Map ? Map<String, dynamic>.from(file) : null,
             jobId: extra['jobId'] as String?,
             aspectRatio: extra['aspectRatio'] as double?,

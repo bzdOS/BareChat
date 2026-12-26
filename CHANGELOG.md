@@ -31,8 +31,8 @@ AI chats and reminders, and fixes for people with more than one account.
   is now marked "Not encrypted", and an unencrypted edit no longer changes an
   encrypted message. In a chat where encryption was turned on later, the older
   messages stand above a dividing line without that mark, if the server lists
-  the change among the messages. mrgd up to 0.1.2 does not: there the older
-  messages keep the mark.
+  the change among the messages. mrgd does not yet: there the older messages
+  keep the mark.
 - A server address typed without `https://` could be tried without encryption.
   For a server other than your own computer that now happens only if you type
   `http://`.
@@ -134,7 +134,11 @@ AI chats and reminders, and fixes for people with more than one account.
 
 ### Fixed
 
-- Links to a chat or a user (`matrix:`, matrix.to, `im.barechat:`) open it, and one that cannot be opened says so.
+- Videos, video notes, voice and audio messages sent without encryption play on
+  servers that ask for sign-in to fetch media. The "Copy … URL" actions and
+  Markdown and quote copies now give a link to the message.
+- Links to a chat or a user (`matrix:`, matrix.to, `im.barechat:`) open it, and
+  one that cannot be opened says so.
 - Signing in through the browser is finished even if the system closed the app
   meanwhile.
 - On Android 11 and later links in messages, the map, mail addresses and the

@@ -35,6 +35,17 @@ class Check(unittest.TestCase):
         ]:
             self.assertTrue(problems(tree({'lib/barechat/ui/a.dart': text})), text)
 
+    def test_an_address_in_a_player_or_handed_out_is_red(self):
+        for text in [
+            "VideoPlayerController.networkUrl(Uri.parse(u))",
+            "return UrlSource(widget.url);",
+            "Clipboard.setData(ClipboardData(text: resolveMxc(mxc)));",
+            "final md = '[$name](${resolveMxc(mxc)})';",
+            "await launchUrl(Uri.parse(resolveMxc(mxc)));",
+        ]:
+            for name in ['lib/barechat/ui/a.dart', HOME]:
+                self.assertTrue(problems(tree({name: text})), text)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -20,6 +20,7 @@ import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/call_usecase.dart';
 import 'package:barechat/barechat/diag_trace.dart';
 import 'package:barechat/barechat/domain/location_beacon_usecase.dart';
+import 'package:barechat/barechat/features/media_request.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/domain/notification_decision.dart';
@@ -662,10 +663,10 @@ class AppState extends ChangeNotifier {
     }
     _recentStickers
       ..clear()
-      ..addAll(p.getStringList('recent_stickers') ?? []);
+      ..addAll((p.getStringList('recent_stickers') ?? []).map(mxcOfDownloadAddress));
     _savedStickers
       ..clear()
-      ..addAll(p.getStringList('saved_stickers') ?? []);
+      ..addAll((p.getStringList('saved_stickers') ?? []).map(mxcOfDownloadAddress));
     _importedPacks.clear();
     final importedPacksJson = p.getString('imported_sticker_packs');
     if (importedPacksJson != null && importedPacksJson.isNotEmpty) {

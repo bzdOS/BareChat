@@ -16,6 +16,7 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+import 'support/fake_attachments.dart';
 
 class _FakeVideoPlayerPlatform extends VideoPlayerPlatform {
   final calls = <String>[];
@@ -94,11 +95,12 @@ void main() {
   testWidgets('controls are not tappable before the user taps the video area', (
     tester,
   ) async {
+    FakeAttachments();
     await tester.pumpWidget(
       const MaterialApp(
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
-        home: BCVideoPreview(videoUrl: 'https://example.com/v.mp4'),
+        home: BCVideoPreview(videoFile: {'url': 'mxc://example.com/v'}, jobId: 'v'),
       ),
     );
     await tester.pumpAndSettle();
@@ -122,11 +124,12 @@ void main() {
 
   // covers: REQ-MEDIA-019 C2
   testWidgets('tapping the video area reveals controls', (tester) async {
+    FakeAttachments();
     await tester.pumpWidget(
       const MaterialApp(
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
-        home: BCVideoPreview(videoUrl: 'https://example.com/v.mp4'),
+        home: BCVideoPreview(videoFile: {'url': 'mxc://example.com/v'}, jobId: 'v'),
       ),
     );
     await tester.pumpAndSettle();

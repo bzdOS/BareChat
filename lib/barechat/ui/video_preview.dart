@@ -21,16 +21,14 @@ import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 
 class BCVideoPreview extends StatefulWidget {
-  /// Exactly one of [videoUrl]/[videoFile] is expected — see
-  /// BCMessageBubble.imageFile's doc comment for the same plain-vs-encrypted
-  /// split. [jobId] is required alongside [videoFile].
-  final String? videoUrl;
+  /// The video's attachment, encrypted or not
+  /// ([EncryptedMediaCache.attachmentOf]); it is played from the downloaded
+  /// file. [jobId] is required alongside it.
   final Map<String, dynamic>? videoFile;
   final String? jobId;
   final double? aspectRatio;
   const BCVideoPreview({
     super.key,
-    this.videoUrl,
     this.videoFile,
     this.jobId,
     this.aspectRatio,
@@ -57,33 +55,21 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
 
   Future<void> _setUp() async {
     final file = widget.videoFile;
-    final Uri? source;
-    final bool isLocalFile;
-    if (file != null) {
-      // Encrypted attachment: decrypt to a local temp file first — there is
-      // no plaintext to stream from the network the way an unencrypted
-      // video's mxc URL provides one directly.
-      final path = await EncryptedMediaCache.resolve(
-        widget.jobId ?? file['url']?.toString() ?? '',
-        file,
-      );
-      source = path != null ? Uri.file(path) : null;
-      isLocalFile = true;
-    } else {
-      source = widget.videoUrl != null ? Uri.parse(widget.videoUrl!) : null;
-      isLocalFile = false;
-    }
+    final path = file == null
+        ? null
+        : await EncryptedMediaCache.resolve(
+            widget.jobId ?? file['url']?.toString() ?? '',
+            file,
+          );
     if (!mounted) return;
-    if (source == null) {
+    if (path == null) {
       setState(() {
         _initializing = false;
         _errored = true;
       });
       return;
     }
-    final controller = isLocalFile
-        ? VideoPlayerController.file(File(source.toFilePath()))
-        : VideoPlayerController.networkUrl(source);
+    final controller = VideoPlayerController.file(File(path));
     _controller = controller..addListener(_onTick);
     // Publish to the debug seek registry so `ext.barechat.seek` (and
     // `devctl.py seek`) can move playback without synthesising coordinates

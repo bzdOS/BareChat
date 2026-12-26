@@ -127,12 +127,10 @@ class _BCMediaLibraryState extends State<BCMediaLibrary> {
 
   void _open(BCEvent e) {
     if (e.messageType == 'm.video') {
-      final file = mediaFileOf(e);
       context.push(
         '/bc/video',
         extra: {
-          if (file == null) 'url': mediaUrlOf(e, _backend.resolveMxc),
-          'file': file,
+          'file': EncryptedMediaCache.attachmentOf(e.content),
           'jobId': e.id,
           'aspectRatio': mediaAspectRatioOf(e),
         },

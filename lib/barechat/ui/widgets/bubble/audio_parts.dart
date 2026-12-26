@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 // Prefixed: intl exports its own TextDirection, which would otherwise
 // collide with dart:ui/material's TextDirection (already used unqualified
 // throughout this file for RTL/LTR text rendering).
+import 'package:barechat/barechat/features/encrypted_media.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/audio_player.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/file_parts.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/inputs.dart';
@@ -266,20 +267,9 @@ extension BubbleAudioParts on BCMessageBubbleInputs {
               ),
             ),
           AudioMessagePlayer(
-            url: event.content?['file'] == null
-                ? resolveMxc(
-                    event.content?['url']
-                            ?.toString() ??
-                        '',
-                  )
-                : null,
             content: event.content,
             body: event.body,
-            file: event.content?['file'] is Map
-                ? Map<String, dynamic>.from(
-                    event.content!['file'] as Map,
-                  )
-                : null,
+            file: EncryptedMediaCache.attachmentOf(event.content),
             jobId: event.id,
             duration: _audioDuration(event),
             durationSeconds: audioDurationSeconds(

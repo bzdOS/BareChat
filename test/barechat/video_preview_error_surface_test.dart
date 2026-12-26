@@ -8,6 +8,7 @@ import 'package:barechat/barechat/ui/video_preview.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'support/glyph_finder.dart';
+import 'support/fake_attachments.dart';
 
 class _FailingVideoPlayerPlatform extends VideoPlayerPlatform {
   @override
@@ -61,6 +62,7 @@ void main() {
   testWidgets('BCVideoPreview shows error state when initialize fails', (
     tester,
   ) async {
+    FakeAttachments();
     final logs = <String>[];
     final orig = debugPrint;
     debugPrint = (message, {wrapWidth}) {
@@ -72,7 +74,7 @@ void main() {
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
         home: const Scaffold(
-          body: BCVideoPreview(videoUrl: 'http://example.com/video.mp4'),
+          body: BCVideoPreview(videoFile: {'url': 'mxc://example.com/v'}, jobId: 'v'),
         ),
       ),
     );

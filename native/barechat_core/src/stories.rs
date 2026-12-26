@@ -256,20 +256,50 @@ pub(crate) async fn fetch_story_items(client: &Client, room: &Room) -> Result<Ve
             == Some(STORY_TYPE);
         if !is_story { continue; }
 
-        items.push(serde_json::json!({
-            "event_id": event_id,
-            "sender": sender,
-            "ts": ts,
-            "story_media_msgtype": content.get("story_media_msgtype").cloned().unwrap_or(serde_json::Value::Null),
-            "file": content.get("file").cloned().unwrap_or(serde_json::Value::Null),
-            "info": content.get("info").cloned().unwrap_or(serde_json::Value::Null),
-            "overlay_text": content.get("story_overlay_text").cloned().unwrap_or(serde_json::Value::Null),
-            "overlay_dx": content.get("story_overlay_dx").cloned().unwrap_or(serde_json::Value::Null),
-            "overlay_dy": content.get("story_overlay_dy").cloned().unwrap_or(serde_json::Value::Null),
-            "redacted": false,
-        }));
+        items.push(story_item(&content, &event_id, &sender, ts));
     }
     Ok(items)
+}
+
+/// One entry of the story viewer's list, from a story event's content.
+pub(crate) fn story_item<I, S, T>(content: &serde_json::Value, event_id: I, sender: S, ts: T) -> serde_json::Value
+where
+    I: serde::Serialize,
+    S: serde::Serialize,
+    T: serde::Serialize,
+{
+    let field = |name: &str| content.get(name).cloned().unwrap_or(serde_json::Value::Null);
+    // A story sent without encryption has `url` alone.
+    let file = content.get("file").cloned()
+        .or_else(|| content.get("url").map(|u| serde_json::json!({"url": u})))
+        .unwrap_or(serde_json::Value::Null);
+    serde_json::json!({
+        "event_id": event_id,
+        "sender": sender,
+        "ts": ts,
+        "story_media_msgtype": field("story_media_msgtype"),
+        "file": file,
+        "info": field("info"),
+        "overlay_text": field("story_overlay_text"),
+        "overlay_dx": field("story_overlay_dx"),
+        "overlay_dy": field("story_overlay_dy"),
+        "redacted": false,
+    })
+}
+
+#[cfg(test)]
+mod story_item_tests {
+    use super::story_item;
+    use serde_json::json;
+
+    #[test]
+    fn an_unencrypted_story_keeps_its_attachment() {
+        let plain = story_item(&json!({"url": "mxc://s/a", "story_media_msgtype": "m.video"}), "$e", "@a:s", 1);
+        assert_eq!(plain["file"], json!({"url": "mxc://s/a"}));
+        assert_eq!(plain["story_media_msgtype"], "m.video");
+        let enc = story_item(&json!({"file": {"url": "mxc://s/b", "v": "v2"}}), "$e", "@a:s", 1);
+        assert_eq!(enc["file"], json!({"url": "mxc://s/b", "v": "v2"}));
+    }
 }
 
 /// Idempotent room bootstrap: returns this account's own story room,

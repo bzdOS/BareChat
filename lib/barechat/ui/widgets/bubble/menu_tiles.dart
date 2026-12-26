@@ -351,7 +351,7 @@ extension BubbleMenuTiles on BCMessageBubbleInputs {
                   '> ${displayText.replaceAll('\n', '\n> ')}\n';
             } else {
               markdown =
-                  '[${event.body ?? 'File'}](${resolveMxc(event.content?['url']?.toString() ?? '')})';
+                  '[${event.body ?? 'File'}](${permalinkFor(roomId, event.id)})';
             }
             Clipboard.setData(ClipboardData(text: markdown));
             Navigator.pop(ctx);

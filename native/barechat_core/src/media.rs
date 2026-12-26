@@ -368,14 +368,10 @@ pub extern "C" fn barechat_prepare_sticker_media(
     })
 }
 
-/// Downloads + decrypts an encrypted attachment (`content.file` /
-/// `info.thumbnail_file`), writing the plaintext to a local cache file and
-/// returning its path — the Dart side renders it via Image.file/
-/// VideoPlayerController.file/DeviceFileSource instead of Image.network,
-/// since the bytes are never plaintext on the wire. `file_json` is the raw
-/// `file` object from the event content (deserialized directly as ruma's
-/// `EncryptedFile` — its `url` field is the mxc URI, so no separate one is
-/// needed here). Idempotent: a second call for the same mxc id is a cache
+/// Downloads an attachment (decrypting an encrypted one), writing the
+/// plaintext to a local cache file and returning its path — every player
+/// opens a file, never an address. `file_json` is what [attachment_to_file]
+/// reads, or a send still on the device. Idempotent: a second call for the same mxc id is a cache
 /// hit (no re-download, no re-decrypt).
 ///
 /// Async-job pattern like barechat_upload_media: returns immediately, poll
@@ -410,6 +406,10 @@ pub extern "C" fn barechat_decrypt_media(
         .and_then(|v| v.get("event_id").and_then(|r| r.as_str()).map(str::to_owned))
         .or_else(|| job.split(':').next().filter(|e| e.starts_with('$')).map(str::to_owned));
 
+    let ext_hint: Option<String> = serde_json::from_str::<serde_json::Value>(&file_str)
+        .ok()
+        .and_then(|v| v.get("ext").and_then(|e| e.as_str()).map(str::to_owned));
+
     let op = format!("decrypt_media:{}", job);
     // A send still on the device: `{"url": <local name>}`, no keys, and the
     // bytes are written as a working copy only (the queue keeps them).
@@ -426,37 +426,90 @@ pub extern "C" fn barechat_decrypt_media(
                 std::fs::create_dir_all(&plain_dir).map_err(|e| e.to_string())?;
                 write_whole(&path, &bytes)?;
             }
+            let path = named_for_player(path, ext_hint.as_deref());
             Ok(serde_json::json!({"path": path.to_string_lossy()}).to_string())
         });
         return 0;
     }
     spawn_async_job(bc, &op, async move {
-        let file: EncryptedFile = serde_json::from_str(&file_str).map_err(|e| e.to_string())?;
         let key = archive_key.ok_or_else(|| "no media key".to_string())?;
         let dirs = MediaDirs { cache: cache_dir, archive: archive_dir, plain: plain_dir };
-        let room_id = room_hint.as_deref();
-        let url = file.url.to_string();
-        if let Some(p) = media_cached_path(&dirs, &key, &url) {
-            index_existing_media(&dirs, &key, &url, room_id, event_hint.as_deref());
-            return Ok(serde_json::json!({"path": p.to_string_lossy()}).to_string());
-        }
+        let path = attachment_to_file(&client, &dirs, &key, &file_str, room_hint.as_deref(), event_hint.as_deref()).await?;
+        Ok(serde_json::json!({"path": path.to_string_lossy()}).to_string())
+    })
+}
 
-        let ciphertext = fetch_media_bytes(&client, file.url.as_str()).await?;
+// START_ATTACHMENT_TO_FILE
+/// purpose: One way from an attachment to a file a player can open, encrypted
+///   or not: the authenticated download, the encrypted cache, a working copy.
+/// input: file_json: the event's `file` object, or `{"url": "mxc://..."}` (no
+///   `key`) for an attachment sent without encryption; room/event: index hints.
+///   `ext` asks for the copy under a name with that extension.
+/// output: path of the plaintext working copy, or why there is none.
+/// sideEffects: at most one media request; writes cache, archive, working copy.
+// END_ATTACHMENT_TO_FILE
+pub(crate) async fn attachment_to_file(
+    client: &Client,
+    dirs: &MediaDirs,
+    key: &[u8; 32],
+    file_json: &str,
+    room: Option<&str>,
+    event: Option<&str>,
+) -> Result<std::path::PathBuf, String> {
+    let value: serde_json::Value = serde_json::from_str(file_json).map_err(|e| e.to_string())?;
+    let ext = value.get("ext").and_then(|e| e.as_str());
+    let file: Option<EncryptedFile> = match value.get("key") {
+        Some(_) => Some(serde_json::from_value(value.clone()).map_err(|e| e.to_string())?),
+        None => None,
+    };
+    let url = match &file {
+        Some(f) => f.url.to_string(),
+        None => value.get("url").and_then(|u| u.as_str()).filter(|u| u.starts_with("mxc://"))
+            .ok_or_else(|| "not an attachment".to_string())?.to_owned(),
+    };
+    if let Some(p) = media_cached_path(dirs, key, &url) {
+        index_existing_media(dirs, key, &url, room, event);
+        return Ok(named_for_player(p, ext));
+    }
+
+    let mut bytes = fetch_media_bytes(client, &url).await?;
+    if let Some(file) = file {
         let info: MediaEncryptionInfo = file.into();
-        let mut cursor = Cursor::new(ciphertext);
+        let mut cursor = Cursor::new(bytes);
         let mut decryptor = AttachmentDecryptor::new(&mut cursor, info).map_err(|e| e.to_string())?;
         let mut plaintext = Vec::new();
         decryptor.read_to_end(&mut plaintext).map_err(|e| e.to_string())?;
-        let cache_path = store_decrypted_media_for(&dirs, &key, &url, room_id, event_hint.as_deref(), &plaintext)?;
-        // REQ-PLAT-026: this cache directory otherwise grows without bound
-        // for the lifetime of the account — every attachment ever opened
-        // stayed decrypted on disk forever, with no eviction of any kind.
-        // Cap it after every new write, so ordinary use naturally keeps it
-        // bounded instead of only shrinking via the explicit "Clear cache"
-        // action below.
-        enforce_media_cache_cap(&dirs.cache, MEDIA_CACHE_MAX_BYTES);
-        Ok(serde_json::json!({"path": cache_path.to_string_lossy()}).to_string())
-    })
+        bytes = plaintext;
+    }
+    let cache_path = store_decrypted_media_for(dirs, key, &url, room, event, &bytes)?;
+    // REQ-PLAT-026: this cache directory otherwise grows without bound
+    // for the lifetime of the account — every attachment ever opened
+    // stayed decrypted on disk forever, with no eviction of any kind.
+    // Cap it after every new write, so ordinary use naturally keeps it
+    // bounded instead of only shrinking via the explicit "Clear cache"
+    // action below.
+    enforce_media_cache_cap(&dirs.cache, MEDIA_CACHE_MAX_BYTES);
+    Ok(named_for_player(cache_path, ext))
+}
+
+/// The working copy under a name carrying `ext`, for a player that goes by the
+/// name: a hard link beside the copy, so the disk holds it once. The copy
+/// itself where `ext` is not an extension.
+pub(crate) fn named_for_player(path: std::path::PathBuf, ext: Option<&str>) -> std::path::PathBuf {
+    let Some(ext) = ext.filter(|e| {
+        (1..=8).contains(&e.len()) && e.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+    }) else {
+        return path;
+    };
+    let named = path.with_extension(ext);
+    if named.is_file() || std::fs::hard_link(&path, &named).is_ok() {
+        return named;
+    }
+    // No hard links here. Android forbids them, and its player reads the contents.
+    if cfg!(target_os = "android") || std::fs::copy(&path, &named).is_err() {
+        return path;
+    }
+    named
 }
 
 /// REQ-PLAT-026: the default cap [enforce_media_cache_cap] enforces on
@@ -464,8 +517,7 @@ pub extern "C" fn barechat_decrypt_media(
 /// own `MediaRetentionPolicy::default().max_cache_size`
 /// (matrix-sdk-base-0.18.0/src/media/store/media_retention_policy.rs) —
 /// this app's *plain* (non-encrypted) media never goes through that policy
-/// at all (BareChat resolves plain mxc URLs straight to https URLs for
-/// Image.network on the Dart side, see BareChatBackend.resolveMxc, rather
+/// at all (BareChat fetches media with its own requests rather
 /// than routing them through matrix-sdk's own `Client::media()` store), so
 /// this cap is this app's only line of defense against unbounded on-disk
 /// media growth, for the one place media is actually cached to disk.
@@ -798,6 +850,13 @@ pub(crate) fn erase_media_urls_locked(dirs: &MediaDirs, key: &[u8; 32], urls: &[
         ] {
             if std::fs::remove_file(&p).is_ok() { any = true; }
         }
+        // the player's names of the working copy
+        let named = format!("{}.", sanitize_cache_key(u));
+        for entry in std::fs::read_dir(&dirs.plain).into_iter().flatten().flatten() {
+            if entry.file_name().to_string_lossy().starts_with(&named) {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
         if any { n += 1; }
     }
     n
@@ -898,7 +957,15 @@ pub(crate) fn remove_legacy_plain_cache(dir: &Path) {
     }
 }
 
-pub(crate) fn wipe_plain_dir(dir: &Path) -> u64 { remove_all_files(dir) }
+pub(crate) fn wipe_plain_dir(dir: &Path) -> u64 {
+    // A name with an extension is a player's link to the copy beside it: its
+    // bytes are not freed a second time.
+    let linked: u64 = std::fs::read_dir(dir).into_iter().flatten().flatten()
+        .filter(|e| e.path().extension().is_some())
+        .filter_map(|e| e.metadata().ok().map(|m| m.len()))
+        .sum();
+    remove_all_files(dir).saturating_sub(linked)
+}
 
 pub(crate) fn media_dirs(bc: &BareChatClient) -> MediaDirs {
     MediaDirs { cache: media_cache_dir(bc), archive: media_archive_dir(bc), plain: media_plain_dir(bc) }

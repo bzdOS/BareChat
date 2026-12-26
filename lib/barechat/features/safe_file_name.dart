@@ -114,6 +114,8 @@ const Map<String, String> _mediaExtensions = {
   'video/x-matroska': 'mkv',
   'audio/mpeg': 'mp3',
   'audio/mp4': 'm4a',
+  'audio/m4a': 'm4a',
+  'audio/x-m4a': 'm4a',
   'audio/ogg': 'ogg',
   'audio/opus': 'opus',
   'audio/wav': 'wav',
@@ -150,6 +152,26 @@ String? sentFileName(
 
 String? _mediaExtension(String? mimeType) =>
     _mediaExtensions[mimeType?.split(';').first.trim().toLowerCase()];
+
+/// The extension the working copy of a video or sound message carries for the
+/// player, which may go by the name alone: from its type, and where it states
+/// none from its kind. Null for a type not listed, and for other messages.
+/// Nothing of the sender's file name goes into it.
+String? playerExtension(Map<String, dynamic>? content) {
+  final kind = _mediaKinds[content?['msgtype']];
+  if (kind != 'video' && kind != 'audio') return null;
+  final info = content?['info'];
+  final type = info is Map ? info['mimetype']?.toString().trim() : null;
+  if (type != null && type.isNotEmpty) {
+    final extension = _mediaExtension(type);
+    final played =
+        _kindExtensions['video']!.contains(extension) ||
+        _kindExtensions['audio']!.contains(extension);
+    return played ? extension : null;
+  }
+  if (kind == 'video') return 'mp4';
+  return content?['org.matrix.msc3245.voice'] != null ? 'ogg' : 'mp3';
+}
 
 /// The name under which a message's media is opened: the one it was sent with,
 /// made safe, with the extension of its type when it has none, or of its kind

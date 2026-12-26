@@ -4,6 +4,7 @@
 
 // START_BUBBLE_MENU_MEDIA_TILES
 
+import 'package:barechat/barechat/ui/widgets/bubble/permalink.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -32,9 +33,7 @@ extension BubbleMenuMediaTiles on BCMessageBubbleInputs {
           onTap: () {
             Clipboard.setData(
               ClipboardData(
-                text: resolveMxc(
-                  event.content?['url']?.toString() ?? '',
-                ),
+                text: permalinkFor(roomId, event.id),
               ),
             );
             Navigator.pop(ctx);
@@ -91,9 +90,7 @@ extension BubbleMenuMediaTiles on BCMessageBubbleInputs {
             onTap: () {
               Clipboard.setData(
                 ClipboardData(
-                  text: resolveMxc(
-                    event.content?['url']?.toString() ?? '',
-                  ),
+                  text: permalinkFor(roomId, event.id),
                 ),
               );
               Navigator.pop(ctx);
@@ -120,9 +117,8 @@ extension BubbleMenuMediaTiles on BCMessageBubbleInputs {
               l10n?.chatViewSaveStickerAction ?? 'Save sticker',
             ),
             onTap: () async {
-              final url = resolveMxc(
-                event.content?['url']?.toString() ?? '',
-              );
+              // The mxc address, not the download one: a saved sticker is sent as is.
+              final url = event.content?['url']?.toString() ?? '';
               Navigator.pop(ctx);
               if (url.isEmpty) return;
               final alreadySaved = AppState().savedStickers.contains(
@@ -175,9 +171,7 @@ extension BubbleMenuMediaTiles on BCMessageBubbleInputs {
           onTap: () {
             Clipboard.setData(
               ClipboardData(
-                text: resolveMxc(
-                  event.content?['url']?.toString() ?? '',
-                ),
+                text: permalinkFor(roomId, event.id),
               ),
             );
             Navigator.pop(ctx);
@@ -201,9 +195,7 @@ extension BubbleMenuMediaTiles on BCMessageBubbleInputs {
           onTap: () {
             Clipboard.setData(
               ClipboardData(
-                text: resolveMxc(
-                  event.content?['url']?.toString() ?? '',
-                ),
+                text: permalinkFor(roomId, event.id),
               ),
             );
             Navigator.pop(ctx);
@@ -384,9 +376,7 @@ extension BubbleMenuMediaTiles on BCMessageBubbleInputs {
           onTap: () {
             Clipboard.setData(
               ClipboardData(
-                text: resolveMxc(
-                  event.content?['url']?.toString() ?? '',
-                ),
+                text: permalinkFor(roomId, event.id),
               ),
             );
             Navigator.pop(ctx);

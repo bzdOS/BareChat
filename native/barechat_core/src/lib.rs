@@ -151,6 +151,8 @@ mod client_types;
 mod client_build;
 #[cfg(test)]
 mod tests_core_inputs;
+#[cfg(test)]
+mod tests_plain_media;
 mod room_json;
 mod room_probe;
 mod http_observer;

@@ -40,6 +40,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+import 'support/fake_attachments.dart';
 
 /// Minimal fake covering exactly the platform calls BCVideoPreview's flow
 /// makes (create -> initialize -> play -> [pause on background] -> dispose),
@@ -143,6 +144,7 @@ void main() {
   testWidgets('REQ-PLAT-024: leaving the video screen disposes the player', (
     tester,
   ) async {
+    FakeAttachments();
     final navigatorKey = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
       MaterialApp(
@@ -161,7 +163,7 @@ void main() {
     navigatorKey.currentState!.push(
       MaterialPageRoute(
         builder: (_) =>
-            const BCVideoPreview(videoUrl: 'https://example.com/v.mp4'),
+            const BCVideoPreview(videoFile: {'url': 'mxc://example.com/v'}, jobId: 'v'),
       ),
     );
     await tester.pumpAndSettle();
@@ -208,11 +210,12 @@ void main() {
   testWidgets(
     'REQ-PLAT-024: backgrounding the app pauses an in-progress video',
     (tester) async {
+      FakeAttachments();
       await tester.pumpWidget(
         const MaterialApp(
           localizationsDelegates: L10n.localizationsDelegates,
           supportedLocales: L10n.supportedLocales,
-          home: BCVideoPreview(videoUrl: 'https://example.com/v.mp4'),
+          home: BCVideoPreview(videoFile: {'url': 'mxc://example.com/v'}, jobId: 'v'),
         ),
       );
       // Nonzero-duration pump up front: L10n's generated delegate uses
@@ -273,11 +276,12 @@ void main() {
     testWidgets(
       'motion enabled: both chrome AnimatedOpacity fades carry the normal 200ms duration',
       (tester) async {
+        FakeAttachments();
         await tester.pumpWidget(
           const MaterialApp(
             localizationsDelegates: L10n.localizationsDelegates,
             supportedLocales: L10n.supportedLocales,
-            home: BCVideoPreview(videoUrl: 'https://example.com/v.mp4'),
+            home: BCVideoPreview(videoFile: {'url': 'mxc://example.com/v'}, jobId: 'v'),
           ),
         );
         await tester.pump(const Duration(milliseconds: 100));
@@ -302,13 +306,14 @@ void main() {
     testWidgets(
       'reduce motion on: both chrome AnimatedOpacity fades collapse to zero duration',
       (tester) async {
+        FakeAttachments();
         await tester.pumpWidget(
           const MediaQuery(
             data: MediaQueryData(disableAnimations: true),
             child: MaterialApp(
               localizationsDelegates: L10n.localizationsDelegates,
               supportedLocales: L10n.supportedLocales,
-              home: BCVideoPreview(videoUrl: 'https://example.com/v.mp4'),
+              home: BCVideoPreview(videoFile: {'url': 'mxc://example.com/v'}, jobId: 'v'),
             ),
           ),
         );
@@ -336,6 +341,7 @@ void main() {
       testWidgets(
         'renders with no overflow at ${size.width.toInt()}x${size.height.toInt()}',
         (tester) async {
+          FakeAttachments();
           tester.view.physicalSize = size;
           tester.view.devicePixelRatio = 1.0;
           addTearDown(tester.view.resetPhysicalSize);
@@ -345,7 +351,7 @@ void main() {
             const MaterialApp(
               localizationsDelegates: L10n.localizationsDelegates,
               supportedLocales: L10n.supportedLocales,
-              home: BCVideoPreview(videoUrl: 'https://example.com/v.mp4'),
+              home: BCVideoPreview(videoFile: {'url': 'mxc://example.com/v'}, jobId: 'v'),
             ),
           );
           await tester.pump(const Duration(milliseconds: 100));

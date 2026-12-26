@@ -20,24 +20,22 @@ const double videoNoteDiameter = 200;
 
 /// A video note as a circle (ClipOval + cover crop) with a thin ring. The
 /// poster frame and a play icon show before the first tap; a tap loads the
-/// video (decrypting it first when [videoFile] is set), plays it with sound
+/// video (downloading it first), plays it with sound
 /// and draws progress on the ring; a second tap pauses.
 class VideoNoteBubble extends StatefulWidget {
-  /// Plain video URL, or null when the video is encrypted ([videoFile]).
-  final String? videoUrl;
+  /// The note's attachment, encrypted or not; played from the downloaded file.
   final Map<String, dynamic>? videoFile;
   final String? jobId;
   final String? thumbnailUrl;
   final Map<String, dynamic>? thumbnailFile;
   final int? durationSeconds;
 
-  /// Test seam: builds the controller instead of resolving [videoUrl]/
+  /// Test seam: builds the controller instead of resolving
   /// [videoFile].
   final Future<VideoPlayerController?> Function()? controllerOverride;
 
   const VideoNoteBubble({
     super.key,
-    this.videoUrl,
     this.videoFile,
     this.jobId,
     this.thumbnailUrl,
@@ -80,17 +78,12 @@ class _VideoNoteBubbleState extends State<VideoNoteBubble> {
     final override = widget.controllerOverride;
     if (override != null) return override();
     final file = widget.videoFile;
-    if (file != null) {
-      final path = await EncryptedMediaCache.resolve(
-        widget.jobId ?? file['url']?.toString() ?? '',
-        file,
-      );
-      return path == null ? null : VideoPlayerController.file(File(path));
-    }
-    final url = widget.videoUrl;
-    return url == null || url.isEmpty
-        ? null
-        : VideoPlayerController.networkUrl(Uri.parse(url));
+    if (file == null) return null;
+    final path = await EncryptedMediaCache.resolve(
+      widget.jobId ?? file['url']?.toString() ?? '',
+      file,
+    );
+    return path == null ? null : VideoPlayerController.file(File(path));
   }
 
   Future<void> _onTap() async {
