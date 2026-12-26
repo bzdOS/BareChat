@@ -612,6 +612,9 @@ class BCRoom {
   int get hashCode => id.hashCode;
 }
 
+/// The kinds of service line; neighbours of one kind read the same.
+enum BCServiceKind { encryption, membership, created, settings }
+
 class BCEvent {
   String id;
   final String? senderId;
@@ -651,6 +654,14 @@ class BCEvent {
   /// not a later one repeating it.
   bool get startsEncryption =>
       eventType == 'm.room.encryption' && stateKey == '' && !replacesState;
+
+  /// What the service line of this state event says.
+  BCServiceKind get serviceKind => switch (eventType) {
+    'm.room.encryption' when stateKey == '' => BCServiceKind.encryption,
+    'm.room.member' || 'm.room.third_party_invite' => BCServiceKind.membership,
+    'm.room.create' => BCServiceKind.created,
+    _ => BCServiceKind.settings,
+  };
 
   /// True for a state event the timeline shows as a short service line. A
   /// live location is a state event with a bubble of its own.

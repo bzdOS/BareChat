@@ -39,6 +39,7 @@ import 'package:barechat/barechat/domain/voice_usecase.dart';
 import 'package:barechat/barechat/features/edit_folding.dart';
 import 'package:barechat/barechat/features/encrypted_media.dart';
 import 'package:barechat/barechat/features/encryption_boundary.dart';
+import 'package:barechat/barechat/features/service_folding.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/url_preview.dart';
@@ -990,6 +991,7 @@ class ChatController extends ChangeNotifier {
         if (at == evs.length) break;
         result.add(evs[at++]);
       }
+      result = foldServiceEvents(result);
     } catch (e) {
       debugPrint('ChatController: core timeline view unavailable: $e');
       result = const [];

@@ -19,12 +19,11 @@ class BCServiceLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = Localizations.of<L10n>(context, L10n);
     if (l10n == null) return const SizedBox.shrink();
-    final text = switch (event.eventType) {
-      'm.room.encryption' => l10n.serviceEncryptionEnabled,
-      'm.room.member' ||
-      'm.room.third_party_invite' => l10n.serviceMembershipChanged,
-      'm.room.create' => l10n.serviceRoomCreated,
-      _ => l10n.serviceRoomChanged,
+    final text = switch (event.serviceKind) {
+      BCServiceKind.encryption => l10n.serviceEncryptionEnabled,
+      BCServiceKind.membership => l10n.serviceMembershipChanged,
+      BCServiceKind.created => l10n.serviceRoomCreated,
+      BCServiceKind.settings => l10n.serviceRoomChanged,
     };
     return Center(
       child: Padding(

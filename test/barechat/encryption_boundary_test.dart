@@ -4,6 +4,7 @@
 
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/encryption_boundary.dart';
+import 'package:barechat/barechat/features/service_folding.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/service_line.dart';
 import 'package:barechat/barechat/ui/widgets/message_bubble.dart';
 import 'package:barechat/config/setting_keys.dart';
@@ -28,9 +29,10 @@ BCEvent state(
   String type = 'm.room.encryption',
   String? key = '',
   bool replaces = false,
+  String by = '@a:s',
 }) => BCEvent.fromJson({
   'id': id,
-  'sender_id': '@a:s',
+  'sender_id': by,
   'event_type': type,
   'state_key': ?key,
   'replaces_state': replaces,
@@ -181,5 +183,61 @@ void main() {
       );
       expect(tester.getCenter(words).dx, moreOrLessEquals(140, epsilon: 0.5));
     }
+  });
+
+  List<String> folded(List<BCEvent> oldestFirst) => [
+    for (final e in foldServiceEvents(oldestFirst.reversed.toList())) e.id,
+  ].reversed.toList();
+
+  List<BCEvent> roomStart() => [
+    state('create', type: 'm.room.create'),
+    state('join', type: 'm.room.member', key: '@a:s'),
+    state('power', type: 'm.room.power_levels'),
+    state('rules', type: 'm.room.join_rules'),
+    state('history', type: 'm.room.history_visibility'),
+    state('guests', type: 'm.room.guest_access'),
+    state('enc'),
+    state('name', type: 'm.room.name'),
+  ];
+
+  test('a room begins with two lines', () {
+    expect(folded([...roomStart(), message('hello')]), [
+      'create',
+      'enc',
+      'hello',
+    ]);
+    // the other side's join is theirs, not part of the creation
+    expect(
+      folded([
+        ...roomStart(),
+        state('peer', type: 'm.room.member', key: '@b:s', by: '@b:s'),
+      ]),
+      ['create', 'enc', 'peer'],
+    );
+    expect(
+      folded([
+        state('create', type: 'm.room.create'),
+        state('power', type: 'm.room.power_levels'),
+      ]),
+      ['create'],
+    );
+  });
+
+  test('neighbours that read the same are one line', () {
+    expect(
+      folded([
+        message('a'),
+        state('p', type: 'm.room.power_levels'),
+        state('t', type: 'm.room.topic'),
+        state('m1', type: 'm.room.member', key: '@b:s'),
+        state('m2', type: 'm.room.member', key: '@c:s'),
+        state('n', type: 'm.room.name'),
+        message('b'),
+        state('v', type: 'm.room.avatar'),
+        message('c'),
+        message('d'),
+      ]),
+      ['a', 't', 'm2', 'n', 'b', 'v', 'c', 'd'],
+    );
   });
 }
