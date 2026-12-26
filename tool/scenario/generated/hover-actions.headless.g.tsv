@@ -1,0 +1,14 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+tap-room-row	tap	chatlist.room-row	-	-	-	-	-	yes
+enter-link	enter-text	chat.chat-composer-field	-	-	-	matrix:u/zara:localhost	-	yes
+send-link	tap	chat.chat-send-button	-	-	-	-	-	yes
+hover-link-message	hover	chat.message-bubble	-	-	-	matrix:u/zara:localhost	-	yes
+expect-reply-button	expect-present	chat.hover-reply	-	-	-	-	-	yes
+expect-select-circle	expect-present	chat.hover-select	-	-	-	-	-	yes
+follow-link	tap-text	-	-	-	-	matrix:u/zara:localhost	-	yes
+expect-profile	expect-present	dialog.link-user-message	-	-	-	-	-	yes
+close-profile	tap	dialog.cancel	-	-	-	-	-	yes
+hover-other-message	hover	chat.message-bubble	-	-	-	body number 2	-	yes
+tap-hover-reply	tap	chat.hover-reply	-	-	-	-	-	yes
+expect-reply-strip	expect-present	chat.reply-cancel	-	-	-	-	-	yes

@@ -407,6 +407,24 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-answer" action="expect-present" semantics-id="dialog.link-answer" platforms="headless" />
   </scenario>
 
+  <!-- The mouse over a message: the reply button and the selection circle show,
+       the link in the message is still clicked, and the button of another
+       message opens the reply strip. -->
+  <scenario id="hover-actions">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="enter-link" action="enter-text" semantics-id="chat.chat-composer-field" value="matrix:u/zara:localhost" platforms="headless" />
+    <step id="send-link" action="tap" semantics-id="chat.chat-send-button" platforms="headless" />
+    <step id="hover-link-message" action="hover" semantics-id="chat.message-bubble" value="matrix:u/zara:localhost" platforms="headless" />
+    <step id="expect-reply-button" action="expect-present" semantics-id="chat.hover-reply" platforms="headless" />
+    <step id="expect-select-circle" action="expect-present" semantics-id="chat.hover-select" platforms="headless" />
+    <step id="follow-link" action="tap-text" value="matrix:u/zara:localhost" platforms="headless" />
+    <step id="expect-profile" action="expect-present" semantics-id="dialog.link-user-message" platforms="headless" />
+    <step id="close-profile" action="tap" semantics-id="dialog.cancel" platforms="headless" />
+    <step id="hover-other-message" action="hover" semantics-id="chat.message-bubble" value="body number 2" platforms="headless" />
+    <step id="tap-hover-reply" action="tap" semantics-id="chat.hover-reply" platforms="headless" />
+    <step id="expect-reply-strip" action="expect-present" semantics-id="chat.reply-cancel" platforms="headless" />
+  </scenario>
+
   <scenario id="link-unknown-room">
     <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
     <step id="enter-room" action="enter-text" semantics-id="chat.chat-composer-field" value="matrix:roomid/gone:localhost" platforms="headless" />

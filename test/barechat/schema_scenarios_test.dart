@@ -74,6 +74,7 @@ import 'package:barechat/config/routes.dart';
 import 'package:barechat/config/setting_keys.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -2785,6 +2786,8 @@ final Map<String, Fixture> fixtures = {
   // addresses of chats and users sent as messages and tapped
   'link-answers': _chatListToRoomFixture(),
   'link-unknown-room': _chatListToRoomFixture(),
+  // what appears by a message under the mouse, and a link clicked beside it
+  'hover-actions': _chatListToRoomFixture(),
   // the open room gets a message from the other side with the next sync answer
   'receive-message': _chatListToRoomFixture(canEmit: true),
   // long-press a bubble, pick a quick reaction: the backend records it, the chip shows
@@ -3337,6 +3340,25 @@ void _expectMedia(WidgetTester tester, Step s, Map<String, String> english) {
   }
 }
 
+/// The mouse of the running scenario, once a step hovered: it rests where it
+/// was last put, and the taps after that are its clicks.
+TestGesture? _mouse;
+
+Future<void> _tap(WidgetTester tester, Finder target) async {
+  final mouse = _mouse;
+  if (mouse == null) {
+    await tester.tap(target);
+    return;
+  }
+  final at = tester.getCenter(target);
+  await mouse.moveTo(at);
+  await tester.pumpAndSettle();
+  await mouse.down(at);
+  await mouse.up();
+  // the bubble waits out a second click before the first one counts
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
 /// Runs one step; any failure is reported with the step id.
 Future<void> runStep(
   WidgetTester tester,
@@ -3363,7 +3385,19 @@ Future<void> runStep(
         // a long menu or dialog may extend past the viewport
         await tester.ensureVisible(_target(s, sid!));
         await tester.pump();
-        await tester.tap(_target(s, sid!));
+        await _tap(tester, _target(s, sid!));
+        await afterTap(tester);
+      case 'hover':
+        await tester.ensureVisible(_target(s, sid!));
+        await tester.pump();
+        var mouse = _mouse;
+        if (mouse == null) {
+          mouse = _mouse = await tester.createGesture(
+            kind: PointerDeviceKind.mouse,
+          );
+          await mouse.addPointer(location: Offset.zero);
+        }
+        await mouse.moveTo(tester.getCenter(_target(s, sid)));
         await afterTap(tester);
       case 'long-press':
         _longPress(tester, s, _target(s, sid!));
@@ -3447,7 +3481,7 @@ Future<void> runStep(
         expect(target, findsOneWidget);
         await tester.ensureVisible(target);
         await tester.pump();
-        await tester.tap(target);
+        await _tap(tester, target);
         await afterTap(tester);
       case 'restart-app':
         final again = restart;
@@ -3710,6 +3744,8 @@ void main() {
         await (web == null ? run() : http.runWithClient(run, web));
       } finally {
         FlutterError.onError = onError;
+        await _mouse?.removePointer();
+        _mouse = null;
         fixture.finish?.call();
         handle.dispose();
       }

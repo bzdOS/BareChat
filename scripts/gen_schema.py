@@ -468,6 +468,11 @@ def generate_headless(xml):
             elif act == "long-press" and driver_only:
                 if sid not in finder:
                     raise SystemExit("step %s: no widget has semantics id %s" % (st.get("id"), sid))
+            elif act == "hover" and driver_only:
+                # hover: a mouse pointer comes to rest on the widget and stays there until the
+                # next hover; a tap after it is a click of that mouse
+                if sid not in finder:
+                    raise SystemExit("step %s: no widget has semantics id %s" % (st.get("id"), sid))
             elif act in ("expect-absent", "backend-emit") and driver_only:
                 # run by the generic widget test only; no generated Dart for them
                 if act == "backend-emit" and st.get("value") is None:

@@ -267,6 +267,14 @@ class GenSchemaTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.headless('<scenario id="reaction"><step id="a" action="long-press" semantics-id="login.nope" platforms="headless"/></scenario>')
 
+    def test_headless_hover_is_driver_only(self):
+        hover = '<step id="a" action="hover" semantics-id="login.homeserver" platforms="headless"/>'
+        self.assertEqual(self.headless('<scenario id="hover-actions">%s</scenario>' % hover), {})
+        with self.assertRaises(SystemExit):
+            self.headless('<scenario id="login">%s</scenario>' % hover)
+        with self.assertRaises(SystemExit):
+            self.headless('<scenario id="hover-actions"><step id="a" action="hover" semantics-id="login.nope" platforms="headless"/></scenario>')
+
     # Step ids that no schema widget or lib widget carries yet; the step is
     # UNWIRED on purpose. Remove the entry when the widget gets defined.
     KNOWN_UNDEFINED_IDS = set()
