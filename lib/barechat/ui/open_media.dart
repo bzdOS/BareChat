@@ -5,6 +5,8 @@
 library;
 
 import 'package:barechat/barechat/features/open_external.dart';
+import 'package:barechat/barechat/features/safe_file_name.dart';
+import 'package:barechat/barechat/ui/snack_instead.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 
@@ -33,8 +35,11 @@ Future<void> openMediaOrSay(
   final l10n = Localizations.of<L10n>(context, L10n);
   final result = await openEventMedia(eventId, content, name: name);
   if (messenger == null || !messenger.mounted) return;
-  void say(String text, [SnackBarAction? action]) =>
-      messenger.showSnackBar(SnackBar(content: Text(text), action: action));
+  void say(String text, {Widget? content, SnackBarAction? action}) =>
+      showInstead(
+        messenger,
+        SnackBar(content: content ?? Text(text), action: action),
+      );
   switch (result) {
     case MediaOpening.opened:
       break;
@@ -45,10 +50,22 @@ Future<void> openMediaOrSay(
         l10n?.noAppAvailableToOpenFile ?? 'No app available to open this file',
       );
     case MediaOpening.notOpenable:
+      final refusal =
+          l10n?.chatViewFileTypeNotOpened ??
+          "This kind of file isn't opened from the chat. You can save it.";
+      // the name it would be saved under, one line as in the bubble
+      final file = safeFileName(sentFileName(content, name) ?? '');
       say(
-        l10n?.chatViewFileTypeNotOpened ??
-            "This kind of file isn't opened from the chat. You can save it.",
-        SnackBarAction(
+        refusal,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(file, maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(refusal),
+          ],
+        ),
+        action: SnackBarAction(
           label: l10n?.saveFile ?? 'Save file',
           onPressed: () async {
             try {

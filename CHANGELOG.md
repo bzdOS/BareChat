@@ -139,6 +139,8 @@ AI chats and reminders, and fixes for people with more than one account.
 
 ### Fixed
 
+- "Save file" in the notice about a file that is not opened could save the file
+  refused before the one just tapped. The notice now names its file.
 - On Windows and Linux a link to a chat, or back from a browser sign-in, opens
   BareChat when it is closed; before, it quit at once.
 - Videos, video notes, voice and audio messages sent without encryption play on

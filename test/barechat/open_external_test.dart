@@ -380,6 +380,37 @@ void main() {
     expect(launcher.opened, isEmpty);
   });
 
+  testWidgets('a second refusal takes the place of the first: "Save" saves '
+      'the file it names', (tester) async {
+    Widget button(String name) => Builder(
+      builder: (context) => TextButton(
+        key: Key(name),
+        onPressed: () => openMediaOrSay(context, '\$$name', {
+          'url': 'mxc://s.example/$name',
+        }, name: name),
+        child: const SizedBox(width: 40, height: 40),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(
+          body: Column(children: [button('a.apk'), button('b.apk')]),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('a.apk')));
+    await frames(tester);
+    await tester.tap(find.byKey(const Key('b.apk')));
+    await frames(tester);
+    await tester.tap(find.byType(SnackBarAction));
+    await frames(tester);
+    expect(File('${backend.temporary}/b.apk').existsSync(), isTrue);
+    expect(File('${backend.temporary}/a.apk').existsSync(), isFalse);
+  });
+
   testWidgets('a download that failed is said', (tester) async {
     backend.failure = 'gone';
     await tester.pumpWidget(

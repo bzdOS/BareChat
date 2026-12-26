@@ -37,6 +37,7 @@ import 'package:barechat/barechat/ui/widgets/chat_list_item.dart';
 import 'package:barechat/barechat/ui/widgets/dialogs.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/utils/platform_infos.dart';
+import 'package:barechat/barechat/ui/snack_instead.dart';
 import 'package:flutter/material.dart';
 // ScrollCacheExtent lives in rendering and is the non-deprecated spelling of
 // the cache extent this row needs; see the comment in _filterChips.
@@ -1489,7 +1490,8 @@ class BCChatListController extends BCChatListState
     if (!mounted || roomId is! String) return;
     final room = rooms.where((r) => r.id == roomId).firstOrNull;
     if (room == null) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    showInstead(
+      ScaffoldMessenger.of(context),
       SnackBar(
         content: Text(
           inAppNotificationText(

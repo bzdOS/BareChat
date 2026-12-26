@@ -71,6 +71,7 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:barechat/barechat/features/outgoing_media.dart';
+import 'package:barechat/barechat/ui/snack_instead.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -4915,7 +4916,8 @@ class BCChatViewController extends BCChatViewState
       return;
     }
     if (mounted && translated != null && translated != text) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      showInstead(
+        ScaffoldMessenger.of(context),
         SnackBar(
           duration: const Duration(seconds: 5),
           content: Text(translated),
