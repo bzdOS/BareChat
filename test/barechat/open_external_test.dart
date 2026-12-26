@@ -46,6 +46,16 @@ class _Launcher extends UrlLauncherPlatform {
   }
 }
 
+/// Decrypts, as the core does, into a file named after no one and with no
+/// extension.
+class _Decrypting extends FakeMediaDownload {
+  @override
+  Future<String?> decryptMedia(String jobId, String fileJson) async {
+    final file = File('$temporary/0a1b2c')..writeAsStringSync('<html></html>');
+    return file.path;
+  }
+}
+
 const _hostile = [
   'file://host/share/x.exe',
   'file:///data/data/app/files/s',
@@ -120,7 +130,7 @@ void main() {
   test('media is fetched by mxc and the local file is opened', () async {
     for (final url in [..._hostile, 'https://a.example/x.png']) {
       expect(
-        await openEventMedia('\$e', {'url': url}),
+        await openEventMedia('\$e', {'url': url}, name: 'a.pdf'),
         MediaOpening.notFetched,
         reason: url,
       );
@@ -232,6 +242,40 @@ void main() {
       ),
       'video.mp4',
     );
+  });
+
+  test('an encrypted attachment is opened under its checked name', () async {
+    backend = _Decrypting();
+    final content = {
+      'file': {'url': 'mxc://s.example/enc'},
+      'info': {'mimetype': 'image/png'},
+    };
+    for (final (sent, opened) in [
+      ('photo.png', 'photo.png'),
+      ('photo', 'photo.png'),
+    ]) {
+      launcher.opened.clear();
+      expect(
+        await openEventMedia('\$e', content, name: sent),
+        MediaOpening.opened,
+      );
+      expect(launcher.opened.single, endsWith('/$opened'), reason: sent);
+      final copy = File.fromUri(Uri.parse(launcher.opened.single));
+      expect(copy.readAsStringSync(), '<html></html>');
+      expect(copy.parent.parent.path, contains('/bc_open-'));
+    }
+    final copy = File.fromUri(Uri.parse(launcher.opened.single));
+    await TempCleanup.forgetOpened();
+    expect(copy.existsSync(), isFalse);
+  });
+
+  test('a name with no extension and no media type is not opened', () async {
+    expect(
+      await openEventMedia('\$e', {'url': 'mxc://s.example/x'}, name: 'notes'),
+      MediaOpening.notOpenable,
+    );
+    expect(isOpenableName('notes'), isFalse);
+    expect(backend.asked, isEmpty);
   });
 
   test('a file the system could run is not opened or fetched', () async {

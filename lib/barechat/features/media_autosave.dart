@@ -112,46 +112,22 @@ class MediaAutoSave {
     return null;
   }
 
-  /// A safe file name: the one the message gave ([sentFileName]) when it carries
-  /// an extension, else one with an extension after the mimetype.
-  static String fileName(BCEvent ev, AutoSaveKind kind) {
+  /// The name to save under: the one the message gave ([sentFileName]) made
+  /// safe, ending as a file of its kind does ([unaskedMediaName]). Null when
+  /// neither the name nor the type says it is one: it is not saved.
+  static String? fileName(BCEvent ev, AutoSaveKind kind) {
     final sent = sentFileName(ev.content, ev.body, msgtype: ev.messageType);
-    final clean = safeFileName(
+    var clean = safeFileName(
       sent ?? '',
       fallback: '',
     ).replaceAll(RegExp(r'^\.+'), '');
-    if (RegExp(r'\.[A-Za-z0-9]{2,5}$').hasMatch(clean)) return clean;
+    if (clean.isEmpty) {
+      final id = ev.id.replaceAll(RegExp(r'[^A-Za-z0-9]'), '');
+      clean = 'BareChat_${id.length > 12 ? id.substring(1, 13) : id}';
+    }
     final info = ev.content?['info'];
     final mime = info is Map ? info['mimetype']?.toString() : null;
-    final ext =
-        _extForMime(mime) ?? (kind == AutoSaveKind.image ? 'jpg' : 'mp4');
-    final id = ev.id.replaceAll(RegExp(r'[^A-Za-z0-9]'), '');
-    final stem = clean.isNotEmpty
-        ? clean
-        : 'BareChat_${id.length > 12 ? id.substring(1, 13) : id}';
-    return '$stem.$ext';
-  }
-
-  static String? _extForMime(String? mime) {
-    switch (mime?.toLowerCase()) {
-      case 'image/jpeg':
-        return 'jpg';
-      case 'image/png':
-        return 'png';
-      case 'image/gif':
-        return 'gif';
-      case 'image/webp':
-        return 'webp';
-      case 'image/heic':
-        return 'heic';
-      case 'video/mp4':
-        return 'mp4';
-      case 'video/quicktime':
-        return 'mov';
-      case 'video/webm':
-        return 'webm';
-    }
-    return null;
+    return unaskedMediaName(clean, kind.name, mime);
   }
 
   /// Saves what qualifies among [events] of [roomId]; returns how many were
@@ -183,6 +159,7 @@ class MediaAutoSave {
             s is! AutoSaveAccess || await (s as AutoSaveAccess).hasAccess();
         if (!access) continue;
         final name = fileName(ev, kind);
+        if (name == null) continue;
         final path = await _fetcher(roomId, ev, name);
         if (path == null) continue;
         bool ok;

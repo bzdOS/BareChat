@@ -18,6 +18,10 @@ AI chats and reminders, and fixes for people with more than one account.
 
 ### Security
 
+- A call starts only from a button in the app.
+- Media saved automatically gets an extension of its kind.
+- An encrypted attachment is opened under its checked name.
+- Translating a message asks first and names the server its text goes to.
 - A picture in someone else's message or invitation could reveal your sign-in to
   another server.
 - A link or an attachment in a message could open something other than a web

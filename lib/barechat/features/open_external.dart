@@ -62,7 +62,7 @@ enum MediaOpening { opened, notFetched, noProgram, notOpenable }
 Future<String?> _localCopy(
   String eventId,
   Map<String, dynamic>? content,
-  String? name,
+  String name,
 ) async {
   try {
     final file = content?['file'];
@@ -73,10 +73,7 @@ Future<String?> _localCopy(
         file.cast<String, dynamic>(),
       );
     }
-    return await _fetched(
-      content?['url']?.toString() ?? '',
-      safeFileName(sentFileName(content, name) ?? ''),
-    );
+    return await _fetched(content?['url']?.toString() ?? '', name);
   } catch (_) {
     return null;
   }
@@ -89,11 +86,23 @@ Future<MediaOpening> openEventMedia(
   Map<String, dynamic>? content, {
   String? name,
 }) async {
-  if (!isOpenableName(safeFileName(sentFileName(content, name) ?? ''))) {
-    return MediaOpening.notOpenable;
-  }
-  final path = await _localCopy(eventId, content, name);
+  final info = content?['info'];
+  final opening = openingName(
+    sentFileName(content, name) ?? '',
+    info is Map ? info['mimetype']?.toString() : null,
+  );
+  if (opening == null) return MediaOpening.notOpenable;
+  var path = await _localCopy(eventId, content, opening);
   if (path == null) return MediaOpening.notFetched;
+  // the core's decrypted copy has no extension: the system would go by the
+  // contents and not by the name that was checked
+  if (content?['file'] is Map) {
+    try {
+      path = await _named(path, opening);
+    } on FileSystemException {
+      return MediaOpening.notFetched;
+    }
+  }
   return await _openFile(path) ? MediaOpening.opened : MediaOpening.noProgram;
 }
 
@@ -105,7 +114,11 @@ Future<String> saveEventMedia(
   String? name,
   String extensionHint = '',
 }) async {
-  final path = await _localCopy(eventId, content, name);
+  final path = await _localCopy(
+    eventId,
+    content,
+    safeFileName(sentFileName(content, name) ?? ''),
+  );
   if (path == null) throw const FileSystemException('download failed');
   return saveLocalFileToDisk(
     path,
@@ -126,19 +139,37 @@ Future<bool> _openFile(String path) async {
   return openOutside(Uri.file(path));
 }
 
-/// What this run has already downloaded, by address and name.
+/// What this run has already downloaded or copied, by source and name.
 final Map<String, String> _have = {};
+
+/// The copy made under [key] earlier in this run, while it is still there.
+String? _kept(String key, Directory root) {
+  final known = _have[key];
+  return known != null &&
+          known.startsWith('${root.path}/') &&
+          File(known).existsSync()
+      ? known
+      : null;
+}
+
+/// [source] under [name] among the files handed to other programs, which go
+/// with the run.
+Future<String> _named(String source, String name) async {
+  final root = await TempCleanup.openedDir(await AppDirs.temporary());
+  final key = '$source $name';
+  final known = _kept(key, root);
+  if (known != null) return known;
+  final dest = '${(await root.createTemp('m')).path}/$name';
+  await File(source).copy(dest);
+  return _have[key] = dest;
+}
 
 Future<String?> _fetched(String mxc, String name) async {
   final checked = resolveMxcUrl(mxc, homeserver: 'https://x', userId: null);
   if (checked.isEmpty) return null;
   final root = await TempCleanup.openedDir(await AppDirs.temporary());
-  final known = _have['$mxc $name'];
-  if (known != null &&
-      known.startsWith('${root.path}/') &&
-      File(known).existsSync()) {
-    return known;
-  }
+  final known = _kept('$mxc $name', root);
+  if (known != null) return known;
   final dest = '${(await root.createTemp('m')).path}/$name';
   final answer = await BareChatBackend().downloadMedia({
     'mxc': mxc,

@@ -102,4 +102,37 @@ void main() {
       await expectLater(translator.translate('Hello'), throwsA(anything));
     });
   });
+
+  test('nothing is sent without a yes, which lasts for its chat', () async {
+    final sent = <Object?>[];
+    final asked = <String>[];
+    final translator = Translator(
+      apiUrl: 'https://t.example/translate',
+      fetch: (request) async {
+        sent.add((request['body'] as Map)['q']);
+        return {
+          'ok': true,
+          'status': 200,
+          'body': {'translatedText': 'done'},
+        };
+      },
+    );
+    Future<String?> translate(String chat, bool answer) =>
+        translator.translateAsked(
+          'secret',
+          chat: chat,
+          ask: (host) async {
+            asked.add(host);
+            return answer;
+          },
+        );
+
+    expect(await translate('@me|!a', false), isNull);
+    expect(sent, isEmpty);
+    expect(await translate('@me|!a', true), 'done');
+    expect(await translate('@me|!a', false), 'done', reason: 'agreed to');
+    expect(await translate('@me|!b', false), isNull, reason: 'another chat');
+    expect(sent, ['secret', 'secret']);
+    expect(asked, ['t.example', 't.example', 't.example']);
+  });
 }

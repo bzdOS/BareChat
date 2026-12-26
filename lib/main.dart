@@ -503,7 +503,7 @@ Future<void> _start(List<String> args) async {
       try {
         App.router.push(
           roomLocation(call.roomId, suffix: '/call'),
-          extra: {'incoming': true, 'callId': call.callId, 'video': call.video},
+          extra: CallFromApp.incoming(callId: call.callId, video: call.video),
         );
       } catch (_) {}
     });

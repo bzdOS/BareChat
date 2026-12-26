@@ -3,7 +3,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:barechat/barechat/features/deep_links.dart';
+import 'package:barechat/barechat/ui/room_location.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/app/restore_log.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
@@ -87,23 +87,14 @@ String? routeQueryValue(GoRouterState state, String key) {
   return Uri.splitQueryString(tail)[key];
 }
 
-/// purpose: true for a location that is a foreign-scheme uri (content:, file:,
-/// or any scheme the app does not take as a deep link). Flutter's Android
-/// embedding hands an intent's DATA uri to the router as a deep link, so a
-/// share/view from another app would otherwise replace the screen with the
-/// router's "Page Not Found". Schemes the app handles (none, http(s) such as
-/// matrix.to, matrix:, im.barechat:) and `/bc/...` paths are not foreign.
-bool isForeignUriLocation(Uri uri) {
-  const handled = {'', 'http', 'https', 'matrix', 'im.barechat'};
-  return !handled.contains(uri.scheme.toLowerCase());
-}
+/// purpose: true for a location no one inside the app asked for: it has a
+/// scheme or a host. Flutter's Android embedding hands an intent's DATA uri to
+/// the router as a deep link, whoever sent it. The app's own locations are
+/// paths; the links it takes (matrix.to, matrix:, im.barechat:) are read by
+/// [DeepLinkHandler], which gets only a room and an event out of them.
+bool isForeignUriLocation(Uri uri) => uri.hasScheme || uri.hasAuthority;
 
-/// A foreign uri, or a link into the app: [DeepLinkHandler] reads that one, and
-/// the router would log it and show it as a page it cannot find.
-bool _notForRouter(Uri uri) =>
-    isForeignUriLocation(uri) || isAppLink(uri.toString());
-
-/// purpose: keeps a foreign-uri push (content:/file:) from reaching the
+/// purpose: keeps a foreign-uri push from reaching the
 /// router on a WARM app. The share page is pushed imperatively with its files
 /// only in `extra`; a later pushRouteInformation for the intent's data uri
 /// would otherwise rebuild the stack from a string and lose them. Register it
@@ -112,7 +103,7 @@ bool _notForRouter(Uri uri) =>
 class ForeignUriPushObserver with WidgetsBindingObserver {
   @override
   Future<bool> didPushRouteInformation(RouteInformation routeInformation) {
-    if (!_notForRouter(routeInformation.uri)) return Future.value(false);
+    if (!isForeignUriLocation(routeInformation.uri)) return Future.value(false);
     debugPrint(
       'router: consumed foreign uri push ${routeInformation.uri.scheme}:',
     );
@@ -126,7 +117,7 @@ class ForeignUriPushObserver with WidgetsBindingObserver {
 /// other location (including unknown /bc/... paths) is left alone (null), so
 /// it matches or shows the error page exactly as before.
 String? ignoreForeignUriRedirect(Uri target, String? currentLocation) {
-  if (!_notForRouter(target)) return null;
+  if (!isForeignUriLocation(target)) return null;
   debugPrint('router: ignoring foreign uri location ${target.scheme}:');
   return currentLocation ?? '/';
 }
@@ -155,6 +146,20 @@ String startupRoute(bool isLoggedIn, {bool localMode = false}) {
   restoreLog(restoreSignInShownLine);
   return '/bc/login';
 }
+
+/// purpose: the one way to declare a route whose page DOES something when it
+/// opens. Only code of the app can hand it an [A] as `extra`; reached any other
+/// way, the location goes to [otherwise] and nothing is done.
+GoRoute inAppActionRoute<A extends Object>({
+  required String path,
+  required String Function(GoRouterState state) otherwise,
+  required Widget Function(GoRouterState state, A asked) page,
+}) => GoRoute(
+  path: path,
+  redirect: (context, state) => state.extra is A ? null : otherwise(state),
+  pageBuilder: (context, state) =>
+      MaterialPage(child: page(state, state.extra! as A)),
+);
 
 abstract class AppRoutes {
   AppRoutes();
@@ -275,41 +280,22 @@ abstract class AppRoutes {
                 ),
               ),
             ),
-            GoRoute(
+            // Opening this page rings the room, so it takes a press or the
+            // app's own ringing; anything else gets the room.
+            inAppActionRoute<CallFromApp>(
               path: 'call',
-              pageBuilder: (context, state) {
-                final roomId = roomIdFromRoute(state);
-                // CallUseCase is an app-wide singleton (see its own doc
-                // comment) — every call site below resolves to the same
-                // instance regardless of what's passed here, but the
-                // `extra` shape below is still how REQ-CALL-002's incoming-
-                // call handler (wired in main.dart) tells this route it's
-                // opening for an *incoming* call: it must reuse the real
-                // call id from the `m.call.invite` (so answerCall()/
-                // declineCall() reference the right call), not a freshly
-                // minted one, and it knows from the invite's own content
-                // whether it's audio or video (no `?video=` query param on
-                // that path).
-                final extra = state.extra;
-                final extraMap = extra is Map
-                    ? extra
-                    : const <String, dynamic>{};
-                final incoming = extraMap['incoming'] == true;
-                final video = incoming
-                    ? extraMap['video'] == true
-                    : state.uri.queryParameters['video'] == 'true';
-                final callId =
-                    extraMap['callId'] as String? ??
-                    'call_${DateTime.now().millisecondsSinceEpoch}';
-                final useCase = CallUseCase(BareChatBackend().backend);
-                return MaterialPage(
-                  child: BCCallScreen(
-                    roomId: roomId,
-                    callId: callId,
-                    incoming: incoming,
-                    video: video,
-                    callUseCase: useCase,
-                  ),
+              otherwise: (state) => roomLocation(roomIdFromRoute(state)),
+              page: (state, call) {
+                final callId = call.callId;
+                return BCCallScreen(
+                  roomId: roomIdFromRoute(state),
+                  callId:
+                      callId ?? 'call_${DateTime.now().millisecondsSinceEpoch}',
+                  incoming: callId != null,
+                  video: callId != null
+                      ? call.video
+                      : state.uri.queryParameters['video'] == 'true',
+                  callUseCase: CallUseCase(BareChatBackend().backend),
                 );
               },
             ),

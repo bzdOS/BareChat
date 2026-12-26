@@ -31,7 +31,6 @@ import 'package:barechat/barechat/backend/rust_sdk_backend.dart'
     show RustSdkBackend;
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/scheduled_send_usecase.dart';
-import 'package:barechat/barechat/domain/call_usecase.dart';
 import 'package:barechat/barechat/domain/location_beacon_usecase.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -616,11 +615,9 @@ abstract class BCChatViewState extends State<BCChatView>
   // cases are now built on first use instead of at construction, and [build]
   // returns a plain placeholder while there is no backend to build them from.
   VoiceUseCase? _voiceCase;
-  CallUseCase? _callBackend;
 
   VoiceUseCase get _voice => _voiceCase ??=
       widget.voiceFactory?.call(_liveBackend()) ?? VoiceUseCase(_liveBackend());
-  CallUseCase get _callUseCase => _callBackend ??= CallUseCase(_liveBackend());
 
   /// The backend this room talks to, or a plain "the session is gone"
   /// placeholder — never a null-check crash. Only reached once [build] has
@@ -3804,7 +3801,7 @@ class BCChatViewController extends BCChatViewState
       video
           ? roomLocation(widget.roomId, suffix: '/call?video=true')
           : roomLocation(widget.roomId, suffix: '/call'),
-      extra: _callUseCase,
+      extra: const CallFromApp.start(),
     );
   }
 
@@ -4873,9 +4870,20 @@ class BCChatViewController extends BCChatViewState
     final translator = Translator(
       fetch: backend is RustSdkBackend ? backend.agentHttp : null,
     );
-    String translated;
+    String? translated;
     try {
-      translated = await translator.translate(text);
+      translated = await translator.translateAsked(
+        text,
+        chat: '${b.userId}|${widget.roomId}',
+        ask: (host) async =>
+            mounted &&
+            await confirmDialog(
+              context,
+              title: L10n.of(context).chatViewTranslateAction,
+              message: L10n.of(context).chatViewTranslateDisclosure(host),
+              confirmLabel: L10n.of(context).chatViewTranslateAction,
+            ),
+      );
     } catch (e) {
       // Translator.translate() used to swallow every failure and return
       // `text` unchanged, which this method then read as "already in the
@@ -4886,7 +4894,7 @@ class BCChatViewController extends BCChatViewState
         showError(e, label: L10n.of(context).chatViewTranslateFailedMessage);
       return;
     }
-    if (mounted && translated != text) {
+    if (mounted && translated != null && translated != text) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           duration: const Duration(seconds: 5),

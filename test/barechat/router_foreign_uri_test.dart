@@ -47,12 +47,13 @@ void main() {
     );
     expect(isForeignUriLocation(Uri.parse('file:///sdcard/x.pdf')), isTrue);
     expect(isForeignUriLocation(Uri.parse('/bc/rooms')), isFalse);
-    expect(
-      isForeignUriLocation(Uri.parse('https://matrix.to/#/!r:s')),
-      isFalse,
-    );
-    expect(isForeignUriLocation(Uri.parse('im.barechat://chat/!r:s')), isFalse);
-    expect(isForeignUriLocation(Uri.parse('matrix:roomid/r:s')), isFalse);
+    for (final link in [
+      'https://matrix.to/#/!r:s',
+      'im.barechat://chat/!r:s',
+      'matrix:roomid/r:s',
+    ]) {
+      expect(isForeignUriLocation(Uri.parse(link)), isTrue, reason: link);
+    }
   });
 
   for (final uri in [

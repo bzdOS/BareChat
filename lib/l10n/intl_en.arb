@@ -1524,6 +1524,15 @@
     "chatViewTopicCopied": "Topic copied",
     "chatViewTopicUpdated": "Topic updated",
     "chatViewTranslateAction": "Translate",
+    "chatViewTranslateDisclosure": "The text of the message will be sent to {host}, outside the chat's encryption.",
+    "@chatViewTranslateDisclosure": {
+        "type": "String",
+        "placeholders": {
+            "host": {
+                "type": "String"
+            }
+        }
+    },
     "chatViewTranslateFailedMessage": "Couldn't translate this message",
     "chatViewTryFewerWords": "Try fewer or different words.",
     "chatViewTypeMessageBelowHint": "Type a message below",

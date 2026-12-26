@@ -4,8 +4,11 @@
 
 // START_TRANSLATE
 /// purpose: Message translation via LibreTranslate API (#2603), the HTTP call
-///   made by the native core through an injected [TranslateFetch].
+///   made by the native core through an injected [TranslateFetch]. A message's
+///   text goes to the server only after a yes ([Translator.translateAsked]).
 // END_TRANSLATE
+
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 /// purpose: The one-request transport under [Translator]: it takes the
 ///   request JSON of the core's `barechat_agent_http_start` (`method`, `url`,
@@ -30,6 +33,29 @@ class Translator {
     TranslateFetch? fetch,
   }) : _fetch = fetch;
 
+  /// The chats whose text the user agreed to send, and to which server; kept
+  /// until the app ends and no longer.
+  static final Set<String> _agreed = {};
+
+  /// The translation of [text], a message of [chat]. The text leaves the chat's
+  /// encryption, so unless that was agreed to for [chat] already, [ask] puts it
+  /// to the user, with the server's name. Null, and nothing sent, on a no.
+  Future<String?> translateAsked(
+    String text, {
+    required String chat,
+    required Future<bool> Function(String host) ask,
+    String to = 'en',
+  }) async {
+    final yes = '$chat|$apiUrl';
+    if (!_agreed.contains(yes)) {
+      if (!await ask(Uri.parse(apiUrl).host)) return null;
+      _agreed.add(yes);
+    }
+    return translate(text, to: to);
+  }
+
+  /// Sends [text] as it is: the app asks first, through [translateAsked].
+  ///
   /// Throws on any failure (non-200 response, network error, malformed
   /// body) instead of silently returning [text] unchanged. That used to be
   /// this method's behavior, and it made a failed translation
@@ -38,6 +64,7 @@ class Translator {
   /// so a failed API call just looked like nothing happened when the user
   /// tapped "Translate". Let the caller tell those two cases apart and
   /// report a real failure instead of staying silent.
+  @visibleForTesting
   Future<String> translate(String text, {String to = 'en'}) async {
     final fetch = _fetch;
     if (fetch == null) {

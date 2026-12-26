@@ -10,7 +10,9 @@ final RegExp _reserved = RegExp(
 
 /// Marks that change the direction text is shown in: with one of them a name
 /// ending in `exe` reads as a picture's.
-final RegExp _direction = RegExp(r'[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]');
+final RegExp _direction = RegExp(
+  r'[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]',
+);
 
 const int _maxNameBytes = 255;
 
@@ -60,12 +62,17 @@ const Set<String> _openable = {
   'zip', '7z', 'rar', 'tar', 'gz',
 };
 
-/// Whether opening a file called [name] can only show or play it: it has no
-/// extension, or one of the types above.
-bool isOpenableName(String name) {
+/// The extension of [name], lower case; null when it has none.
+String? _extensionOf(String name) {
   final dot = name.lastIndexOf('.');
-  return dot < 0 || _openable.contains(name.substring(dot + 1).toLowerCase());
+  return dot < 0 || dot == name.length - 1
+      ? null
+      : name.substring(dot + 1).toLowerCase();
 }
+
+/// Whether opening a file called [name] can only show or play it: its extension
+/// is one of the types above. Without one the system would go by the contents.
+bool isOpenableName(String name) => _openable.contains(_extensionOf(name));
 
 const Map<String, String> _mediaKinds = {
   'm.image': 'image',
@@ -130,7 +137,38 @@ String? sentFileName(
   }
   final info = content?['info'];
   final type = info is Map ? info['mimetype']?.toString() : null;
-  final extension =
-      _mediaExtensions[type?.split(';').first.trim().toLowerCase()];
+  final extension = _mediaExtension(type);
   return extension == null ? kind : '$kind.$extension';
+}
+
+String? _mediaExtension(String? mimeType) =>
+    _mediaExtensions[mimeType?.split(';').first.trim().toLowerCase()];
+
+/// The name under which a message's media is opened: the one it was sent with,
+/// made safe, with the extension of its type when it has none. Null when that
+/// is not a name the system only shows or plays.
+String? openingName(String sent, String? mimeType) {
+  var name = safeFileName(sent);
+  if (_extensionOf(name) == null) {
+    final extension = _mediaExtension(mimeType);
+    if (extension == null) return null;
+    name = safeFileName('$name.$extension');
+  }
+  return isOpenableName(name) ? name : null;
+}
+
+/// The name under which media of [kind] (`image`, `video`, `audio`) is saved
+/// without the user being asked: [name] when it ends as a file of that kind
+/// does, else [name] with the extension of its type in place of its own. Null
+/// when neither says it is one.
+String? unaskedMediaName(String name, String kind, String? mimeType) {
+  final extensions = _kindExtensions[kind]!;
+  if (extensions.contains(_extensionOf(name))) return name;
+  final extension = _mediaExtension(mimeType);
+  if (extension == null || !extensions.contains(extension)) return null;
+  final stem = name.replaceFirst(
+    RegExp(r'\.(?![0-9]+$)[A-Za-z0-9_-]{1,16}$'),
+    '',
+  );
+  return safeFileName('$stem.$extension');
 }

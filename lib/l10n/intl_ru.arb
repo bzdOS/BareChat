@@ -1035,6 +1035,7 @@
     "chatViewTopicCopied": "Тема скопирована",
     "chatViewTopicUpdated": "Тема обновлена",
     "chatViewTranslateAction": "Перевести",
+    "chatViewTranslateDisclosure": "Текст сообщения уйдёт на {host}, вне шифрования чата.",
     "chatViewTranslateFailedMessage": "Не удалось перевести это сообщение",
     "chatViewTryFewerWords": "Попробуйте использовать меньше слов или другие слова.",
     "chatViewTypeMessageBelowHint": "Введите сообщение ниже",

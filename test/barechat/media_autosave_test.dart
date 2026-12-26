@@ -148,6 +148,33 @@ void main() {
     expect(MediaAutoSave.fileName(noExt, AutoSaveKind.image), 'image.png');
   });
 
+  test('a file saved unasked ends as a file of its kind does', () {
+    String? named(String name, String? type, [AutoSaveKind? kind]) =>
+        MediaAutoSave.fileName(
+          BCEvent(
+            r'$abcdefghijklmnop',
+            body: 'see this',
+            messageType: kind == AutoSaveKind.video ? 'm.video' : 'm.image',
+            eventType: 'm.room.message',
+            content: {
+              'filename': name,
+              'info': {'mimetype': ?type},
+            },
+          ),
+          kind ?? AutoSaveKind.image,
+        );
+    for (final sent in ['a.exe', 'a.desktop', 'a.lnk', 'a.AppImage', 'a']) {
+      expect(named(sent, 'image/png'), 'a.png', reason: sent);
+      expect(named(sent, 'application/x-msdownload'), isNull, reason: sent);
+      expect(named(sent, null), isNull, reason: sent);
+    }
+    expect(named('a.mp4', 'image/png'), 'a.png');
+    expect(named('a.png', 'video/mp4', AutoSaveKind.video), 'a.mp4');
+    expect(named('a.exe', 'image/png', AutoSaveKind.video), isNull);
+    expect(named('фото 2026.01.02', 'image/jpeg'), 'фото 2026.01.02.jpg');
+    expect(named('A.JPG', null), 'A.JPG');
+  });
+
   test(
     'desktop sink copies into a BareChat subfolder, never overwriting',
     () async {
