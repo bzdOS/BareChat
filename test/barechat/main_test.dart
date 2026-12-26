@@ -69,4 +69,36 @@ void main() {
     // ran, on every single background wake.
     expect(await cliArgsResult(const [kUnifiedPushBackgroundArg]), isNull);
   });
+
+  test('one argument that is a link into the app starts it normally', () async {
+    for (final link in const [
+      'im.barechat://login-callback?state=s&loginToken=t',
+      'im.barechat://chat/!room:example.org',
+      'matrix:u/alice:example.org',
+    ]) {
+      expect(
+        await cliArgsResult([link]),
+        isNull,
+        reason: link.split('?').first,
+      );
+    }
+  });
+
+  test('a link with anything else, or of another kind, is a usage error that '
+      'does not repeat it', () async {
+    const secret = 'im.barechat://login-callback?loginToken=keep-me';
+    for (final args in const [
+      [secret, '--bogus'],
+      [secret, 'matrix:u/alice:example.org'],
+      ['https://matrix.to/#/@alice:example.org'],
+      ['mailto:alice@example.org'],
+      ['matrix:u/alice:example.org with words'],
+      ['--link=matrix:u/alice:example.org'],
+    ]) {
+      expect(await cliArgsResult(args), (
+        64,
+        kCliUsage,
+      ), reason: '${args.length}');
+    }
+  });
 }

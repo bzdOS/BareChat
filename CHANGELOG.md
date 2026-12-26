@@ -139,6 +139,8 @@ AI chats and reminders, and fixes for people with more than one account.
 
 ### Fixed
 
+- On Windows and Linux a link to a chat, or back from a browser sign-in, opens
+  BareChat when it is closed; before, it quit at once.
 - Videos, video notes, voice and audio messages sent without encryption play on
   servers that ask for sign-in to fetch media. The "Copy … URL" actions and
   Markdown and quote copies now give a link to the message.

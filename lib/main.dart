@@ -123,8 +123,14 @@ Future<(int, String)?> cliArgsResult(List<String> args) async {
     // `onNewEndpoint` have a chance to fire in that engine instance.
     return null;
   }
+  if (args.length == 1 && isAppLink(args.single)) {
+    // The system starts a closed app with the link it was asked to open
+    // (Windows, Linux); [DeepLinkHandler] takes it from there. The answer to
+    // a sign-in carries its key: the argument is never printed.
+    return null;
+  }
   if (args.isNotEmpty) {
-    // No other command-line argument is recognized today — print usage
+    // No other command-line argument is recognized — print usage
     // instead of silently falling through to the normal GUI launch
     // unchanged (the exact gap the requirement's own verify text names).
     // 64 is EX_USAGE per BSD sysexits.h, the conventional exit code for
@@ -218,6 +224,7 @@ Future<void> _start(List<String> args) async {
     stdout.writeln(cli.$2);
     exit(cli.$1);
   }
+  DeepLinkHandler.instance.launchedWith(args);
 
   // REQ-MISC-008 (FC #1953/#1514/#716/#720/#755/#766, "[BUG]: Error
   // Widget"): previously there was no app-wide safety net for an uncaught
@@ -358,13 +365,13 @@ Future<void> _start(List<String> args) async {
     launchRoute: PlatformDispatcher.instance.defaultRouteName,
   );
   final initError = await storeSteps([
-      frameDrawn,
-      () => startupStep(
-        () async => AppState().init(dbPath: dbPath),
-        timeout: appInitStepTimeout,
-      ),
-      frameDrawn,
-      () => startupStep(() async => AccountManager().load(docsDir: docs)),
+    frameDrawn,
+    () => startupStep(
+      () async => AppState().init(dbPath: dbPath),
+      timeout: appInitStepTimeout,
+    ),
+    frameDrawn,
+    () => startupStep(() async => AccountManager().load(docsDir: docs)),
   ]);
   if (initError != null) {
     runApp(initError);
@@ -459,9 +466,7 @@ Future<void> _start(List<String> args) async {
   runApp(const App());
   // A store left opening beside the sign-in form that fails ends on the same
   // start-up error screen.
-  unawaited(
-    showStoreFailure(BareChatBackend().storeReady, storeSteps, runApp),
-  );
+  unawaited(showStoreFailure(BareChatBackend().storeReady, storeSteps, runApp));
   // REQ-AUTH-013 (hard logout, no requirement of its own): server-ended session (hard logout) -> same local cleanup as
   // the explicit logout, then the sign-in screen with a short notice.
   // Soft end (core says keep_account): nothing is wiped; the sign-in screen
@@ -681,4 +686,3 @@ Future<void> _pruneMediaCaches() async {
     await TempCleanup.pruneOpened(await AppDirs.temporary());
   } catch (_) {}
 }
-

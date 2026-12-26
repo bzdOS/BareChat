@@ -163,6 +163,32 @@ class DeepLinkHandler {
   bool _isSsoCallback(Uri uri) =>
       uri.scheme == 'im.barechat' && uri.host == 'login-callback';
 
+  Uri? _launchLink;
+
+  /// Takes the command line of the process. On Linux the link a closed app was
+  /// started with is only there: app_links never sees it, and the runner's
+  /// "open" signal goes out before anything listens. The other systems hand it
+  /// over through app_links.
+  void launchedWith(List<String> args) {
+    _launchLink =
+        defaultTargetPlatform == TargetPlatform.linux &&
+            args.length == 1 &&
+            isAppLink(args.single)
+        ? Uri.tryParse(args.single.trim())
+        : null;
+  }
+
+  @visibleForTesting
+  Future<void> debugStop() async {
+    await _sub?.cancel();
+    _sub = null;
+    _gtkNotifier?.dispose();
+    _gtkNotifier = null;
+    _pendingRoomId = null;
+    _pendingEventId = null;
+    _launchLink = null;
+  }
+
   /// Call after the main app (App/GoRouter) is mounted. Honors a room id
   /// captured before login, then keeps listening for new links.
   ///
@@ -195,8 +221,18 @@ class DeepLinkHandler {
     // `g_application_activate()` or `g_application_open()`, never falling
     // through to GIO's default "command-line" signal machinery), so no
     // real capability is lost by superseding it.
+    // The link that started the app comes from the stream and from
+    // getInitialLink alike; whichever is second is dropped. The stream says it
+    // first of all, so the same link clicked again later is followed.
+    String? initial;
+    String? firstStreamed;
+    var streamed = false;
     _sub = _appLinks.uriLinkStream.listen(
       (uri) {
+        final echo = !streamed && '$uri' == initial;
+        if (!streamed) firstStreamed = '$uri';
+        streamed = true;
+        if (echo) return;
         // This is also where a deep link forwarded from a second
         // `barechat.exe` launch (windows/runner/main.cpp's SendAppLink call,
         // via app_links_plugin.dll's WM_COPYDATA handling) surfaces once it
@@ -232,39 +268,25 @@ class DeepLinkHandler {
         });
     }
 
-    if (!_navigating) {
-      _appLinks
-          .getInitialLink()
-          .then((uri) {
-            if (uri != null && _isSsoCallback(uri)) {
-              _deliverSsoCallback(uri);
-              return;
-            }
-            final target = targetFromUri(uri);
-            if (target == null) {
-              if (uri != null && isChatLink(uri)) _unknown?.call();
-              return;
-            }
-            if (!_navigating && _isLoggedIn) {
-              navigate(target.roomId, target.eventId);
-            } else {
-              _pendingRoomId = target.roomId;
-              _pendingEventId = target.eventId;
-            }
-          })
-          .catchError((Object e) {
-            debugPrint('DeepLinkHandler: getInitialLink failed: $e');
-          });
-    }
+    _appLinks
+        .getInitialLink()
+        .then((uri) {
+          if (uri == null || '$uri' == firstStreamed) return;
+          initial = '$uri';
+          _forwardLiveUri(uri, navigate);
+        })
+        .catchError((Object e) {
+          debugPrint('DeepLinkHandler: getInitialLink failed: $e');
+        });
+
+    final launch = _launchLink;
+    _launchLink = null;
+    if (launch != null) _forwardLiveUri(launch, navigate);
   }
 
-  /// Shared by both live-arrival sources (`_appLinks.uriLinkStream` and, on
-  /// Linux, [_gtkNotifier]'s open listener): the app is already running by
-  /// the time either fires, so — unlike `start`'s own
-  /// `_appLinks.getInitialLink()` cold-start branch below — there is no
-  /// "not logged in yet" pending case to handle here; navigate immediately,
-  /// same as this app already did for `uriLinkStream` before the Linux path
-  /// existed.
+  /// Every link from outside ends here: the answer to a sign-in goes to the
+  /// sign-in screen, a link to a chat waits for the login when there is none,
+  /// anything else is followed at once.
   void _forwardLiveUri(
     Uri uri,
     void Function(String roomId, [String? eventId]) navigate,
@@ -279,6 +301,11 @@ class DeepLinkHandler {
         'BARECHAT_DEBUG_OPEN_DART: targetFromUri($uri) = '
         '${target == null ? 'null' : 'roomId=${target.roomId} eventId=${target.eventId}'}',
       );
+    }
+    if (target != null && !_isLoggedIn) {
+      _pendingRoomId = target.roomId;
+      _pendingEventId = target.eventId;
+      return;
     }
     follow(uri);
   }
