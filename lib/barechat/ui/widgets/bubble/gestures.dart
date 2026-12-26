@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'package:barechat/barechat/ui/widgets/bc_hover_float.dart';
 import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatIds;
 // Prefixed: intl exports its own TextDirection, which would otherwise
 // collide with dart:ui/material's TextDirection (already used unqualified
 // throughout this file for RTL/LTR text rendering).
@@ -194,6 +195,7 @@ class _HoverSelectRegionState extends State<HoverSelectRegion> {
           child: Align(
             alignment: AlignmentDirectional.topEnd,
             child: Semantics(
+              identifier: ChatIds.hoverSelect,
               button: true,
               label:
                   l10n?.chatViewSelectMessageTooltip ?? 'Select this message',

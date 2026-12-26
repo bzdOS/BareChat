@@ -10086,6 +10086,7 @@ class HoverReactionBarState extends State<HoverReactionBar> {
             Tooltip(
               message: L10n.of(context).reply,
               child: Semantics(
+                identifier: ChatIds.hoverReply,
                 button: true,
                 label: L10n.of(context).reply,
                 child: InkWell(

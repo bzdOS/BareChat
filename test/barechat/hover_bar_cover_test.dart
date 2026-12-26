@@ -182,7 +182,7 @@ void main() {
       await t.pumpAndSettle();
       // a button of the bar says its name when pointed at
       final reply = L10nEn().reply;
-      await mouse.moveTo(t.getCenter(find.byTooltip(reply)));
+      await mouse.moveTo(t.getCenter(ChatFinders.hoverReply));
       await t.pump(const Duration(seconds: 2));
       expect(_tipOf(reply), findsOneWidget);
       await _click(t, mouse, t.getCenter(ChatFinders.quickReaction.first));
@@ -205,7 +205,7 @@ void main() {
       final mouse = await _mouse(t);
       await mouse.moveTo(_words(t, 0).center);
       await t.pumpAndSettle();
-      final circle = find.byTooltip(L10nEn().chatViewSelectMessageTooltip);
+      final circle = ChatFinders.hoverSelect;
       expect(t.getRect(circle).overlaps(_words(t, 0)), isFalse);
       await _click(t, mouse, t.getCenter(circle));
       expect(seen.selected, 1);
@@ -272,9 +272,7 @@ void main() {
       final mouse = await _mouse(t);
       await mouse.moveTo(bubbles[1].center);
       await t.pumpAndSettle();
-      final circle = t.getRect(
-        find.byTooltip(L10nEn().chatViewSelectMessageTooltip),
-      );
+      final circle = t.getRect(ChatFinders.hoverSelect);
       final count = ChatFinders.quickReaction.evaluate().length;
       expect(count, greaterThan(0));
       for (var i = 0; i < count; i++) {
@@ -312,11 +310,7 @@ void main() {
       await t.pumpAndSettle();
       await mouse.moveTo(bubbles[1].center);
       await t.pumpAndSettle();
-      await _click(
-        t,
-        mouse,
-        t.getCenter(find.byTooltip(L10nEn().chatViewSelectMessageTooltip)),
-      );
+      await _click(t, mouse, t.getCenter(ChatFinders.hoverSelect));
       expect(seen.selected, 1);
       await end(t, mouse);
     });

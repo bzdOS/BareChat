@@ -45,6 +45,7 @@ import 'package:url_launcher_platform_interface/url_launcher_platform_interface.
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatKeys;
 import 'support/semantics.dart';
 import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/finders.g.dart';
 import 'support/glyph_finder.dart';
 import 'support/fake_media_download.dart';
 
@@ -624,7 +625,7 @@ void main() {
         await tester.pump();
         expect(findGlyph(BCIcons.circle), findsOneWidget);
 
-        final checkbox = find.bySemanticsLabel('Select this message');
+        final checkbox = ChatFinders.hoverSelect;
         expect(checkbox, findsOneWidget);
         expect(
           await tabUntilFocusedWithin(tester, checkbox),

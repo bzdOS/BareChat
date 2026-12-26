@@ -135,6 +135,8 @@ pub mod chat {
     pub const ENCRYPTION_DIVIDER: &str = "chat.encryption-divider";
     pub const UNENCRYPTED_MARK: &str = "chat.unencrypted-mark";
     pub const QUICK_REACTION: &str = "chat.quick-reaction";
+    pub const HOVER_REPLY: &str = "chat.hover-reply";
+    pub const HOVER_SELECT: &str = "chat.hover-select";
     pub const REACTION_CHIP: &str = "chat.reaction-chip";
     pub const MESSAGE_RETRY: &str = "chat.message-retry";
     pub const MESSAGE_RETRY_WORDS: &str = "chat.message-retry-words";

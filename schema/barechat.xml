@@ -133,6 +133,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="encryption-divider" kind="text" semantics-id="chat.encryption-divider" l10n-key="encryptionDivider" />
     <widget id="unencrypted-mark" kind="text" semantics-id="chat.unencrypted-mark" l10n-key="messageArrivedUnencrypted" />
     <widget id="quick-reaction" kind="button" semantics-id="chat.quick-reaction" />
+    <widget id="hover-reply" kind="button" semantics-id="chat.hover-reply" />
+    <widget id="hover-select" kind="button" semantics-id="chat.hover-select" />
     <widget id="reaction-chip" kind="button" semantics-id="chat.reaction-chip" />
     <widget id="message-retry" kind="button" semantics-id="chat.message-retry" />
     <widget id="message-retry-words" kind="button" semantics-id="chat.message-retry-words" key="message_retry_words" l10n-key="chatViewNotSentTapToRetry" />

@@ -213,6 +213,8 @@ abstract final class ChatIds {
   static const encryptionDivider = 'chat.encryption-divider';
   static const unencryptedMark = 'chat.unencrypted-mark';
   static const quickReaction = 'chat.quick-reaction';
+  static const hoverReply = 'chat.hover-reply';
+  static const hoverSelect = 'chat.hover-select';
   static const reactionChip = 'chat.reaction-chip';
   static const messageRetry = 'chat.message-retry';
   static const messageRetryWords = 'chat.message-retry-words';

@@ -306,6 +306,10 @@ abstract final class ChatFinders {
       find.bySemanticsIdentifier(ChatIds.unencryptedMark);
   static Finder get quickReaction =>
       find.bySemanticsIdentifier(ChatIds.quickReaction);
+  static Finder get hoverReply =>
+      find.bySemanticsIdentifier(ChatIds.hoverReply);
+  static Finder get hoverSelect =>
+      find.bySemanticsIdentifier(ChatIds.hoverSelect);
   static Finder get reactionChip =>
       find.bySemanticsIdentifier(ChatIds.reactionChip);
   static Finder get messageRetry =>

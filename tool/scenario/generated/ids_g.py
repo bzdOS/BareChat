@@ -123,6 +123,8 @@ SEMANTICS_IDS = {
         'encryption-divider': 'chat.encryption-divider',
         'unencrypted-mark': 'chat.unencrypted-mark',
         'quick-reaction': 'chat.quick-reaction',
+        'hover-reply': 'chat.hover-reply',
+        'hover-select': 'chat.hover-select',
         'reaction-chip': 'chat.reaction-chip',
         'message-retry': 'chat.message-retry',
         'message-retry-words': 'chat.message-retry-words',
