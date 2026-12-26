@@ -3174,6 +3174,10 @@ class ChatController extends ChangeNotifier {
         continue;
       }
       if (inFlightBodies.remove(p['body']?.toString() ?? '')) continue;
+      // The bubble of the send gives way to the queue's: its picture goes on.
+      for (final sent in _queuedTxns.entries) {
+        if ('queued-${sent.value}' == id) OutgoingPreview.alias(sent.key, id);
+      }
       final wedged = p['wedged'] == true;
       events.insert(
         0,

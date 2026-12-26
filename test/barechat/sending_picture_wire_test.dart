@@ -90,34 +90,48 @@ class _Docs extends PathProviderPlatform with MockPlatformInterfaceMixin {
 }
 
 /// Forwards to the server until told the network is down; on its own isolate so
-/// a core call that holds the test's isolate cannot stall the traffic.
+/// a core call that holds the test's isolate cannot stall the traffic. A socket
+/// whose peer went away while it was written to says so on [Socket.done]: left
+/// alone, that error ends the isolate, and the port then takes connections that
+/// nobody answers.
 Future<void> _link(List<Object> args) async {
   final [ready as SendPort, host as String, port as int] = args;
   final server = await ServerSocket.bind('127.0.0.1', 0);
   final open = <Socket>{};
   var down = false;
   server.listen((near) async {
+    near.done.ignore();
     if (down) return near.destroy();
-    final far = await Socket.connect(host, port);
-    open.addAll([near, far]);
+    final Socket far;
+    try {
+      far = await Socket.connect(host, port);
+    } on SocketException {
+      return near.destroy();
+    }
+    far.done.ignore();
     void end() {
       near.destroy();
       far.destroy();
+      open.removeAll([near, far]);
     }
 
+    if (down) return end();
+    open.addAll([near, far]);
     near.listen(far.add, onDone: end, onError: (_) => end());
     far.listen(near.add, onDone: end, onError: (_) => end());
   });
   final control = ReceivePort();
   ready.send([server.port, control.sendPort]);
   await for (final message in control) {
-    down = message == true;
+    final [isDown as bool, done as SendPort] = message as List;
+    down = isDown;
     if (down) {
-      for (final s in open) {
+      for (final s in [...open]) {
         s.destroy();
       }
       open.clear();
     }
+    done.send(null);
   }
 }
 
@@ -139,13 +153,22 @@ void main() {
       FlutterSecureStorage.setMockInitialValues({});
       final ready = ReceivePort();
       final real = Uri.parse(hs!);
+      final died = ReceivePort()
+        ..listen((e) => fail('the link to the server ended: $e'));
+      addTearDown(died.close);
       final proxy = await Isolate.spawn(_link, [
         ready.sendPort,
         real.host,
         real.port,
-      ]);
+      ], onError: died.sendPort);
       addTearDown(proxy.kill);
       final [int port, SendPort link] = await ready.first as List;
+      Future<void> network({required bool up}) async {
+        final done = ReceivePort();
+        link.send([!up, done.sendPort]);
+        await done.first;
+      }
+
       final via = 'http://127.0.0.1:$port';
       final run = DateTime.now().microsecondsSinceEpoch;
       final names = ['bcsp_a$run', 'bcsp_b$run'];
@@ -204,7 +227,7 @@ void main() {
           await until(() => backend.rooms.any((r) => r.id == roomId)),
           isTrue,
         );
-        link.send(true);
+        await network(up: false);
         final chat = ChatController(roomId, BareChatBackend.screen());
         final poster = Uint8List.fromList([..._png, 0]);
         final sends = [
@@ -256,7 +279,7 @@ void main() {
           }
         }
 
-        link.send(false);
+        await network(up: true);
         expect(
           await until(
             () async => (await backend.getPendingSends(roomId)).isEmpty,
