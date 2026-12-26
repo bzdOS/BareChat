@@ -575,7 +575,11 @@ void main() {
           event(
             '1',
             msgType: 'm.video',
-            content: {'url': 'mxc://example.org/clip.mp4'},
+            // Media with neither a name nor a type is not opened.
+            content: {
+              'url': 'mxc://example.org/clip.mp4',
+              'info': {'mimetype': 'video/mp4'},
+            },
           ),
           autoLoadImage: true,
         ),
