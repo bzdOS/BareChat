@@ -78,7 +78,8 @@ to its last component and written into a new directory of the transfer under
 transfer is over; a path into the app's own directories (internal, external,
 obb), under `/proc` or `/dev`, or to anything but a regular file is not handed
 on;
-`EXTRA_TEXT` without a file is always of type text. Guarded by
+`EXTRA_TEXT` without a file is always of type text, and a file is never of
+type text whatever its MIME type. Guarded by
 `scripts/test_share_intake_kotlin.py`.
 
 ## How to remove this fork

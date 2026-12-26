@@ -57,6 +57,19 @@ Future<String> readableSharedPath(String path) async {
   return real;
 }
 
+/// Whether a share is text to send as written. A value naming a copy made of a
+/// transferred file is that file, whatever type came with it: its path is
+/// never sent as a message.
+bool isSharedText(SharedMediaFile file) {
+  if (file.type != SharedMediaType.text && file.type != SharedMediaType.url) {
+    return false;
+  }
+  final value = file.path;
+  return !(value.startsWith('/') &&
+      !value.contains('\n') &&
+      value.contains('/shared_in/'));
+}
+
 // START_SHARED_COPIES
 /// purpose: the Android side copies each shared file, and its thumbnail, into a
 ///   directory of its own under `shared_in`. It lives while the transfer is
@@ -79,9 +92,7 @@ Future<String> _copiesRoot() async => Directory(
 Set<String> _copyDirs(String root, List<SharedMediaFile> files) {
   final dirs = <String>{};
   for (final file in files) {
-    if (file.type == SharedMediaType.text || file.type == SharedMediaType.url) {
-      continue;
-    }
+    if (isSharedText(file)) continue;
     for (final path in [file.path, ?file.thumbnail]) {
       try {
         final dir = File(path).parent.resolveSymbolicLinksSync();

@@ -64,9 +64,7 @@ class _BCShareTargetPageState extends State<BCShareTargetPage> {
   }
 
   bool get _isTextShare =>
-      widget.files.length == 1 &&
-      (widget.files.first.type == SharedMediaType.text ||
-          widget.files.first.type == SharedMediaType.url);
+      widget.files.length == 1 && isSharedText(widget.files.first);
 
   String _summary(BuildContext context) {
     if (widget.files.isEmpty) return L10n.of(context).shareTargetNothingToShare;
@@ -114,7 +112,7 @@ class _BCShareTargetPageState extends State<BCShareTargetPage> {
   }
 
   Future<void> _sendOne(String roomId, SharedMediaFile file) async {
-    if (file.type == SharedMediaType.text || file.type == SharedMediaType.url) {
+    if (isSharedText(file)) {
       final eventId = await _backend.sendTextMessage(roomId, file.path);
       if (eventId == null) throw Exception('send failed');
       return;

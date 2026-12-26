@@ -14,6 +14,18 @@ object SharePaths {
     /** A file name is at most 255 bytes on the file systems in use. */
     private const val NAME_BYTES = 200
 
+    /**
+     * What a share is. Without a file it is text, whatever it claims; with one
+     * it is never text, whatever its MIME type: a text/plain file is a file,
+     * not a message holding its path.
+     */
+    fun sharedType(hasFile: Boolean, mimeType: String?): String = when {
+        !hasFile -> "text"
+        mimeType?.startsWith("image") == true -> "image"
+        mimeType?.startsWith("video") == true -> "video"
+        else -> "file"
+    }
+
     /** The last component of a sender's name; null when nothing is left to keep. */
     fun baseName(name: String?): String? {
         var last = name?.substringAfterLast('/')?.substringAfterLast('\\')

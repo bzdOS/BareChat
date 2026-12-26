@@ -142,9 +142,10 @@ class ReceiveSharingIntentPlugin : FlutterPlugin, ActivityAware, MethodCallHandl
         val path = uri?.let { FileDirectory.getAbsolutePath(applicationContext, it) }
         if (path == null && text == null) return null
         val mType = mimeType ?: path?.let { URLConnection.guessContentTypeFromName(path) }
-        // BareChat patch: a sender's text is text whatever type it claims,
-        // never the path of a file to read.
-        val type = if (path == null) MediaType.TEXT else MediaType.fromMimeType(mType)
+        // BareChat patch: text is never the path of a file to read, and a file
+        // is never sent as text.
+        val kind = SharePaths.sharedType(path != null, mType)
+        val type = MediaType.values().first { it.value == kind }
         val (thumbnail, duration) = path?.let { getThumbnailAndDuration(path, type) }
                 ?: Pair(null, null)
         return JSONObject()
@@ -191,17 +192,6 @@ class ReceiveSharingIntentPlugin : FlutterPlugin, ActivityAware, MethodCallHandl
 
     enum class MediaType(val value: String) {
         IMAGE("image"), VIDEO("video"), TEXT("text"), FILE("file"), URL("url");
-
-        companion object {
-            fun fromMimeType(mimeType: String?): MediaType {
-                return when {
-                    mimeType?.startsWith("image") == true -> IMAGE
-                    mimeType?.startsWith("video") == true -> VIDEO
-                    mimeType?.startsWith("text") == true -> TEXT
-                    else -> FILE
-                }
-            }
-        }
     }
 
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {

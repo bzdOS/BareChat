@@ -29,6 +29,12 @@ fun main(args: Array<String>) {
             ".." to null, "." to null, "x/" to null, "" to null, null to null)) {
         must(SharePaths.baseName(given) == kept, "name $given -> ${SharePaths.baseName(given)}")
     }
+    for (mime in listOf("text/plain", "text/csv", "text/html", "text/x-vcard", null)) {
+        must(SharePaths.sharedType(true, mime) == "file", "a file of $mime")
+        must(SharePaths.sharedType(false, mime) == "text", "text of $mime")
+    }
+    must(SharePaths.sharedType(true, "image/png") == "image", "image")
+    must(SharePaths.sharedType(true, "video/mp4") == "video", "video")
     must(SharePaths.baseName("ж".repeat(400))!!.toByteArray().size <= 200, "long name")
 
     val app = File(root, "app")
