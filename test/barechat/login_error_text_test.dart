@@ -66,6 +66,7 @@ void main() {
       CoreErrorKind.notFound: en.loginErrorUnknown,
       CoreErrorKind.limitExceeded: en.loginErrorUnknown,
       CoreErrorKind.userInUse: en.loginErrorUnknown,
+      CoreErrorKind.weakPassphrase: en.loginErrorUnknown,
     };
 
     test('every kind maps to its sentence, whatever the text says', () {
