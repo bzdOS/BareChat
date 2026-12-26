@@ -48,19 +48,27 @@ class _Img {
 
   _Px at(int x, int y) {
     final i = (y * w + x) * 4;
-    return _Px(_d.getUint8(i), _d.getUint8(i + 1), _d.getUint8(i + 2), _d.getUint8(i + 3));
+    return _Px(
+      _d.getUint8(i),
+      _d.getUint8(i + 1),
+      _d.getUint8(i + 2),
+      _d.getUint8(i + 3),
+    );
   }
 
   /// The pixel at a share of the width and of the height (the pixel the point
   /// falls in, so a line that is whole pixels wide is hit at any size).
-  _Px share(double fx, double fy) => at((fx * w).floor().clamp(0, w - 1), (fy * h).floor().clamp(0, h - 1));
+  _Px share(double fx, double fy) =>
+      at((fx * w).floor().clamp(0, w - 1), (fy * h).floor().clamp(0, h - 1));
 }
 
 Future<_Img> _load(WidgetTester t, String path) async {
   final img = await t.runAsync(() async {
     final codec = await ui.instantiateImageCodec(File(path).readAsBytesSync());
     final frame = await codec.getNextFrame();
-    final data = await frame.image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    final data = await frame.image.toByteData(
+      format: ui.ImageByteFormat.rawRgba,
+    );
     return _Img(path, frame.image.width, frame.image.height, data!);
   });
   return img!;
@@ -83,7 +91,8 @@ final Matcher _isWhite = predicate<_Px>(
 final Matcher _isClear = predicate<_Px>((p) => p.a == 0, 'is transparent');
 
 final Matcher _isGreen = predicate<_Px>(
-  (p) => p.a == 255 && p.r < 40 && p.g > 80 && p.g < 170 && p.b > 50 && p.b < 130,
+  (p) =>
+      p.a == 255 && p.r < 40 && p.g > 80 && p.g < 170 && p.b > 50 && p.b < 130,
   'is opaque green of the gradient',
 );
 
@@ -103,30 +112,52 @@ void main() {
   const macos = 'scripts/brand/icons/macos';
 
   group('iOS: a square with no transparency, the system rounds it', () {
-    test('every icon of the set is there, as big as the set says, with no alpha channel', () {
-      final set = jsonDecode(File('$iosSet/Contents.json').readAsStringSync()) as Map;
-      final images = (set['images'] as List).cast<Map>();
-      expect(images, isNotEmpty);
-      for (final i in images) {
-        final name = i['filename'] as String?;
-        if (name == null) continue;
-        final path = '$ios/$name';
-        expect(File(path).existsSync(), isTrue, reason: path);
-        final side = (double.parse((i['size'] as String).split('x').first) * int.parse((i['scale'] as String).replaceAll('x', ''))).round();
-        final b = File(path).readAsBytesSync();
-        final view = ByteData.sublistView(Uint8List.fromList(b));
-        expect([view.getUint32(16), view.getUint32(20)], [side, side], reason: '$path is not $side px');
-        expect(_pngColourType(path), 2, reason: '$path has an alpha channel: the App Store refuses it');
-      }
-    });
+    test(
+      'every icon of the set is there, as big as the set says, with no alpha channel',
+      () {
+        final set =
+            jsonDecode(File('$iosSet/Contents.json').readAsStringSync()) as Map;
+        final images = (set['images'] as List).cast<Map>();
+        expect(images, isNotEmpty);
+        for (final i in images) {
+          final name = i['filename'] as String?;
+          if (name == null) continue;
+          final path = '$ios/$name';
+          expect(File(path).existsSync(), isTrue, reason: path);
+          final side =
+              (double.parse((i['size'] as String).split('x').first) *
+                      int.parse((i['scale'] as String).replaceAll('x', '')))
+                  .round();
+          final b = File(path).readAsBytesSync();
+          final view = ByteData.sublistView(Uint8List.fromList(b));
+          expect(
+            [view.getUint32(16), view.getUint32(20)],
+            [side, side],
+            reason: '$path is not $side px',
+          );
+          expect(
+            _pngColourType(path),
+            2,
+            reason: '$path has an alpha channel: the App Store refuses it',
+          );
+        }
+      },
+    );
 
-    testWidgets('the 1024 icon is the gradient from corner to corner with the white mark', (t) async {
-      final img = await _load(t, '$ios/Icon-App-1024x1024@1x.png');
-      expect(img.at(2, 2), _isColour(_start));
-      expect(img.at(img.w - 3, img.h - 3), _isColour(_end));
-      expect(img.share(_strokeX, _strokeY), _isWhite);
-      expect(img.share(0.5, 0.45), _isGreen, reason: 'inside the bubble: the gradient shows');
-    });
+    testWidgets(
+      'the 1024 icon is the gradient from corner to corner with the white mark',
+      (t) async {
+        final img = await _load(t, '$ios/Icon-App-1024x1024@1x.png');
+        expect(img.at(2, 2), _isColour(_start));
+        expect(img.at(img.w - 3, img.h - 3), _isColour(_end));
+        expect(img.share(_strokeX, _strokeY), _isWhite);
+        expect(
+          img.share(0.5, 0.45),
+          _isGreen,
+          reason: 'inside the bubble: the gradient shows',
+        );
+      },
+    );
   });
 
   group('macOS: a rounded square inside a transparent margin', () {
@@ -137,15 +168,160 @@ void main() {
       expect(img.at(110, 110), _isClear, reason: 'the rounded corner');
       expect(img.at(512, 130), _isGreen);
       // The body is 824 of 1024, its left stroke at 0.294 of the body.
-      expect(img.share((100 + 824 * _strokeX) / 1024, (100 + 824 * _strokeY) / 1024), _isWhite);
+      expect(
+        img.share((100 + 824 * _strokeX) / 1024, (100 + 824 * _strokeY) / 1024),
+        _isWhite,
+      );
     });
 
     test('the Contents.json names only files that are there', () {
-      final set = jsonDecode(File('$macosSet/Contents.json').readAsStringSync()) as Map;
+      final set =
+          jsonDecode(File('$macosSet/Contents.json').readAsStringSync()) as Map;
       for (final i in (set['images'] as List).cast<Map>()) {
         final name = i['filename'] as String?;
-        if (name != null) expect(File('$macos/$name').existsSync(), isTrue, reason: name);
+        if (name != null)
+          expect(File('$macos/$name').existsSync(), isTrue, reason: name);
       }
+    });
+  });
+
+  group('Android: the same drawing in every layer and density', () {
+    const res = 'android/app/src/main/res';
+    const launcher = {
+      'mdpi': 48,
+      'hdpi': 72,
+      'xhdpi': 96,
+      'xxhdpi': 144,
+      'xxxhdpi': 192,
+    };
+
+    testWidgets('the launcher icon is the rounded square', (t) async {
+      for (final MapEntry(key: dpi, value: side) in launcher.entries) {
+        final img = await _load(t, '$res/mipmap-$dpi/ic_launcher.png');
+        expect([img.w, img.h], [side, side], reason: img.path);
+        expect(img.at(0, 0), _isClear, reason: img.path);
+        expect(img.share(0.5, 0.1), _isGreen, reason: img.path);
+        expect(img.share(0.5, 0.45), _isGreen, reason: img.path);
+      }
+    });
+
+    testWidgets('the adaptive layers', (t) async {
+      for (final MapEntry(key: dpi, value: legacy) in launcher.entries) {
+        final side = legacy * 108 ~/ 48;
+        final dir = '$res/drawable-$dpi';
+        final back = await _load(t, '$dir/ic_launcher_background.png');
+        expect([back.w, back.h], [side, side], reason: back.path);
+        expect(
+          back.at(1, 1),
+          _isColour(_start, tolerance: 8),
+          reason: back.path,
+        );
+        expect(
+          back.at(side - 2, side - 2),
+          _isColour(_end, tolerance: 8),
+          reason: back.path,
+        );
+        for (final layer in ['foreground', 'monochrome']) {
+          final img = await _load(t, '$dir/ic_launcher_$layer.png');
+          expect([img.w, img.h], [side, side], reason: img.path);
+          expect(
+            img.share(_strokeX, _strokeY).a,
+            greaterThan(200),
+            reason: img.path,
+          );
+          expect(
+            img.share(0.5, 0.45),
+            _isClear,
+            reason: '${img.path}: an outline',
+          );
+        }
+      }
+    });
+
+    testWidgets('the splash and the notification icon', (t) async {
+      for (final dpi in launcher.keys) {
+        final splash = await _load(t, '$res/drawable-$dpi/splash.png');
+        // the icon takes the middle half
+        expect(splash.share(0.5, 0.3), _isGreen, reason: splash.path);
+        expect(splash.share(0.1, 0.1), _isClear, reason: splash.path);
+        final note = await _load(
+          t,
+          '$res/drawable-$dpi/notifications_icon.png',
+        );
+        expect(
+          note.share(3.5 / 24, 0.48).a,
+          greaterThan(200),
+          reason: note.path,
+        );
+        expect(note.share(0.5, 0.45), _isClear, reason: note.path);
+      }
+    });
+
+    test('the vector layers carry the path of the source', () {
+      final d = RegExp(
+        r'<path d="([^"]+)"',
+      ).firstMatch(File('assets/logo/vector/logo.svg').readAsStringSync())![1]!;
+      for (final layer in ['foreground', 'monochrome']) {
+        expect(
+          File('$res/drawable/ic_launcher_$layer.xml').readAsStringSync(),
+          contains('android:pathData="$d"'),
+        );
+      }
+    });
+  });
+
+  group('Windows: one file with every side', () {
+    testWidgets('each image is the rounded square with the mark', (t) async {
+      final bytes = File(
+        'windows/runner/resources/app_icon.ico',
+      ).readAsBytesSync();
+      final view = ByteData.sublistView(bytes);
+      final sides = <int>[];
+      for (var i = 0; i < view.getUint16(4, Endian.little); i++) {
+        final at = 6 + 16 * i;
+        final side = bytes[at] == 0 ? 256 : bytes[at];
+        sides.add(side);
+        final png = bytes.sublist(
+          view.getUint32(at + 12, Endian.little),
+          view.getUint32(at + 12, Endian.little) +
+              view.getUint32(at + 8, Endian.little),
+        );
+        final img = (await t.runAsync(() async {
+          final frame = await (await ui.instantiateImageCodec(
+            png,
+          )).getNextFrame();
+          final data = await frame.image.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          );
+          return _Img(
+            'ico $side',
+            frame.image.width,
+            frame.image.height,
+            data!,
+          );
+        }))!;
+        expect([img.w, img.h], [side, side]);
+        expect(
+          img.at(0, 0).a,
+          lessThan(64),
+          reason: '$side: the rounded corner',
+        );
+        expect(
+          img.share(0.5, 0.45),
+          _isGreen,
+          reason: '$side: inside the bubble',
+        );
+        final brightest = [
+          for (var x = 0; x < side ~/ 2; x++)
+            img.at(x, (side * _strokeY).floor()).r,
+        ].reduce((a, b) => a > b ? a : b);
+        expect(
+          brightest,
+          greaterThan(200),
+          reason: '$side: the left stroke reads',
+        );
+      }
+      expect(sides, containsAll([16, 24, 32, 48, 256]));
     });
   });
 

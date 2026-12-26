@@ -310,8 +310,9 @@ flutter_launcher_icons:
   macos:
     generate: true
     image_path: assets/logo/img/logo_macos.png
+  # the Windows icon file is made by scripts/gen_logo.py, with every side
   windows:
-    generate: true
+    generate: false
   web:
     generate: true
     image_path: assets/logo/img/logo_standalone.png
