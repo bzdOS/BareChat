@@ -62,6 +62,7 @@ import 'package:barechat/barechat/ui/widgets/emoji_picker.dart';
 import 'package:barechat/barechat/ui/widgets/gif_search_sheet.dart';
 import 'package:barechat/barechat/ui/widgets/keyboard_capped_composer.dart';
 import 'package:barechat/barechat/ui/widgets/media_sheet.dart';
+import 'package:barechat/barechat/ui/widgets/bc_hover_float.dart';
 import 'package:barechat/barechat/ui/widgets/message_bubble.dart';
 import 'package:barechat/barechat/ui/widgets/bubble/service_line.dart';
 import 'package:barechat/barechat/ui/widgets/recent_files_picker.dart';
@@ -10014,11 +10015,9 @@ class HoverReactionBar extends StatefulWidget {
   State<HoverReactionBar> createState() => HoverReactionBarState();
 }
 
-/// purpose: State of [HoverReactionBar]: hover flag and top-edge placement.
+/// purpose: State of [HoverReactionBar]: the bar and where it floats.
 @visibleForTesting
 class HoverReactionBarState extends State<HoverReactionBar> {
-  bool _hover = false;
-
   /// Fallback defaults for this hover bar's row — see [_quick]
   /// (REQ-EMOJI-001).
   static const _quickFallback = ['👍', '❤️', '😂', '😮', '🙏'];
@@ -10039,122 +10038,100 @@ class HoverReactionBarState extends State<HoverReactionBar> {
     // unreachable by keyboard focus. All actions (react, reply, reply
     // privately, copy) are accessible via the bubble long-press context
     // menu, so no keyboard focus path is needed here.
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: Stack(
-        // The bar is a sized (non-positioned) child, so the Stack grows to
-        // fit it: a short bubble no longer cuts the pill's far end, and the
-        // whole pill stays inside the Stack's own hit-test bounds.
-        alignment: widget.outgoing
-            ? AlignmentDirectional.topEnd
-            : AlignmentDirectional.topStart,
+    return BCHoverFloat(
+      place: widget.outgoing ? BCHoverPlace.asideStart : BCHoverPlace.asideEnd,
+      float: _bar,
+      child: widget.child,
+    );
+  }
+
+  Widget _bar(BuildContext context, VoidCallback hide) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Color(0xFF000000).withValues(alpha: 0.2),
+            blurRadius: 6,
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          widget.child,
-          if (_hover)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Color(0xFF000000).withValues(alpha: 0.2),
-                      blurRadius: 6,
-                    ),
-                  ],
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final e in _quick)
-                      Semantics(
-                        button: true,
-                        label: L10n.of(context).chatViewReactWithLabel(e),
-                        child: InkWell(
-                          onTap: () {
-                            widget.onReact(e);
-                            Tooltip.dismissAllToolTips();
-                            setState(() => _hover = false);
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 3,
-                              vertical: 2,
-                            ),
-                            child: Text(
-                              e,
-                              style: const TextStyle(fontSize: 18),
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (widget.onReply != null) ...[
-                      const SizedBox(width: 2),
-                      Tooltip(
-                        message: L10n.of(context).reply,
-                        child: Semantics(
-                          button: true,
-                          label: L10n.of(context).reply,
-                          child: InkWell(
-                            onTap: widget.onReply,
-                            child: const Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 3,
-                                vertical: 2,
-                              ),
-                              child: BCIcon(BCIcons.reply, size: 16),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                    if (widget.onReplyPrivate != null) ...[
-                      const SizedBox(width: 2),
-                      Tooltip(
-                        message: L10n.of(context).chatViewReplyPrivatelyTooltip,
-                        child: Semantics(
-                          button: true,
-                          label: L10n.of(context).chatViewReplyPrivatelyTooltip,
-                          child: InkWell(
-                            onTap: widget.onReplyPrivate,
-                            child: const Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 3,
-                                vertical: 2,
-                              ),
-                              child: BCIcon(BCIcons.thread, size: 16),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                    if (widget.onCopy != null) ...[
-                      const SizedBox(width: 2),
-                      Tooltip(
-                        message: L10n.of(context).chatViewCopyMessageTooltip,
-                        child: Semantics(
-                          button: true,
-                          label: L10n.of(context).chatViewCopyMessageTooltip,
-                          child: InkWell(
-                            onTap: widget.onCopy,
-                            child: const Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 3,
-                                vertical: 2,
-                              ),
-                              child: BCIcon(BCIcons.copy, size: 16),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
+          for (final e in _quick)
+            Semantics(
+              identifier: ChatIds.quickReaction,
+              button: true,
+              label: L10n.of(context).chatViewReactWithLabel(e),
+              child: InkWell(
+                onTap: () {
+                  widget.onReact(e);
+                  Tooltip.dismissAllToolTips();
+                  hide();
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 3,
+                    vertical: 2,
+                  ),
+                  child: Text(e, style: const TextStyle(fontSize: 18)),
                 ),
               ),
             ),
+          if (widget.onReply != null) ...[
+            const SizedBox(width: 2),
+            Tooltip(
+              message: L10n.of(context).reply,
+              child: Semantics(
+                button: true,
+                label: L10n.of(context).reply,
+                child: InkWell(
+                  onTap: widget.onReply,
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+                    child: BCIcon(BCIcons.reply, size: 16),
+                  ),
+                ),
+              ),
+            ),
+          ],
+          if (widget.onReplyPrivate != null) ...[
+            const SizedBox(width: 2),
+            Tooltip(
+              message: L10n.of(context).chatViewReplyPrivatelyTooltip,
+              child: Semantics(
+                button: true,
+                label: L10n.of(context).chatViewReplyPrivatelyTooltip,
+                child: InkWell(
+                  onTap: widget.onReplyPrivate,
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+                    child: BCIcon(BCIcons.thread, size: 16),
+                  ),
+                ),
+              ),
+            ),
+          ],
+          if (widget.onCopy != null) ...[
+            const SizedBox(width: 2),
+            Tooltip(
+              message: L10n.of(context).chatViewCopyMessageTooltip,
+              child: Semantics(
+                button: true,
+                label: L10n.of(context).chatViewCopyMessageTooltip,
+                child: InkWell(
+                  onTap: widget.onCopy,
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+                    child: BCIcon(BCIcons.copy, size: 16),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

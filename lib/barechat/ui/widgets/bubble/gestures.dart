@@ -9,6 +9,7 @@ import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'package:barechat/barechat/ui/widgets/bc_hover_float.dart';
 import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
 // Prefixed: intl exports its own TextDirection, which would otherwise
 // collide with dart:ui/material's TextDirection (already used unqualified
@@ -175,74 +176,64 @@ class HoverSelectRegion extends StatefulWidget {
 }
 
 class _HoverSelectRegionState extends State<HoverSelectRegion> {
-  bool _hovering = false;
-
   @override
   Widget build(BuildContext context) {
     final onHoverSelect = widget.onHoverSelect;
-    if (onHoverSelect == null) return widget.child;
+    if (onHoverSelect == null) return BCHoverAnchor(child: widget.child);
     final l10n = Localizations.of<L10n>(context, L10n);
     final theme = Theme.of(context);
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovering = true),
-      onExit: (_) => setState(() => _hovering = false),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          widget.child,
-          if (_hovering)
-            Positioned(
-              top: -5,
-              left: -5,
-              // REQ-THEME-019: was a bare GestureDetector — reachable by
-              // mouse/touch only, invisible to keyboard focus traversal.
-              // Material + InkWell is focusable and Enter/Space-activatable
-              // by default, same fix as elsewhere in this file. Note this
-              // only closes part of the gap: this whole affordance is still
-              // gated behind `_hovering` (real mouse hover only, see the
-              // class doc comment above), so a keyboard-only user still has
-              // no way to make it appear in the first place — fixing that
-              // would mean redesigning when this checkbox renders at all,
-              // out of scope for this pass's narrow GestureDetector fix.
-              child: Semantics(
-                button: true,
-                label:
-                    l10n?.chatViewSelectMessageTooltip ?? 'Select this message',
-                child: Material(
-                  type: MaterialType.circle,
-                  color: BCTokens.light.transparent,
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: onHoverSelect,
-                    child: Tooltip(
-                      message:
-                          l10n?.chatViewSelectMessageTooltip ??
-                          'Select this message',
-                      child: ExcludeSemantics(
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.surface,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: theme.colorScheme.outline,
-                              width: 1.5,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                // Fixed on purpose: a neutral black drop shadow.
-                                color: BCTokens.dark.scrim.withValues(
-                                  alpha: 38 / 255,
-                                ),
-                                blurRadius: 3,
+    // beside the bubble, not on its corner: there it covered the first letters
+    return BCHoverAnchor(
+      child: BCHoverFloat(
+        place: BCHoverPlace.beside,
+        // REQ-THEME-019: a focusable InkWell. It still appears on mouse hover
+        // only; a keyboard reaches selection through the toolbar.
+        float: (context, hide) => SizedBox(
+          width: BCHoverFloat.besideWidth,
+          height: BCHoverFloat.besideHeight,
+          child: Align(
+            alignment: AlignmentDirectional.topEnd,
+            child: Semantics(
+              button: true,
+              label:
+                  l10n?.chatViewSelectMessageTooltip ?? 'Select this message',
+              child: Material(
+                type: MaterialType.circle,
+                color: BCTokens.light.transparent,
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () {
+                    hide();
+                    onHoverSelect();
+                  },
+                  child: Tooltip(
+                    message:
+                        l10n?.chatViewSelectMessageTooltip ??
+                        'Select this message',
+                    child: ExcludeSemantics(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surface,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: theme.colorScheme.outline,
+                            width: 1.5,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              // Fixed on purpose: a neutral black drop shadow.
+                              color: BCTokens.dark.scrim.withValues(
+                                alpha: 38 / 255,
                               ),
-                            ],
-                          ),
-                          padding: const EdgeInsets.all(BCTokens.space2),
-                          child: BCIcon(
-                            BCIcons.circle,
-                            size: 14,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
+                              blurRadius: 3,
+                            ),
+                          ],
+                        ),
+                        padding: const EdgeInsets.all(BCTokens.space2),
+                        child: BCIcon(
+                          BCIcons.circle,
+                          size: 14,
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ),
@@ -250,7 +241,9 @@ class _HoverSelectRegionState extends State<HoverSelectRegion> {
                 ),
               ),
             ),
-        ],
+          ),
+        ),
+        child: widget.child,
       ),
     );
   }

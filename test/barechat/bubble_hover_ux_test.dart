@@ -147,13 +147,14 @@ void main() {
     expect(pill, findsOneWidget);
     final pillRect = t.getRect(pill);
     final replyRect = t.getRect(findGlyph(BCIcons.reply));
-    final stackRect = t.getRect(find.byType(HoverReactionBar));
-    // Not clipped: the pill lies inside the Stack that clips it, and the
-    // reply icon plus its padding sits inside the pill's right end.
-    expect(pillRect.right, lessThanOrEqualTo(stackRect.right + 0.01));
+    final screen = Offset.zero & t.view.physicalSize / t.view.devicePixelRatio;
+    // Not cut to the size of the bubble: the whole pill is on the screen, and
+    // the reply icon plus its padding sits inside the pill's right end.
+    expect(pillRect.width, greaterThan(60));
+    expect(screen.expandToInclude(pillRect), screen);
     expect(replyRect.right + 3 + 4, lessThanOrEqualTo(pillRect.right + 0.01));
-    // The reply arrow is reachable at its position (inside hit bounds).
-    expect(stackRect.contains(replyRect.center), isTrue);
+    // The reply arrow is reachable at its position.
+    expect(findGlyph(BCIcons.reply).hitTestable(), findsOneWidget);
     await mouse.removePointer();
     await t.pumpAndSettle(const Duration(seconds: 3));
   });

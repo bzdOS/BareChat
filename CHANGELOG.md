@@ -222,6 +222,8 @@ AI chats and reminders, and fixes for people with more than one account.
 - Retry on the start-up error screen works after the keyring did not answer.
 - On Windows a sign-in through the browser and `matrix:` links from outside did
   not come back to the app: nothing registered it for them.
+- The reaction bar and the selection box that appear under the mouse covered
+  the message, so a link in a one-line message could not be clicked.
 
 ### Known
 

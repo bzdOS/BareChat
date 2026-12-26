@@ -354,7 +354,7 @@ void _bubbleHoverTests() {
 }
 
 void _midListHoverTests() {
-  testWidgets('hover panel lies fully inside its row and its top is tappable', (
+  testWidgets('hover panel lies over its row and its top is tappable', (
     t,
   ) async {
     final picked = <String>[];
@@ -403,8 +403,8 @@ void _midListHoverTests() {
         )
         .first;
     final r = t.getRect(emoji);
-    expect(r.top, greaterThanOrEqualTo(row.top));
-    expect(r.bottom, lessThanOrEqualTo(row.bottom));
+    // beside the row, so it covers none of the message
+    expect(r.bottom, lessThanOrEqualTo(row.top));
     await t.tapAt(Offset(r.center.dx, r.top + 1));
     await t.pumpAndSettle();
     expect(picked, hasLength(1));
