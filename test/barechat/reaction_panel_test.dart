@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'support/finders.g.dart';
 
 // The reaction chip is found by its Semantics label (the count and the
 // toggle hint live there, not in visible text).
@@ -396,12 +397,8 @@ void _midListHoverTests() {
     await mouse.moveTo(t.getCenter(find.text('msg')));
     await t.pumpAndSettle();
     final row = t.getRect(find.byType(HoverReactionBar));
-    final emoji = find
-        .descendant(
-          of: find.byType(HoverReactionBar),
-          matching: find.byType(InkWell),
-        )
-        .first;
+    // the bar floats in the overlay: its buttons are found by their id
+    final emoji = ChatFinders.quickReaction.first;
     final r = t.getRect(emoji);
     // beside the row, so it covers none of the message
     expect(r.bottom, lessThanOrEqualTo(row.top));

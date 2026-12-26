@@ -6,9 +6,15 @@
 // PURPOSE: what appears by a message under the mouse pointer floats in the
 //   overlay beside its bubble: the message keeps its place, neither it nor its
 //   neighbours are covered, and what floats can be pointed at and pressed.
+//   It is an OverlayEntry and not an OverlayPortal: the portal's nodes reach
+//   the engine without a parent, and the desktop accessibility tree rejects
+//   such an update (UIA collapses on Windows).
 // PUBLIC_API: BCHoverFloat; BCHoverAnchor (marks the bubble inside a child)
 // END_AI_HEADER
 
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 /// Where [BCHoverFloat] puts what it shows.
@@ -51,8 +57,8 @@ class _HoverScope extends InheritedWidget {
 
 /// Shows [float] by [child] while the mouse is over the child or over [float].
 ///
-/// The float is placed during the overlay's layout, not by a follower layer: a
-/// tooltip inside a follower cannot find where it is and throws.
+/// The float is placed by the child's place at the time it appears: scrolling
+/// takes it away, and the next move of the mouse brings it back.
 class BCHoverFloat extends StatefulWidget {
   const BCHoverFloat({
     super.key,
@@ -79,17 +85,20 @@ class BCHoverFloat extends StatefulWidget {
 /// showing while the pointer is on the inner one, shows it along with itself
 /// and leaves it its room.
 class _BCHoverFloatState extends State<BCHoverFloat> {
-  final _portal = OverlayPortalController();
   final _anchor = GlobalKey();
   final _inner = <_BCHoverFloatState>{};
   _BCHoverFloatState? _outer;
+  OverlayEntry? _entry;
+  ScrollPosition? _position;
   bool _onChild = false;
   bool _onFloat = false;
   bool _onInner = false;
   bool _outerShown = false;
+  bool _scrolledAway = false;
 
-  /// The list the child scrolls in, in the overlay's coordinates, where the
-  /// pointer came into the child, and the bubble within the child.
+  /// In the overlay's coordinates: the child, the list it scrolls in and where
+  /// the pointer came in; and the bubble within the child.
+  Rect _child = Rect.zero;
   Rect _list = Rect.zero;
   double _pointer = 0;
   Rect? _bubble;
@@ -103,42 +112,98 @@ class _BCHoverFloatState extends State<BCHoverFloat> {
     final outer = context
         .dependOnInheritedWidgetOfExactType<_HoverScope>()
         ?.host;
-    if (outer == _outer) return;
-    _outer?._inner.remove(this);
-    _outer = outer?.._inner.add(this);
+    if (outer != _outer) {
+      _outer?._inner.remove(this);
+      _outer = outer?.._inner.add(this);
+    }
+    final position = Scrollable.maybeOf(context)?.position;
+    if (position != _position) {
+      _position?.removeListener(_scrolled);
+      _position = position?..addListener(_scrolled);
+    }
+    // another page or a dialog over this one: the entry would stay above it
+    if (ModalRoute.of(context)?.isCurrent == false) {
+      _onChild = _onFloat = _onInner = _outerShown = false;
+      _remove();
+    }
+    _refresh();
   }
 
   @override
   void didUpdateWidget(BCHoverFloat oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!_shown) return;
-    // the message may have changed its size under the pointer
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_shown) return;
-      final bubble = _measureBubble();
-      if (bubble != _bubble) setState(() => _bubble = bubble);
-    });
+    _refresh();
   }
 
   @override
   void dispose() {
     _outer?._inner.remove(this);
+    _position?.removeListener(_scrolled);
+    _remove();
     super.dispose();
   }
 
-  Rect? _measureBubble() {
+  /// The message, its theme or its language may have changed under the float.
+  void _refresh() {
+    if (_entry == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _entry == null) return;
+      _measure();
+      _entry!.markNeedsBuild();
+    });
+  }
+
+  void _measure() {
+    final overlay = Overlay.of(context).context.findRenderObject();
     final row = context.findRenderObject();
+    if (overlay is! RenderBox || row is! RenderBox || !row.hasSize) return;
+    _child = row.localToGlobal(Offset.zero, ancestor: overlay) & row.size;
+    final list = Scrollable.maybeOf(context)?.context.findRenderObject();
+    _list = list is RenderBox
+        ? list.localToGlobal(Offset.zero, ancestor: overlay) & list.size
+        // no list: the screen under the app bar
+        : Rect.fromLTRB(
+            0,
+            Scaffold.maybeOf(context)?.appBarMaxHeight ?? 0,
+            overlay.size.width,
+            overlay.size.height,
+          );
     final bubble = _anchor.currentContext?.findRenderObject();
-    if (row is! RenderBox || bubble is! RenderBox || !bubble.hasSize) {
-      return null;
+    _bubble = bubble is RenderBox && bubble.hasSize
+        ? bubble.localToGlobal(Offset.zero, ancestor: overlay) & bubble.size
+        : null;
+  }
+
+  void _remove() {
+    final entry = _entry;
+    _entry = null;
+    entry?.remove();
+    entry?.dispose();
+  }
+
+  /// Puts the entry up or takes it down, as [_shown] says.
+  void _sync() {
+    if (!_shown) {
+      // not at once: the mouse leaves one region before it enters the next,
+      // and an entry taken down in between would come back as a new one
+      scheduleMicrotask(() {
+        if (!_shown) _remove();
+      });
+    } else if (_entry == null) {
+      _measure();
+      final overlay = Overlay.of(context);
+      final entry = _entry = OverlayEntry(builder: _floating);
+      overlay.insert(entry);
+    } else {
+      _entry!.markNeedsBuild();
     }
-    return bubble.localToGlobal(Offset.zero, ancestor: row) & bubble.size;
   }
 
   void _change(VoidCallback change) {
     if (!mounted) return;
     final hovered = _hovered;
-    setState(change);
+    change();
+    _sync();
     if (hovered == _hovered) return;
     for (final inner in _inner.toList()) {
       inner._follow(_hovered);
@@ -147,31 +212,19 @@ class _BCHoverFloatState extends State<BCHoverFloat> {
 
   void _follow(bool shown) {
     if (!mounted) return;
-    setState(() => _outerShown = shown);
-    if (shown) _portal.show();
+    _outerShown = shown;
+    if (!shown) _onFloat = false;
+    _sync();
   }
 
   void _enter(Offset pointer) {
     final overlay =
         Overlay.of(context).context.findRenderObject()! as RenderBox;
-    final list = Scrollable.maybeOf(context)?.context.findRenderObject();
+    _scrolledAway = false;
     _change(() {
-      if (!_hovered) {
-        _list = list is RenderBox
-            ? list.localToGlobal(Offset.zero, ancestor: overlay) & list.size
-            // no list: the screen under the app bar
-            : Rect.fromLTRB(
-                0,
-                Scaffold.maybeOf(context)?.appBarMaxHeight ?? 0,
-                overlay.size.width,
-                overlay.size.height,
-              );
-        _pointer = overlay.globalToLocal(pointer).dy;
-        _bubble = _measureBubble();
-      }
+      if (!_hovered) _pointer = overlay.globalToLocal(pointer).dy;
       _onChild = true;
     });
-    _portal.show();
   }
 
   void _overFloat(bool over) {
@@ -185,50 +238,68 @@ class _BCHoverFloatState extends State<BCHoverFloat> {
     _outer?._change(() => _outer!._onInner = false);
   }
 
-  @override
-  Widget build(BuildContext context) {
+  void _scrolled() {
+    if (_entry == null) return;
+    _scrolledAway = true;
+    _hide();
+  }
+
+  Widget _floating(BuildContext _) {
+    if (!mounted) return const SizedBox.shrink();
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    return MouseRegion(
-      onEnter: (e) => _enter(e.position),
-      onExit: (_) => _change(() => _onChild = false),
-      child: OverlayPortal.overlayChildLayoutBuilder(
-        controller: _portal,
-        overlayChildBuilder: (context, info) {
-          if (!_shown) return const SizedBox.shrink();
-          final child = MatrixUtils.transformRect(
-            info.childPaintTransform,
-            Offset.zero & info.childSize,
-          );
-          return CustomSingleChildLayout(
-            delegate: _Placed(
-              child: child,
-              bubble: _bubble?.shift(child.topLeft) ?? child,
-              list: _list,
-              pointer: _pointer,
-              place: widget.place,
-              rtl: rtl,
-              // a float of the bubble's own stands before it already
-              taken:
-                  widget.place == BCHoverPlace.asideStart && _inner.isNotEmpty
-                  ? BCHoverFloat.besideWidth
-                  : 0,
-            ),
-            child: MouseRegion(
-              onEnter: (_) => _overFloat(true),
-              onExit: (_) => _overFloat(false),
-              // its own Material: the ink of its buttons is painted here,
-              // not on the list underneath
-              child: Material(
-                type: MaterialType.transparency,
-                child: widget.float(context, _hide),
-              ),
-            ),
-          );
-        },
-        child: _HoverScope(host: this, child: widget.child),
+    final overlay = Overlay.of(context).context;
+    final float = Directionality(
+      textDirection: Directionality.of(context),
+      child: MouseRegion(
+        onEnter: (_) => _overFloat(true),
+        onExit: (_) => _overFloat(false),
+        child: Listener(
+          // the wheel over the float still moves the list under it
+          onPointerSignal: (e) {
+            final position = _position;
+            if (e is! PointerScrollEvent || position == null) return;
+            GestureBinding.instance.pointerSignalResolver.register(
+              e,
+              (_) => position.pointerScroll(e.scrollDelta.dy),
+            );
+          },
+          // its own Material: the ink of its buttons is painted here
+          child: Material(
+            type: MaterialType.transparency,
+            child: Builder(builder: (inner) => widget.float(inner, _hide)),
+          ),
+        ),
+      ),
+    );
+    return Positioned.fill(
+      child: CustomSingleChildLayout(
+        delegate: _Placed(
+          child: _child,
+          bubble: _bubble ?? _child,
+          list: _list,
+          pointer: _pointer,
+          place: widget.place,
+          rtl: rtl,
+          // a float of the bubble's own stands before it already
+          taken: widget.place == BCHoverPlace.asideStart && _inner.isNotEmpty
+              ? BCHoverFloat.besideWidth
+              : 0,
+        ),
+        // the theme of the message, not of the overlay
+        child: InheritedTheme.capture(from: context, to: overlay).wrap(float),
       ),
     );
   }
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    onEnter: (e) => _enter(e.position),
+    onHover: (e) {
+      if (_scrolledAway) _enter(e.position);
+    },
+    onExit: (_) => _change(() => _onChild = false),
+    child: _HoverScope(host: this, child: widget.child),
+  );
 }
 
 class _Placed extends SingleChildLayoutDelegate {

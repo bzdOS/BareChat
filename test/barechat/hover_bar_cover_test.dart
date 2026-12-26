@@ -344,6 +344,40 @@ void main() {
     });
   }
 
+  testWidgets('the bar leaves with a scroll and a dialog, and the mouse '
+      'brings it back', (t) async {
+    final seen = _Seen();
+    await _show(t, [
+      const SizedBox(height: 200),
+      _message(seen, outgoing: false, body: _link),
+      const SizedBox(height: 900),
+    ]);
+    final mouse = await _mouse(t);
+    final at = _words(t, 0).center;
+    await mouse.moveTo(at);
+    await t.pumpAndSettle();
+    expect(ChatFinders.quickReaction, findsWidgets);
+
+    await t.drag(find.byType(ListView), const Offset(0, -60));
+    await t.pumpAndSettle();
+    expect(ChatFinders.quickReaction, findsNothing);
+    expect(ChatFinders.hoverSelect, findsNothing);
+    await mouse.moveTo(at - const Offset(0, 60));
+    await t.pumpAndSettle();
+    expect(ChatFinders.quickReaction, findsWidgets);
+    expect(ChatFinders.hoverSelect, findsOneWidget);
+
+    showDialog<void>(
+      context: t.element(find.byType(ListView)),
+      useRootNavigator: false,
+      builder: (_) => const AlertDialog(),
+    );
+    await t.pumpAndSettle();
+    expect(ChatFinders.quickReaction, findsNothing);
+    expect(ChatFinders.hoverSelect, findsNothing);
+    await end(t, mouse);
+  });
+
   testWidgets('a message taller than the list keeps the bar in sight', (
     t,
   ) async {
