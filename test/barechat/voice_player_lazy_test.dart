@@ -8,7 +8,6 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:audioplayers_platform_interface/audioplayers_platform_interface.dart';
-import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/widgets/message_bubble.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -16,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/generated/design_icons.g.dart';
+import 'support/fake_attachments.dart';
 import 'support/glyph_finder.dart';
 
 class _FakeGlobalAudioplayersPlatform
@@ -161,7 +161,8 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    await BareChatBackend().init(dbPath: null);
+    // playing downloads the attachment first
+    FakeAttachments();
     platform = _RecordingPlatform();
     prev = AudioplayersPlatformInterface.instance;
     prevGlobal = GlobalAudioplayersPlatformInterface.instance;
@@ -172,7 +173,6 @@ void main() {
   tearDown(() {
     AudioplayersPlatformInterface.instance = prev;
     GlobalAudioplayersPlatformInterface.instance = prevGlobal;
-    BareChatBackend.resetBackend();
   });
 
   Future<void> settle(WidgetTester t) async {
