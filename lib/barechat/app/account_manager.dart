@@ -69,6 +69,10 @@ class AccountManager extends ChangeNotifier {
     _instance._accounts = [];
     _instance._activeIndex = 0;
     _instance.pendingReauth = null;
+    // An opening a finished test left behind never ends, and a switch waits
+    // for the openings that have begun.
+    _instance._starting.clear();
+    _instance._activating = null;
   }
 
   static const _keyAccounts = kAccountRecordsPrefKey;
