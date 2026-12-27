@@ -923,6 +923,32 @@ class _WakingChatBackend extends _ChatBackend implements SyncWakeSource {
   _WakingChatBackend({super.signedIn});
 }
 
+/// A room with forty older messages under the three of [_ChatBackend].
+class _LongHistoryBackend extends _WakingChatBackend {
+  @override
+  Future<BCMessagesResult> getMessages(
+    String roomId, {
+    String? from,
+    int limit = 30,
+  }) async {
+    final latest = await super.getMessages(roomId, from: from, limit: limit);
+    return BCMessagesResult([
+      ...latest.events,
+      for (var i = 0; i < 40; i++)
+        BCEvent(
+          '\$old$i',
+          senderId: '@zara:localhost',
+          senderName: 'Zara',
+          body: 'older message $i',
+          messageType: 'm.text',
+          eventType: 'm.room.message',
+          originServerTs: _t0 - i * 60000,
+          status: BCEventStatus.sent,
+        ),
+    ], end: '');
+  }
+}
+
 /// A room whose encryption was turned on after two messages; one more came in
 /// clear afterwards.
 class _TurnedOnBackend extends _WakingChatBackend {
@@ -2778,6 +2804,8 @@ final Map<String, Fixture> fixtures = {
     'verdict': {'ok': false, 'kind': 'revoked', 'reason': 'key not accepted'},
   }),
   'open-room': _chatListToRoomFixture(),
+  // a history longer than the screen, scrolled away from its newest message
+  'sticky-day': _chatListToRoomFixture(chat: _LongHistoryBackend()),
   'scheduled-cancel': _chatListToRoomFixture(seedScheduled: true),
   'scheduled-unavailable': _chatListToRoomFixture(lockedScheduled: true),
   'exit-guard': _chatListToRoomFixture(exitGuard: true),
@@ -3407,6 +3435,10 @@ Future<void> runStep(
         await afterTap(tester);
       case 'swipe':
         await tester.drag(_target(s, sid!), const Offset(-600, 0));
+        await afterTap(tester);
+      case 'scroll':
+        // the value is the distance here, not a text to pick the widget by
+        await tester.drag(_find(s, sid!), Offset(0, double.parse(s.value!)));
         await afterTap(tester);
       case 'expect-present':
         expect(_find(s, sid!), findsOneWidget);

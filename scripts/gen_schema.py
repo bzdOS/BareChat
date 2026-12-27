@@ -18,6 +18,7 @@
 
 import argparse
 import os
+import re
 import sys
 import xml.etree.ElementTree as ET
 
@@ -493,6 +494,13 @@ def generate_headless(xml):
                 # swipe: drag the widget with the semantics id off to the left (a dismiss gesture)
                 if sid not in finder:
                     raise SystemExit("step %s: no widget has semantics id %s" % (st.get("id"), sid))
+            elif act == "scroll" and driver_only:
+                # scroll: a finger drags the widget with the semantics id by value pixels up or
+                # down the screen (positive: downwards, towards older messages in a chat)
+                if sid not in finder:
+                    raise SystemExit("step %s: no widget has semantics id %s" % (st.get("id"), sid))
+                if not re.fullmatch(r"-?[1-9][0-9]*", st.get("value") or ""):
+                    raise SystemExit("step %s: scroll needs a value in pixels" % st.get("id"))
             elif act == "restart-app" and driver_only:
                 # restart-app: the app's widget tree and in-memory state are dropped and the app starts
                 # again on what was stored (the fixture's restart)

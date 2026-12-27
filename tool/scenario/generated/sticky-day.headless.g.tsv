@@ -1,0 +1,11 @@
+# GENERATED — do not edit, run python3 scripts/gen_schema.py
+step	action	semantics-id	assert	l10n-key	within-semantics-id	value	by	wired
+tap-room-row	tap	chatlist.room-row	-	-	-	-	-	yes
+expect-newest	expect-text	chat.message-bubble	-	-	-	body number 0	-	yes
+expect-no-pill-at-newest	expect-absent	chat.sticky-day	-	-	-	-	-	yes
+scroll-to-older	scroll	chat.message-list	-	-	-	3000	-	yes
+expect-newest-gone	expect-absent	chat.message-bubble	-	-	-	body number 0	-	yes
+expect-pill	expect-present	chat.sticky-day	-	-	-	-	-	yes
+tap-pill	tap	chat.sticky-day	-	-	-	-	-	yes
+expect-newest-again	expect-text	chat.message-bubble	-	-	-	body number 0	-	yes
+expect-pill-gone	expect-absent	chat.sticky-day	-	-	-	-	-	yes

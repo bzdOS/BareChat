@@ -87,6 +87,7 @@ only an account-name prefix, never a login or a password.
       <xs:enumeration value="saved-file-sha"/>
       <xs:enumeration value="hold"/>
       <xs:enumeration value="swipe"/>
+      <xs:enumeration value="scroll"/>
     </xs:restriction>
   </xs:simpleType>
 

@@ -448,6 +448,20 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <step id="expect-unavailable" action="expect-present" semantics-id="chat.room-unavailable" platforms="headless" />
   </scenario>
 
+  <!-- A long history scrolled away from its newest message: the pill with the
+       day appears, and a tap on it goes back to the newest message. -->
+  <scenario id="sticky-day">
+    <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
+    <step id="expect-newest" action="expect-text" semantics-id="chat.message-bubble" value="body number 0" platforms="headless" />
+    <step id="expect-no-pill-at-newest" action="expect-absent" semantics-id="chat.sticky-day" platforms="headless" />
+    <step id="scroll-to-older" action="scroll" semantics-id="chat.message-list" value="3000" platforms="headless" />
+    <step id="expect-newest-gone" action="expect-absent" semantics-id="chat.message-bubble" value="body number 0" platforms="headless" />
+    <step id="expect-pill" action="expect-present" semantics-id="chat.sticky-day" platforms="headless" />
+    <step id="tap-pill" action="tap" semantics-id="chat.sticky-day" platforms="headless" />
+    <step id="expect-newest-again" action="expect-text" semantics-id="chat.message-bubble" value="body number 0" platforms="headless" />
+    <step id="expect-pill-gone" action="expect-absent" semantics-id="chat.sticky-day" platforms="headless" />
+  </scenario>
+
   <scenario id="receive-message">
     <step id="tap-room-row" action="tap" semantics-id="chatlist.room-row" platforms="headless" />
     <step id="expect-no-incoming-yet" action="expect-absent" semantics-id="chat.message-bubble" value="hello from the other side" platforms="headless" />
