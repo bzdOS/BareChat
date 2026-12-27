@@ -1803,6 +1803,10 @@ class ChatController extends ChangeNotifier {
   /// request to abort. `queued-<txn>` bubbles carry the txn in their id.
   final Map<String, String> _queuedTxns = {};
 
+  /// The sends of this screen the queue took, by transaction id: the queue's
+  /// bubble shows what the send's own did, also after the list was reloaded.
+  final Map<String, BCEvent> _queuedSends = {};
+
   /// The send-queue transaction id behind [event], or null when none is known.
   String? _queuedTxnOf(BCEvent event) {
     if (event.id.startsWith('queued-')) {
@@ -1816,6 +1820,7 @@ class ChatController extends ChangeNotifier {
   void _rememberQueued(BCEvent outgoing, Object error) {
     if (error is MessageQueuedException && error.localId.isNotEmpty) {
       _queuedTxns[outgoing.id] = error.localId;
+      _queuedSends[error.localId] = outgoing;
     }
   }
 
@@ -3158,7 +3163,10 @@ class ChatController extends ChangeNotifier {
             old.id,
             senderId: old.senderId,
             body: old.body,
-            messageType: old.messageType,
+            // While the core prepares a send it names it a plain file.
+            messageType: gotFile
+                ? p['msgtype']?.toString() ?? old.messageType
+                : old.messageType,
             originServerTs: old.originServerTs,
             status: nowStatus,
             canRetry: nowRetry,
@@ -3174,10 +3182,9 @@ class ChatController extends ChangeNotifier {
         continue;
       }
       if (inFlightBodies.remove(p['body']?.toString() ?? '')) continue;
-      // The bubble of the send gives way to the queue's: its picture goes on.
-      for (final sent in _queuedTxns.entries) {
-        if ('queued-${sent.value}' == id) OutgoingPreview.alias(sent.key, id);
-      }
+      // The bubble of the send gives way to the queue's: what it shows goes on.
+      final sent = _queuedSends[p['transaction_id']?.toString()];
+      if (sent != null) OutgoingPreview.alias(sent.id, id);
       final wedged = p['wedged'] == true;
       events.insert(
         0,
@@ -3185,7 +3192,8 @@ class ChatController extends ChangeNotifier {
           id,
           senderId: _backend.userId,
           body: p['body']?.toString() ?? '',
-          messageType: p['msgtype']?.toString() ?? 'm.text',
+          messageType:
+              sent?.messageType ?? p['msgtype']?.toString() ?? 'm.text',
           originServerTs:
               (p['created_at_ms'] as num?)?.toInt() ??
               DateTime.now().millisecondsSinceEpoch,
@@ -3196,7 +3204,7 @@ class ChatController extends ChangeNotifier {
           status: wedged ? BCEventStatus.error : BCEventStatus.queued,
           canRetry: wedged && p['can_retry'] == true,
           content: queuedMediaContent(
-            null,
+            sent?.content,
             p['content'] as Map<String, dynamic>?,
           ),
         ),
