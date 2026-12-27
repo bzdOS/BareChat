@@ -165,7 +165,25 @@ class KeychainFallbackStorage extends FlutterSecureStorage {
     } catch (e) {
       if (!isMissingEntitlement(e)) rethrow;
     }
-    await _fallback.delete(key: key);
+    await _fromFile(
+      () => _fallback.delete(key: key),
+      () async => await _fallback.read(key: key) == null,
+    );
+  }
+
+  /// Runs a delete in the file keychain. The plugin asks for the synchronizable
+  /// item too, and an unentitled build gets -34018 for that question when there
+  /// was nothing else to delete: the same answer as "not found". It is an error
+  /// only if [gone] says that something is still there.
+  Future<void> _fromFile(
+    Future<void> Function() delete,
+    Future<bool> Function() gone,
+  ) async {
+    try {
+      await delete();
+    } catch (e) {
+      if (!isMissingEntitlement(e) || !await gone()) rethrow;
+    }
   }
 
   @override
@@ -200,6 +218,9 @@ class KeychainFallbackStorage extends FlutterSecureStorage {
     } catch (e) {
       if (!isMissingEntitlement(e)) rethrow;
     }
-    await _fallback.deleteAll();
+    await _fromFile(
+      _fallback.deleteAll,
+      () async => (await _fallback.readAll()).isEmpty,
+    );
   }
 }

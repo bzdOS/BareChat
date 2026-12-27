@@ -52,7 +52,10 @@ class _Keychain extends FlutterSecureStorage {
   Future<Map<String, String>> readAll({dynamic iOptions, dynamic aOptions, dynamic lOptions, dynamic webOptions, dynamic mOptions, dynamic wOptions}) async => {...m};
 
   @override
-  Future<void> deleteAll({dynamic iOptions, dynamic aOptions, dynamic lOptions, dynamic webOptions, dynamic mOptions, dynamic wOptions}) async => m.clear();
+  Future<void> deleteAll({dynamic iOptions, dynamic aOptions, dynamic lOptions, dynamic webOptions, dynamic mOptions, dynamic wOptions}) async {
+    if (refuseWrites != null) throw refuseWrites!;
+    m.clear();
+  }
 }
 
 void main() {
@@ -124,6 +127,25 @@ void main() {
       final fb = _Keychain()..m['k'] = 'b';
       await KeychainFallbackStorage(primary: refusing, fallback: fb).delete(key: 'k');
       expect(fb.m, isEmpty);
+    });
+
+    test('deleting a secret that is not there is no error on a build both keychains refuse with -34018', () async {
+      KeychainFallbackStorage storage(_Keychain file) => KeychainFallbackStorage(
+        primary: _Keychain(refuseWrites: _missingEntitlement()),
+        fallback: file,
+      );
+      final nothing = _Keychain(refuseWrites: _missingEntitlement());
+      await storage(nothing).delete(key: 'k');
+      await storage(nothing).deleteAll();
+
+      // A secret that is still there after the refusal was not deleted.
+      final kept = _Keychain(refuseWrites: _missingEntitlement())..m['k'] = 'b';
+      await expectLater(storage(kept).delete(key: 'k'), throwsA(isA<PlatformException>()));
+      await expectLater(storage(kept).deleteAll(), throwsA(isA<PlatformException>()));
+
+      // Any other refusal still reaches the caller.
+      final other = _Keychain(refuseWrites: PlatformException(code: 'x', details: -25293));
+      await expectLater(storage(other).delete(key: 'k'), throwsA(isA<PlatformException>()));
     });
 
     test('write with a null value deletes', () async {
