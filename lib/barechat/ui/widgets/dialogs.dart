@@ -23,6 +23,9 @@ class BCInputDialog extends StatefulWidget {
   /// including to a non-Latin name, since this is a plain TextField with
   /// no charset filtering).
   final String initialValue;
+
+  /// What the confirming button says; "OK" when null.
+  final String? okLabel;
   const BCInputDialog({
     super.key,
     required this.title,
@@ -30,6 +33,7 @@ class BCInputDialog extends StatefulWidget {
     this.hint = '',
     this.obscureText = false,
     this.initialValue = '',
+    this.okLabel,
   });
 
   @override
@@ -73,7 +77,7 @@ class _BCInputDialogState extends State<BCInputDialog> {
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, _controller.text),
-          child: Text(L10n.of(context).ok),
+          child: Text(widget.okLabel ?? L10n.of(context).ok),
         ),
       ],
     );

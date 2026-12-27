@@ -321,34 +321,11 @@ class BCMemberListState extends State<BCMemberList>
     }
   }
 
-  Future<String?> _inputDialog(String title, String label, String hint) async {
-    final l10n = L10n.of(context);
-    final ctrl = TextEditingController();
-    final result = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: ctrl,
-          decoration: InputDecoration(labelText: label, hintText: hint),
-          autofocus: true,
-          onSubmitted: (v) => Navigator.pop(ctx, v),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, ctrl.text),
-            child: Text(l10n.ok),
-          ),
-        ],
-      ),
-    );
-    ctrl.dispose();
-    return result;
-  }
+  Future<String?> _inputDialog(String title, String label, String hint) =>
+      showDialog<String>(
+        context: context,
+        builder: (_) => BCInputDialog(title: title, label: label, hint: hint),
+      );
 
   @override
   Widget build(BuildContext context) {

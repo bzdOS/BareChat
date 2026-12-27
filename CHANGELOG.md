@@ -180,6 +180,8 @@ AI chats and reminders, and fixes for people with more than one account.
   changed nothing). A color that would be hard to read is adjusted until it is
   readable.
 - A deletion of a selected message that the server refuses is now said.
+- Blocking a server in a room could replace the list of servers already blocked
+  there, and always reset the list of allowed ones. Both are kept now.
 - An Android device without a UnifiedPush distributor could stand for seconds at
   start.
 - The key backup page no longer says "off" while its state is not yet known.

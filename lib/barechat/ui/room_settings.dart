@@ -46,33 +46,23 @@ List<String> parseAclDenyList(String? raw) {
   }
 }
 
-/// REQ-MOD-001: `m.room.server_acl`'s `allow_ip_literals` flag from [raw] —
-/// per the Matrix spec, defaults to `true` (IP-literal server names
-/// allowed) when the event doesn't exist yet or the key isn't a bool.
-bool parseAclAllowIpLiterals(String? raw) {
-  if (raw == null) return true;
-  try {
-    final data = jsonDecode(raw) as Map<String, dynamic>;
-    final v = data['allow_ip_literals'];
-    if (v is bool) return v;
-    return true;
-  } catch (_) {
-    return true;
-  }
-}
-
-/// REQ-MOD-001: the full `m.room.server_acl` content to send after this
-/// section's Add/Remove edits [denyServers] — this UI only ever edits the
-/// deny list and the (rarely touched) allow_ip_literals flag, so `allow`
-/// always stays the maximally-permissive `["*"]` (narrowing it is a
-/// separate, much rarer federation-allowlist use case this UI doesn't
-/// attempt).
-String buildAclContent(List<String> denyServers, bool allowIpLiterals) =>
-    jsonEncode({
+/// REQ-MOD-001: the `m.room.server_acl` content to send when the room's own
+/// content is [raw] and its deny list becomes [denyServers]. A state event
+/// replaces the previous one whole, so every other key — an `allow` list
+/// above all — goes back exactly as the room has it. A room without the event
+/// gets the permissive `allow: ["*"]`. Throws when [raw] is not an object:
+/// what cannot be read must not be overwritten.
+String aclContentWithDeny(String raw, List<String> denyServers) {
+  final had = jsonDecode(raw) as Map<String, dynamic>;
+  return jsonEncode({
+    if (had.isEmpty) ...{
       'allow': ['*'],
-      'deny': denyServers,
-      'allow_ip_literals': allowIpLiterals,
-    });
+      'allow_ip_literals': true,
+    },
+    ...had,
+    'deny': denyServers,
+  });
+}
 
 /// REQ-MOD-003 ("clean an entire room's messages"): a real, hard-to-misclick
 /// confirmation for the bulk room-wide redact — typing [roomLabel] exactly
@@ -269,9 +259,10 @@ class BCRoomSettingsState extends State<BCRoomSettings>
   BCMembership _membership = BCMembership.unknown;
 
   // REQ-MOD-001: server ACL (m.room.server_acl) — see parseAclDenyList/
-  // parseAclAllowIpLiterals/buildAclContent above.
+  // aclContentWithDeny above.
   List<String> _aclDenyServers = const [];
-  bool _aclAllowIpLiterals = true;
+  // Why the list could not be read; an unread list is not an empty one.
+  Object? _aclLoadError;
   bool _aclSaving = false;
 
   String _membershipLabel(L10n l10n, BCMembership m) {
@@ -437,10 +428,6 @@ class BCRoomSettingsState extends State<BCRoomSettings>
         return;
       }
     }
-    // REQ-MOD-001: best-effort — a fetch failure (e.g. no such event yet,
-    // which some backends surface as an error rather than an empty object)
-    // just means "nothing blocked yet", same as parseAclDenyList's own
-    // null/malformed handling.
     try {
       final raw = await _backend.getStateEvent(
         widget.roomId,
@@ -449,9 +436,12 @@ class BCRoomSettingsState extends State<BCRoomSettings>
       if (!mounted) return;
       setState(() {
         _aclDenyServers = parseAclDenyList(raw);
-        _aclAllowIpLiterals = parseAclAllowIpLiterals(raw);
+        _aclLoadError = null;
       });
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('BCRoomSettingsPage: server ACL of ${widget.roomId}: $e');
+      if (mounted) setState(() => _aclLoadError = e);
+    }
   }
 
   /// purpose: Fetches the member list without blocking the page; only the
@@ -487,17 +477,32 @@ class BCRoomSettingsState extends State<BCRoomSettings>
   /// (kick/ban/setPowerLevel in member_list.dart), this is always offered
   /// and lets the homeserver's own power-level check (state_default,
   /// typically 50) be the real enforcement, surfacing an error if rejected.
-  Future<void> _saveAcl(List<String> denyServers) async {
+  ///
+  /// [edit] changes the list the room has now, read again right before the
+  /// write: the one on screen may be unread or older. Nothing is sent when
+  /// that read fails.
+  Future<void> _saveAcl(List<String> Function(List<String> deny) edit) async {
     final l10n = L10n.of(context);
     setState(() => _aclSaving = true);
     try {
+      final raw = await _backend.getStateEvent(
+        widget.roomId,
+        'm.room.server_acl',
+      );
+      if (raw == null) throw StateError('no state for ${widget.roomId}');
+      final denyServers = edit(parseAclDenyList(raw));
       await _backend.sendStateEvent(
         widget.roomId,
         'm.room.server_acl',
         '',
-        buildAclContent(denyServers, _aclAllowIpLiterals),
+        aclContentWithDeny(raw, denyServers),
       );
-      if (mounted) setState(() => _aclDenyServers = denyServers);
+      if (mounted) {
+        setState(() {
+          _aclDenyServers = denyServers;
+          _aclLoadError = null;
+        });
+      }
     } catch (e) {
       if (mounted)
         showError(e, label: l10n.roomSettingsFailedToUpdateServerAcl);
@@ -508,37 +513,22 @@ class BCRoomSettingsState extends State<BCRoomSettings>
 
   Future<void> _addAclDenyServer() async {
     final l10n = L10n.of(context);
-    final ctrl = TextEditingController();
     final server = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.roomSettingsBlockAServer),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          decoration: const InputDecoration(hintText: 'evil.example.org'),
-          onSubmitted: (v) => Navigator.pop(ctx, v),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, ctrl.text),
-            child: Text(l10n.block),
-          ),
-        ],
+      builder: (_) => BCInputDialog(
+        title: l10n.roomSettingsBlockAServer,
+        label: l10n.roomSettingsServerAcl,
+        hint: 'evil.example.org',
+        okLabel: l10n.block,
       ),
     );
-    ctrl.dispose();
     final trimmed = server?.trim() ?? '';
     if (trimmed.isEmpty || _aclDenyServers.contains(trimmed)) return;
-    await _saveAcl([..._aclDenyServers, trimmed]);
+    await _saveAcl((deny) => {...deny, trimmed}.toList());
   }
 
   Future<void> _removeAclDenyServer(String server) async {
-    await _saveAcl(_aclDenyServers.where((s) => s != server).toList());
+    await _saveAcl((deny) => deny.where((s) => s != server).toList());
   }
 
   /// Saves the name and topic the [RoomNameTopicForm] hands over in one tap:
@@ -1911,7 +1901,9 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                   leading: const BCIcon(BCIcons.server),
                   title: Text(l10n.roomSettingsServerAcl),
                   subtitle: Text(
-                    _aclDenyServers.isEmpty
+                    _aclLoadError != null
+                        ? l10n.agentHubLoadError('$_aclLoadError')
+                        : _aclDenyServers.isEmpty
                         ? l10n.roomSettingsNoServersBlocked
                         : l10n.roomSettingsServersBlockedCount(
                             _aclDenyServers.length,

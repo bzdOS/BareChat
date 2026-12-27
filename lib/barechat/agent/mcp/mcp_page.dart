@@ -116,16 +116,19 @@ class _McpPageState extends State<McpPage> {
 
   Future<void> _call(McpTool t) async {
     final l10n = L10n.of(context);
-    final input = TextEditingController(text: '{}');
+    // The field owns its text: a controller of ours would be disposed while the
+    // closing dialog still draws the field.
+    var input = '{}';
     final raw = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(t.name),
         content: withSemanticsId(
           AgentMcpIds.mcpArgsInput,
-          TextField(
+          TextFormField(
             key: AgentMcpKeys.mcpArgsInput,
-            controller: input,
+            initialValue: input,
+            onChanged: (v) => input = v,
             decoration: InputDecoration(labelText: l10n.agentMcpArguments),
           ),
         ),
@@ -134,14 +137,13 @@ class _McpPageState extends State<McpPage> {
             AgentMcpIds.mcpArgsOk,
             FilledButton(
               key: AgentMcpKeys.mcpArgsOk,
-              onPressed: () => Navigator.pop(ctx, input.text),
+              onPressed: () => Navigator.pop(ctx, input),
               child: Text(l10n.agentMcpCall),
             ),
           ),
         ],
       ),
     );
-    input.dispose();
     if (raw == null || _client == null) return;
     final Map<String, dynamic> args;
     try {

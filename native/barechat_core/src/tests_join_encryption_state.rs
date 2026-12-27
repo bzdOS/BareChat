@@ -171,7 +171,7 @@ mod join_encryption_state {
         // The invite is accepted and the chat is opened at once.
         client.join_room_by_id(&id).await.expect("join");
         let room = client.get_room(&id).expect("joined room");
-        let opened = tokio::time::timeout(Duration::from_secs(20), state_event_json(&room, "m.room.encryption")).await.expect("open read");
+        let opened = tokio::time::timeout(Duration::from_secs(20), state_event_json(&room, "m.room.encryption")).await.expect("open read").expect("state");
         let opened: Value = serde_json::from_str(&opened).unwrap();
         if !m.refuse_until_join_sync && !m.no_invite_enc {
             assert!(opened["algorithm"].is_string(), "{tag}: open-time encryption read before the join sync has no algorithm: {opened}");
@@ -189,7 +189,7 @@ mod join_encryption_state {
         probes_idle(&st).await;
         let j = joined_room_json_async(&st, &client, &room, update, before.get(&id).copied()).await;
         assert_eq!(j.get("is_encrypted"), Some(&serde_json::json!(true)), "{tag}: room JSON after the join sync lacks is_encrypted: {j}");
-        let opened = state_event_json(&room, "m.room.encryption").await;
+        let opened = state_event_json(&room, "m.room.encryption").await.expect("state");
         let opened: Value = serde_json::from_str(&opened).unwrap();
         assert!(opened["algorithm"].is_string(), "{tag}: encryption read after the join sync has no algorithm: {opened}");
 

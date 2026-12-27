@@ -355,7 +355,7 @@ mod room_open_request_tests {
                 assert!(room_probe_cached(&acct, &plain).is_some(), "the probe finished");
             }).await;
             let (json, first) = cost(&lg, state_event_json(&plain, "m.room.encryption")).await;
-            assert_eq!(state_content(&json), serde_json::json!({"unencrypted": true}));
+            assert_eq!(state_content(&json.expect("state")), serde_json::json!({"unencrypted": true}));
             let (_, second) = cost(&lg, state_event_json(&plain, "m.room.encryption")).await;
             (probe, first, second)
         })).await;

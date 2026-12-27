@@ -9,7 +9,9 @@ use super::*;
 /// purpose: The merged content of a room's state events of one type, as
 /// `barechat_get_state_event` returns it. Local store only, except an empty
 /// answer for `m.room.encryption`, which asks the server once (up to 8 s).
-pub(crate) async fn state_event_json(room: &Room, et: &str) -> String {
+/// A store that could not be read is an error, never `{}`: a caller that edits
+/// the content would write the empty one over what the room has.
+pub(crate) async fn state_event_json(room: &Room, et: &str) -> Result<String, String> {
     match room.get_state_events(et.into()).await {
         Ok(events) => {
             let mut merged = serde_json::Map::new();
@@ -64,9 +66,9 @@ pub(crate) async fn state_event_json(room: &Room, et: &str) -> String {
                     }
                 }
             }
-            serde_json::to_string(&serde_json::Value::Object(merged)).unwrap_or_default()
+            serde_json::to_string(&serde_json::Value::Object(merged)).map_err(|e| e.to_string())
         }
-        Err(_) => "{}".to_owned(),
+        Err(e) => Err(format!("room state could not be read: {e}")),
     }
 }
 
@@ -79,8 +81,10 @@ pub extern "C" fn barechat_get_state_event(
     let bc = handle_mut!(handle, err_json("null client handle"));
     let room = match room_or_int(bc, ffi_core::cstr_arg!(bc, room_id)) { Ok(r) => r, Err(_) => return std::ptr::null_mut() };
     let et = ffi_core::cstr_arg!(bc, event_type).to_owned();
-    let json = bc.rt.block_on(state_event_json(&room, &et));
-    CString::new(json).unwrap_or_default().into_raw()
+    match bc.rt.block_on(state_event_json(&room, &et)) {
+        Ok(json) => CString::new(json).unwrap_or_default().into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
 }
 
 /// purpose: Non-blocking twin of `barechat_get_state_event`. Returns 0 at once
@@ -104,7 +108,7 @@ pub extern "C" fn barechat_get_state_event_start(
     spawn_async_job(bc, &op_name, async move {
         // Wrapped, because an empty content is `{}`, which the job poll also
         // uses to say "still running".
-        Ok(serde_json::json!({"content": state_event_json(&room, &et).await}).to_string())
+        Ok(serde_json::json!({"content": state_event_json(&room, &et).await?}).to_string())
     })
 }
 
