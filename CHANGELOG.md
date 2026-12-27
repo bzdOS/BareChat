@@ -222,6 +222,11 @@ AI chats and reminders, and fixes for people with more than one account.
   password storage.
 - Long words in translations are no longer shrunk until unreadable: the Unread
   filter, the phone tabs and quoted replies.
+- If the app was closed or you switched accounts just as a file had gone out, its
+  chat could stop sending: every later message stayed "sending" without an
+  error, after a restart too. This no longer happens, and a chat stuck in this
+  way sends again after the update.
+- On a Mac a PIN for the app lock could not be set.
 - Delete dialogs and the self-destruct hint no longer promise more than happens:
   other apps are asked to delete, and copies may remain.
 - Linux: the app starts on a system without the `xdg-user-dir` program.
