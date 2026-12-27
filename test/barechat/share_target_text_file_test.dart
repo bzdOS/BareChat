@@ -89,11 +89,28 @@ Future<_Fake> _send(
   );
   await tester.pumpAndSettle();
   await tester.tap(find.byType(ListTile).first);
-  for (var i = 0; i < 10; i++) {
+  // Real file IO runs on the real event loop, not the fake clock, and the
+  // files go one after another: wait for the transfer itself — every file
+  // sent, or the failure shown — instead of a fixed count of pumps, which
+  // under the full suite's load ran out with the second file still in
+  // flight ('several of them go as files': expected [a.txt, b.csv], got
+  // [a.txt], the one failure of the trunk headless gate).
+  final l10n = L10n.of(tester.element(find.byType(BCShareTargetPage)));
+  final failure = l10n.shareTargetFailedToShare(
+    l10n.couldNotReadSelectedFile,
+  );
+  for (var i = 0; i < 300; i++) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 30)),
     );
     await tester.pump(const Duration(milliseconds: 30));
+    final shown = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((t) => t.data);
+    if (fake.texts.length + fake.files.length >= files.length ||
+        shown.contains(failure)) {
+      break;
+    }
   }
   return fake;
 }
