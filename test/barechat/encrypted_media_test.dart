@@ -13,39 +13,53 @@
 // The send-side plain-vs-encrypted decision itself (room.latest_encryption_state)
 // lives in Rust and is proven live against a real homeserver by
 // tool/e2e_server_check.dart, not here.
+import 'dart:io';
+
+import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/features/media_request.dart';
 import 'package:barechat/barechat/features/encrypted_media.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
+import '../mocks/mock_matrix_backend.dart';
 import 'support/glyph_finder.dart';
+
+/// Answers every request with a new file.
+class _FilePerRequest extends MockMatrixBackend {
+  _FilePerRequest(this.dir);
+  final Directory dir;
+  int asked = 0;
+
+  @override
+  Future<String?> decryptMedia(String jobId, String fileJson) async {
+    final file = File('${dir.path}/${asked++}')..writeAsStringSync(fileJson);
+    return file.path;
+  }
+}
 
 void main() {
   group('BCMediaImage', () {
-    testWidgets(
-      'a plain url is loaded by MediaImage',
-      (tester) async {
-        await tester.pumpWidget(
-          const MaterialApp(
-            home: BCMediaImage(url: 'https://example.invalid/pic.png'),
-          ),
-        );
+    testWidgets('a plain url is loaded by MediaImage', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: BCMediaImage(url: 'https://example.invalid/pic.png'),
+        ),
+      );
 
-        final image = tester.widget<Image>(find.byType(Image));
-        expect(image.image, isA<MediaImage>());
-        expect(
-          (image.image as MediaImage).url,
-          'https://example.invalid/pic.png',
-        );
+      final image = tester.widget<Image>(find.byType(Image));
+      expect(image.image, isA<MediaImage>());
+      expect(
+        (image.image as MediaImage).url,
+        'https://example.invalid/pic.png',
+      );
 
-        // The widget-test sandbox has no real network, so NetworkImage's own
-        // (pre-existing, unrelated to this fix) load attempt fails — that's
-        // expected here and not what this test is about, which is purely the
-        // ImageProvider BCMediaImage constructs for the plain path.
-        expect(tester.takeException(), isA<NetworkImageLoadException>());
-      },
-    );
+      // The widget-test sandbox has no real network, so NetworkImage's own
+      // (pre-existing, unrelated to this fix) load attempt fails — that's
+      // expected here and not what this test is about, which is purely the
+      // ImageProvider BCMediaImage constructs for the plain path.
+      expect(tester.takeException(), isA<NetworkImageLoadException>());
+    });
 
     testWidgets('encrypted file never touches Image.network — it always '
         'goes through the decrypt path, never the plaintext-URL one', (
@@ -126,10 +140,37 @@ void main() {
           EncryptedMediaCache.resolve('job-b', file),
         ];
         final results = await Future.wait(futures);
-        // Both calls key off the same mxc id (file['url']), so they share one
-        // in-flight request rather than starting two independent decrypt jobs.
+        // Both calls name the same attachment, so they share one in-flight
+        // request rather than starting two independent decrypt jobs.
         expect(results, [null, null]);
       },
     );
+
+    test('two attachments of one address are two files', () async {
+      final dir = Directory.systemTemp.createTempSync('bc_media_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final core = _FilePerRequest(dir);
+      BareChatBackend.injectTestBackend(core);
+      addTearDown(BareChatBackend.resetBackend);
+      addTearDown(EncryptedMediaCache.forgetSession);
+      Map<String, dynamic> sealed(String said) => {
+        'url': 'mxc://localhost/one',
+        'key': {'k': 'k-$said'},
+        'iv': 'iv-$said',
+        'hashes': {'sha256': 'sum-$said'},
+      };
+      final files = [
+        {'url': 'mxc://localhost/one'},
+        sealed('a'),
+        sealed('b'),
+      ];
+      final paths = await Future.wait([
+        for (final (i, file) in files.indexed)
+          EncryptedMediaCache.resolve('job-$i', file),
+      ]);
+      expect(paths.toSet(), hasLength(3));
+      expect([for (final f in files) EncryptedMediaCache.known(f)], paths);
+      expect(EncryptedMediaCache.known(sealed('c')), isNull);
+    });
   });
 }

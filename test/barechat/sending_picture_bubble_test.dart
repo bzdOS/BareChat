@@ -147,7 +147,9 @@ void main() {
 
   /// A file has no picture: its bubble shows the size it carries.
   void expectSizedFile(List<BCEvent> events) => expect(
-    events.singleWhere((e) => e.messageType == 'm.file').content?['info']?['size'],
+    events
+        .singleWhere((e) => e.messageType == 'm.file')
+        .content?['info']?['size'],
     400,
   );
 
@@ -292,13 +294,17 @@ void main() {
         () => EncryptedMediaCache.resolve(event.id, {'url': 'mxc://s/left'}),
       );
       expect(OutgoingPreview.heldBytes, greaterThan(0));
-      expect(EncryptedMediaCache.known('mxc://s/left'), isNotNull);
+      expect(EncryptedMediaCache.known({'url': 'mxc://s/left'}), isNotNull);
     }
 
     void expectForgotten(String when) {
       expect(OutgoingPreview.heldBytes, 0, reason: when);
       expect(OutgoingPreview.of(event), isNull, reason: when);
-      expect(EncryptedMediaCache.known('mxc://s/left'), isNull, reason: when);
+      expect(
+        EncryptedMediaCache.known({'url': 'mxc://s/left'}),
+        isNull,
+        reason: when,
+      );
     }
 
     BareChatBackend.enableTestMode();

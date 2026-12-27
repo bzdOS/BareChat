@@ -467,7 +467,10 @@ pub(crate) async fn attachment_to_file(
         None => value.get("url").and_then(|u| u.as_str()).filter(|u| u.starts_with("mxc://"))
             .ok_or_else(|| "not an attachment".to_string())?.to_owned(),
     };
-    if let Some(p) = media_cached_path(dirs, key, &url) {
+    let entry = media_entry(&url, &value);
+    let kept = media_cached_path(dirs, key, &entry)
+        .or_else(|| copy_kept_by_address(dirs, key, &entry, file.as_ref()?));
+    if let Some(p) = kept {
         index_existing_media(dirs, key, &url, room, event);
         return Ok(named_for_player(p, ext));
     }
@@ -481,7 +484,7 @@ pub(crate) async fn attachment_to_file(
         decryptor.read_to_end(&mut plaintext).map_err(|e| e.to_string())?;
         bytes = plaintext;
     }
-    let cache_path = store_decrypted_media_for(dirs, key, &url, room, event, &bytes)?;
+    let cache_path = store_decrypted_media_for(dirs, key, &entry, room, event, &bytes)?;
     // REQ-PLAT-026: this cache directory otherwise grows without bound
     // for the lifetime of the account — every attachment ever opened
     // stayed decrypted on disk forever, with no eviction of any kind.
@@ -490,6 +493,72 @@ pub(crate) async fn attachment_to_file(
     // action below.
     enforce_media_cache_cap(&dirs.cache, MEDIA_CACHE_MAX_BYTES);
     Ok(named_for_player(cache_path, ext))
+}
+
+// START_MEDIA_ENTRY
+/// purpose: The name the copies of an attachment are kept under. The address is
+///   the server's word and says nothing of the contents, so the name of an
+///   encrypted attachment carries what its sender said of them (key, counter,
+///   checksum), and an unencrypted one is kept apart from every encrypted one.
+/// input: url: the mxc address; file_json: what [attachment_to_file] takes
+/// output: `<address>#<what binds the copy>`; an address holds no `#`
+// END_MEDIA_ENTRY
+pub(crate) fn media_entry(url: &str, file_json: &serde_json::Value) -> String {
+    if file_json.get("key").is_none() {
+        return format!("{url}#open");
+    }
+    let said = |at: &str| file_json.pointer(at).cloned().unwrap_or_default();
+    let bound = serde_json::json!([said("/key/k"), said("/iv"), said("/hashes/sha256")]);
+    format!("{url}#{}", archive_file_name(&bound.to_string()))
+}
+
+/// The address of an entry; 0.7.0 kept copies under the address itself.
+fn entry_address(entry: &str) -> &str {
+    entry.rsplit_once('#').map_or(entry, |(url, _)| url)
+}
+
+/// A copy 0.7.0 kept under the address alone, taken over under its entry name
+/// when it is what this sender encrypted; else it is left out.
+fn copy_kept_by_address(
+    dirs: &MediaDirs,
+    key: &[u8; 32],
+    entry: &str,
+    file: &EncryptedFile,
+) -> Option<std::path::PathBuf> {
+    let url = entry_address(entry);
+    let plain = archive_get(&dirs.cache, key, url).or_else(|| archive_get(&dirs.archive, key, url))?;
+    if !was_encrypted_as(&plain, file) {
+        return None;
+    }
+    let path = store_decrypted_media_for(dirs, key, entry, None, None, &plain).ok()?;
+    for dir in [&dirs.cache, &dirs.archive, &dirs.plain] {
+        let _ = std::fs::remove_file(dir.join(archive_file_name(url)));
+    }
+    Some(path)
+}
+
+/// Whether encrypting `plain` as `file` says gives the bytes of its checksum.
+/// The cipher (AES-CTR) is its own inverse, so the decryptor makes them; it
+/// ends with an error, as its input is not what the checksum is of.
+fn was_encrypted_as(plain: &[u8], file: &EncryptedFile) -> bool {
+    use ruma::events::room::{EncryptedFileHash, EncryptedFileHashAlgorithm};
+    use sha2::Digest;
+    let info: MediaEncryptionInfo = file.clone().into();
+    let Some(EncryptedFileHash::Sha256(expected)) = info.hashes.get(&EncryptedFileHashAlgorithm::Sha256) else {
+        return false;
+    };
+    let expected = expected.clone().into_inner();
+    let mut input = Cursor::new(plain);
+    let Ok(mut cipher) = AttachmentDecryptor::new(&mut input, info) else { return false };
+    let mut sum = sha2::Sha256::new();
+    let mut buf = vec![0u8; 64 * 1024];
+    while let Ok(n) = cipher.read(&mut buf) {
+        if n == 0 {
+            break;
+        }
+        sum.update(&buf[..n]);
+    }
+    sum.finalize().as_slice() == expected.as_slice()
 }
 
 /// The working copy under a name carrying `ext`, for a player that goes by the
@@ -740,14 +809,16 @@ pub(crate) fn media_plain_dir(bc: &BareChatClient) -> std::path::PathBuf {
 /// format). A plaintext working copy exists in `dirs.plain` only because the
 /// Dart consumers (video player, share, open-with) need a file path; that
 /// directory is wiped at every client init and by the clear-cache action.
-pub(crate) fn media_cached_path(dirs: &MediaDirs, key: &[u8; 32], url: &str) -> Option<std::path::PathBuf> {
-    let p = dirs.plain.join(sanitize_cache_key(url));
+///
+/// A copy is found by its entry name ([media_entry]), never by the address.
+pub(crate) fn media_cached_path(dirs: &MediaDirs, key: &[u8; 32], entry: &str) -> Option<std::path::PathBuf> {
+    let p = dirs.plain.join(archive_file_name(entry));
     if p.is_file() { return Some(p); }
-    let plain = match archive_get(&dirs.cache, key, url) {
+    let plain = match archive_get(&dirs.cache, key, entry) {
         Some(b) => b,
         None => {
-            let b = archive_get(&dirs.archive, key, url)?;
-            let _ = archive_put(&dirs.cache, key, url, &b);
+            let b = archive_get(&dirs.archive, key, entry)?;
+            let _ = archive_put(&dirs.cache, key, entry, &b);
             b
         }
     };
@@ -763,6 +834,8 @@ pub(crate) static MEDIA_INDEX_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new
 
 pub(crate) fn media_event_index_key(event: &str) -> String { format!("evidx:{}", event) }
 pub(crate) fn media_url_index_key(url: &str) -> String { format!("urlidx:{}", url) }
+/// The entry names kept for one address: an erase is asked for by the address.
+pub(crate) fn media_entries_index_key(url: &str) -> String { format!("entryidx:{}", url) }
 
 pub(crate) fn index_load(dirs: &MediaDirs, key: &[u8; 32], ik: &str) -> Vec<String> {
     archive_get(&dirs.archive, key, ik)
@@ -787,34 +860,26 @@ pub(crate) fn index_add(dirs: &MediaDirs, key: &[u8; 32], ik: &str, item: &str) 
     }
 }
 
-pub(crate) fn store_decrypted_media(dirs: &MediaDirs, key: &[u8; 32], url: &str, room: Option<&str>, plain: &[u8]) -> Result<std::path::PathBuf, String> {
-    store_decrypted_media_for(dirs, key, url, room, None, plain)
+pub(crate) fn store_decrypted_media(dirs: &MediaDirs, key: &[u8; 32], entry: &str, room: Option<&str>, plain: &[u8]) -> Result<std::path::PathBuf, String> {
+    store_decrypted_media_for(dirs, key, entry, room, None, plain)
 }
 
-/// Stores the decrypted media and records it in the persistent encrypted
-/// indexes: room -> urls, event -> urls and url -> the index entries holding
-/// it (so an erase keeps every index in sync).
-pub(crate) fn store_decrypted_media_for(dirs: &MediaDirs, key: &[u8; 32], url: &str, room: Option<&str>, event: Option<&str>, plain: &[u8]) -> Result<std::path::PathBuf, String> {
-    archive_put(&dirs.cache, key, url, plain)?;
-    let _ = archive_put(&dirs.archive, key, url, plain);
-    let room = room.filter(|r| !r.is_empty());
-    let event = event.filter(|e| !e.is_empty());
-    if room.is_some() || event.is_some() {
+/// Stores the decrypted media under its entry name and records it in the
+/// persistent encrypted indexes: address -> entries, room -> addresses,
+/// event -> addresses and address -> the index entries holding it (so an erase
+/// keeps every index in sync). The indexes come first: a copy no index knows
+/// would outlive its erase.
+pub(crate) fn store_decrypted_media_for(dirs: &MediaDirs, key: &[u8; 32], entry: &str, room: Option<&str>, event: Option<&str>, plain: &[u8]) -> Result<std::path::PathBuf, String> {
+    let url = entry_address(entry);
+    if entry != url {
         let _g = MEDIA_INDEX_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let uk = media_url_index_key(url);
-        if let Some(r) = room {
-            let ik = media_room_index_key(r);
-            index_add(dirs, key, &ik, url);
-            index_add(dirs, key, &uk, &ik);
-        }
-        if let Some(e) = event {
-            let ik = media_event_index_key(e);
-            index_add(dirs, key, &ik, url);
-            index_add(dirs, key, &uk, &ik);
-        }
+        index_add(dirs, key, &media_entries_index_key(url), entry);
     }
+    index_existing_media(dirs, key, url, room, event);
+    archive_put(&dirs.cache, key, entry, plain)?;
+    let _ = archive_put(&dirs.archive, key, entry, plain);
     std::fs::create_dir_all(&dirs.plain).map_err(|e| e.to_string())?;
-    let p = dirs.plain.join(sanitize_cache_key(url));
+    let p = dirs.plain.join(archive_file_name(entry));
     write_whole(&p, plain)?;
     Ok(p)
 }
@@ -830,8 +895,8 @@ pub(crate) fn index_existing_media(dirs: &MediaDirs, key: &[u8; 32], url: &str, 
     }
 }
 
-/// Deletes the cache blob, archive blob and plaintext working copy of each
-/// url and drops it from every index. Caller holds MEDIA_INDEX_LOCK.
+/// Deletes the cache blob, archive blob and plaintext working copy of every
+/// entry of each url and drops it from every index. Caller holds MEDIA_INDEX_LOCK.
 /// Returns how many urls had anything removed.
 pub(crate) fn erase_media_urls_locked(dirs: &MediaDirs, key: &[u8; 32], urls: &[String]) -> usize {
     let mut n = 0;
@@ -843,18 +908,20 @@ pub(crate) fn erase_media_urls_locked(dirs: &MediaDirs, key: &[u8; 32], urls: &[
             index_save(dirs, key, &ik, &rest);
         }
         index_save(dirs, key, &uk, &[]);
-        for p in [
-            dirs.cache.join(archive_file_name(u)),
-            dirs.archive.join(archive_file_name(u)),
-            dirs.plain.join(sanitize_cache_key(u)),
-        ] {
-            if std::fs::remove_file(&p).is_ok() { any = true; }
-        }
-        // the player's names of the working copy
-        let named = format!("{}.", sanitize_cache_key(u));
-        for entry in std::fs::read_dir(&dirs.plain).into_iter().flatten().flatten() {
-            if entry.file_name().to_string_lossy().starts_with(&named) {
-                let _ = std::fs::remove_file(entry.path());
+        let entries = media_entries_index_key(u);
+        let mut names = vec![archive_file_name(u)];
+        names.extend(index_load(dirs, key, &entries).iter().map(|entry| archive_file_name(entry)));
+        index_save(dirs, key, &entries, &[]);
+        for name in names {
+            for dir in [&dirs.cache, &dirs.archive, &dirs.plain] {
+                if std::fs::remove_file(dir.join(&name)).is_ok() { any = true; }
+            }
+            // the player's names of the working copy
+            let named = format!("{name}.");
+            for file in std::fs::read_dir(&dirs.plain).into_iter().flatten().flatten() {
+                if file.file_name().to_string_lossy().starts_with(&named) {
+                    let _ = std::fs::remove_file(file.path());
+                }
             }
         }
         if any { n += 1; }
@@ -1282,8 +1349,8 @@ mod media_download_tests {
 mod media_file_tests {
     use super::{sanitize_cache_key, write_whole};
 
-    // The working copy of an encrypted attachment is named after its address,
-    // which the sender chooses: it must never come out as a runnable name.
+    // The working copy of a send still on the device is named after its local
+    // address: it must never come out as a runnable name.
     #[test]
     fn a_working_copy_name_has_no_extension() {
         for url in ["mxc://s/x.exe", "mxc://a.b/../c.desktop", "local:/p/q.bat"] {

@@ -35,19 +35,32 @@ import 'package:flutter/material.dart';
 /// Rust FFI job (barechat_decrypt_media), de-duplicating concurrent requests
 /// for the same attachment within this app session.
 ///
-/// The on-disk cache itself (keyed by the attachment's own mxc id, so a
-/// repeat call is a cheap disk hit rather than a re-download+re-decrypt)
-/// lives on the Rust side — this class only avoids kicking off a second,
-/// redundant FFI job while the first one for the same attachment is still
-/// in flight (e.g. two widgets for the same event rebuilding at once).
+/// The on-disk cache itself (keyed by the attachment's address and its sender's
+/// key, so a repeat call is a cheap disk hit rather than a re-download and a
+/// re-decrypt) lives on the Rust side — this class only avoids kicking off a
+/// second, redundant FFI job while the first one for the same attachment is
+/// still in flight (e.g. two widgets for the same event rebuilding at once).
 class EncryptedMediaCache {
   EncryptedMediaCache._();
   static final Map<String, Future<String?>> _inflight = {};
   static final Map<String, String> _resolved = {};
 
-  /// The file [url] already resolved to this session, if it is still there.
-  static String? known(String url) {
-    final path = _resolved[url];
+  /// What tells one attachment from another. The address alone does not: it is
+  /// the server's word, so the sender's key, counter and checksum go with it.
+  static String _idOf(String url, Map<String, dynamic> file) {
+    final key = file['key'];
+    final hashes = file['hashes'];
+    return jsonEncode([
+      url,
+      if (key is Map) key['k'],
+      file['iv'],
+      if (hashes is Map) hashes['sha256'],
+    ]);
+  }
+
+  /// The file [file] already resolved to this session, if it is still there.
+  static String? known(Map<String, dynamic> file) {
+    final path = _resolved[_idOf(file['url']?.toString() ?? '', file)];
     return path != null && File(path).existsSync() ? path : null;
   }
 
@@ -126,9 +139,9 @@ class EncryptedMediaCache {
   /// on failure (a transient failure is retried on the next call — nothing
   /// here caches an error).
   static Future<String?> resolve(String jobId, Map<String, dynamic> file) {
-    final url = file['url']?.toString() ?? jobId;
+    final id = _idOf(file['url']?.toString() ?? jobId, file);
     // a player's request names the file otherwise than a picture's does
-    final key = '$url ${file['ext'] ?? ''}';
+    final key = '$id ${file['ext'] ?? ''}';
     final session = _session;
     return _inflight.putIfAbsent(key, () async {
       try {
@@ -139,7 +152,7 @@ class EncryptedMediaCache {
           jsonEncode(payload),
         );
         if (session != _session) return null;
-        if (path != null) _resolved[url] = path;
+        if (path != null) _resolved[id] = path;
         return path;
       } catch (_) {
         return null;
@@ -225,8 +238,7 @@ class BCMediaImage extends StatelessWidget {
       future: EncryptedMediaCache.resolve(jobId!, f),
       builder: (context, snapshot) {
         // A file resolved before stays on screen while it is asked again.
-        final path =
-            snapshot.data ?? EncryptedMediaCache.known(f['url']?.toString() ?? '');
+        final path = snapshot.data ?? EncryptedMediaCache.known(f);
         if (path == null && snapshot.connectionState != ConnectionState.done) {
           final held = underlay;
           if (held != null) return _under(held);

@@ -49,14 +49,15 @@ class PendingPicture extends StatelessWidget {
     final local = event.content?[video ? 'x_local_thumbnail' : 'x_local_media'];
     final without = held != null ? _picture(held) : fallback;
     if (local is! String) return without;
+    final file = <String, dynamic>{'url': local};
     return FutureBuilder<String?>(
       future: EncryptedMediaCache.resolve(event.id, {
-        'url': local,
+        ...file,
         'room_id': ?EncryptedMediaCache.roomOf(event.id),
       }),
-      initialData: EncryptedMediaCache.known(local),
+      initialData: EncryptedMediaCache.known(file),
       builder: (context, snapshot) {
-        final path = snapshot.data ?? EncryptedMediaCache.known(local);
+        final path = snapshot.data ?? EncryptedMediaCache.known(file);
         if (path == null) return without;
         return _picture(
           OutgoingPreview.file(path),
@@ -105,10 +106,7 @@ class PendingName extends StatelessWidget {
         const SizedBox(width: BCTokens.space8),
         Flexible(
           child: Text(
-            [
-              event.body ?? '',
-              if (size is num) formatSize(size),
-            ].join('\n'),
+            [event.body ?? '', if (size is num) formatSize(size)].join('\n'),
             style: TextStyle(fontSize: BCTokens.sizeBody, color: color),
           ),
         ),

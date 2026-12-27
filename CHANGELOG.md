@@ -21,6 +21,7 @@ AI chats and reminders, and fixes for people with more than one account.
 - A call starts only from a button in the app.
 - Media saved automatically gets an extension of its kind.
 - An encrypted attachment is opened under its checked name.
+- A downloaded attachment is shown only for the message it was sent with.
 - Translating a message asks first and names the server its text goes to.
 - A picture in someone else's message or invitation could reveal your sign-in to
   another server.
