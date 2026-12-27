@@ -168,6 +168,10 @@ AI chats and reminders, and fixes for people with more than one account.
   to read a message. It now can, including one typed without a network.
 - A photo or a video being sent is shown at once instead of "Image
   unavailable".
+- A picture or a video sent without a network keeps its picture while it waits;
+  it could show as a name and a size, or as a plain file.
+- With more than one account, the one you switched to could look signed out
+  until it was opened again.
 - Linux packages name every library the app needs to start.
 - On a system without root certificates the app says so instead of crashing;
   plain http and the local agent keep working.
