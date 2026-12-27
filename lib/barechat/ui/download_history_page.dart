@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:barechat/barechat/features/open_external.dart';
 import 'package:barechat/barechat/features/safe_file_name.dart';
 import 'package:barechat/barechat/features/download_history.dart';
+import 'package:barechat/barechat/features/locale_fallbacks.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/barechat/ui/widgets/settings_shell.dart';
 import 'package:flutter/material.dart';
@@ -147,7 +148,7 @@ class _BCDownloadHistoryState extends State<BCDownloadHistory> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   subtitle: Text(
-                    '${DateFormat.yMMMd().add_jm().format(entry.savedAt)}\n${entry.path}',
+                    '${DateFormat.yMMMd(dateLocaleName(Localizations.localeOf(context))).add_jm().format(entry.savedAt)}\n${entry.path}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),

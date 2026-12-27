@@ -5,6 +5,7 @@
 // START_BUBBLE_FORMAT
 
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/features/locale_fallbacks.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 // Prefixed: intl exports its own TextDirection, which would otherwise
@@ -61,7 +62,7 @@ String selfDestructLabel(DateTime expiresAt, DateTime now) {
 /// it: the clock time in the locale's own 12h/24h convention. The day is on
 /// the timeline's date separator, the full date in the tooltip.
 String clockTime(DateTime dt, Locale locale) =>
-    intl.DateFormat.jm(locale.toString()).format(dt);
+    intl.DateFormat.jm(dateLocaleName(locale)).format(dt);
 
 /// REQ-L10N-003/REQ-SMALL-003: full date/time for the timestamp tooltip,
 /// e.g. 'Aug 2, 2:30 PM' in en_US or a 24h '2 août, 14:30'-style rendering
@@ -70,6 +71,6 @@ String clockTime(DateTime dt, Locale locale) =>
 /// convention, instead of the single hardcoded English/24h format this
 /// used to always produce regardless of the device's locale.
 String fullTimestamp(DateTime dt, Locale locale) {
-  final tag = locale.toString();
-  return '${intl.DateFormat.MMMd(tag).format(dt)}, ${intl.DateFormat.jm(tag).format(dt)}';
+  return '${intl.DateFormat.MMMd(dateLocaleName(locale)).format(dt)}, '
+      '${intl.DateFormat.jm(dateLocaleName(locale)).format(dt)}';
 }

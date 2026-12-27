@@ -25,7 +25,11 @@ What this checks, in order of severity:
      language it renders entirely in English. That is a false claim, not an
      incomplete translation, and it fails.
   2. Coverage dropping below the recorded baseline for any locale.
-  3. Reported, not failed: the overall picture, including how many template keys
+  3. An advertised language the app would throw on. intl and Flutter lack some
+     of them, so under lib/ a DateFormat takes dateLocaleName(...) and a
+     MaterialApp takes appLocalizationsDelegates
+     (lib/barechat/features/locale_fallbacks.dart).
+  4. Reported, not failed: the overall picture, including how many template keys
      have no translation in ANY locale -- the strings this project added itself.
 
 Exit 0 clean, 1 on a finding, 2 if the inputs cannot be read.
@@ -37,12 +41,18 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# L10N_DIR / L10N_RU_ALLOW exist so the tests can point the check at a scratch tree.
+# L10N_DIR / L10N_RU_ALLOW / L10N_LIB exist so the tests can point the check at a scratch tree.
 ARB_DIR = os.environ.get('L10N_DIR') or os.path.join(ROOT, 'lib', 'l10n')
 # ru is not ratcheted by a number: every template key must exist in intl_ru.arb
 # unless it is listed (one key per line, '#' comments) in this file. Adding a
 # string to en and ru needs no edit here, so patches no longer collide on a count.
 RU_ALLOW = os.environ.get('L10N_RU_ALLOW') or os.path.join(ROOT, 'scripts', 'l10n_ru_allow.txt')
+LIB_DIR = os.environ.get('L10N_LIB') or os.path.join(ROOT, 'lib')
+FALLBACKS = os.path.join('barechat', 'features', 'locale_fallbacks.dart')
+DATE_FORMAT = re.compile(r'\bDateFormat(?:\.\w+)?\(')
+# The locale comes first, or second after a literal pattern.
+NAMED = re.compile(r"""\s*(?:(?:'[^'\n]*'|"[^"\n]*")\s*,\s*)?dateLocaleName\(""")
+RAW_DELEGATES = re.compile(r'\bL10n\.localizationsDelegates\b')
 TEMPLATE = 'intl_en.arb'
 GENERATED = os.path.join(ARB_DIR, 'l10n.dart')
 
@@ -135,6 +145,25 @@ def advertised_locales():
     return out
 
 
+def unsafe_locale_uses():
+    found = []
+    for path in sorted(glob.glob(os.path.join(LIB_DIR, '**', '*.dart'), recursive=True)):
+        name = os.path.relpath(path, LIB_DIR)
+        # The generated strings name both in their doc comments only.
+        if name == FALLBACKS:
+            continue
+        with open(path, encoding='utf-8') as fh:
+            code = ''.join('\n' if line.lstrip().startswith('//') else line for line in fh)
+        for match in DATE_FORMAT.finditer(code):
+            if not NAMED.match(code, match.end()):
+                line = code.count('\n', 0, match.start()) + 1
+                found.append(f'lib/{name}:{line}: DateFormat without dateLocaleName(...)')
+        for match in RAW_DELEGATES.finditer(code):
+            line = code.count('\n', 0, match.start()) + 1
+            found.append(f'lib/{name}:{line}: use appLocalizationsDelegates')
+    return found
+
+
 def locale_of(path):
     name = os.path.basename(path)[len('intl_'):-len('.arb')]
     return name
@@ -204,7 +233,10 @@ def main():
             regressed.append(f'{loc}: {n} translated, baseline {floor} — a '
                              f'translation was removed')
 
-    # --- 3. the picture ------------------------------------------------------
+    # --- 3. languages the libraries do not know ------------------------------
+    unsafe = unsafe_locale_uses()
+
+    # --- 4. the picture ------------------------------------------------------
     everywhere_missing = set(template)
     for keys in keys_by_locale.values():
         everywhere_missing -= keys
@@ -228,6 +260,12 @@ def main():
               'what generates the entry in L10n.supportedLocales. Offering a '
               'language and rendering English is a false claim; not offering it '
               'is merely a gap.')
+        return 1
+
+    if unsafe:
+        print('\ncheck_l10n_coverage: A SHIPPED LANGUAGE WOULD THROW HERE:')
+        for line in unsafe:
+            print(f'  {line}')
         return 1
 
     if regressed:

@@ -9,6 +9,7 @@ import 'package:barechat/barechat/perf_trace.dart';
 import 'package:barechat/barechat/ui/core_log_overlay.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/features/dev_diagnostics.dart';
+import 'package:barechat/barechat/features/locale_fallbacks.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/features/locale_resolution.dart';
 import 'package:barechat/barechat/features/motion_prefs.dart';
@@ -173,7 +174,7 @@ class App extends StatelessWidget {
                     theme: theme,
                     darkTheme: darkTheme,
                     scrollBehavior: CustomScrollBehavior(),
-                    localizationsDelegates: L10n.localizationsDelegates,
+                    localizationsDelegates: appLocalizationsDelegates,
                     supportedLocales: L10n.supportedLocales,
                     // REQ-PLAT-002: replace Flutter's default
                     // basicLocaleListResolution with our own defensive

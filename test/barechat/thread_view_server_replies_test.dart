@@ -101,9 +101,9 @@ void main() {
       sendThreadRead: (_) async {},
     );
     expect(find.byType(BCDayDivider), findsNWidgets(2));
-    expect(find.text('5.3.2024'), findsOneWidget);
+    expect(find.text('March 5, 2024'), findsOneWidget);
     expect(
-      tester.getTopLeft(find.text('5.3.2024')).dy,
+      tester.getTopLeft(find.text('March 5, 2024')).dy,
       lessThan(tester.getTopLeft(find.text('later', findRichText: true)).dy),
     );
     await _teardown(tester, ctrl);

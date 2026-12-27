@@ -208,6 +208,7 @@ abstract final class ChatIds {
   static const encryptionStrip = 'chat.encryption-strip';
   static const checkKeys = 'chat.check-keys';
   static const messageList = 'chat.message-list';
+  static const stickyDay = 'chat.sticky-day';
   static const messageBubble = 'chat.message-bubble';
   static const serviceLine = 'chat.service-line';
   static const encryptionDivider = 'chat.encryption-divider';

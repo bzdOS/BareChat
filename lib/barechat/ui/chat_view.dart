@@ -35,6 +35,7 @@ import 'package:barechat/barechat/domain/scheduled_send_usecase.dart';
 import 'package:barechat/barechat/domain/location_beacon_usecase.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/features/locale_fallbacks.dart';
 import 'package:barechat/barechat/domain/thread_unread.dart';
 import 'package:barechat/barechat/domain/translate.dart';
 import 'package:barechat/barechat/domain/voice_usecase.dart';
@@ -3284,7 +3285,7 @@ class BCChatViewController extends BCChatViewState
     // (same infrastructure utils.dart's own timestamp helpers already use)
     // instead of a hardcoded English month abbreviation array.
     return intl.DateFormat.MMMd(
-      Localizations.localeOf(context).toString(),
+      dateLocaleName(Localizations.localeOf(context)),
     ).format(dt);
   }
 
@@ -8795,6 +8796,7 @@ class BCChatViewController extends BCChatViewState
                                         theme.colorScheme.surfaceContainerHigh,
                                     borderRadius: BorderRadius.circular(14),
                                     child: Semantics(
+                                      identifier: ChatIds.stickyDay,
                                       button: true,
                                       label: _stickyDayLabel(
                                         _ctrl.events.first.originServerTs,

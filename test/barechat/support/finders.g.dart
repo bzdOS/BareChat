@@ -296,6 +296,7 @@ abstract final class ChatFinders {
   static Finder get checkKeysByKey => find.byKey(ChatKeys.checkKeys);
   static Finder get messageList =>
       find.bySemanticsIdentifier(ChatIds.messageList);
+  static Finder get stickyDay => find.bySemanticsIdentifier(ChatIds.stickyDay);
   static Finder get messageBubble =>
       find.bySemanticsIdentifier(ChatIds.messageBubble);
   static Finder get serviceLine =>

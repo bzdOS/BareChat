@@ -14,6 +14,7 @@ import 'package:barechat/barechat/domain/core_error_kind.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart'
     show CoreError, SessionClosedError;
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/features/locale_fallbacks.dart';
 import 'package:barechat/barechat/features/linux_file_picker.dart';
 import 'package:barechat/barechat/generated/design_tokens.g.dart';
 import 'package:barechat/barechat/ui/html_link.dart';
@@ -1739,10 +1740,9 @@ String formatTimestamp(int ms, [Locale? locale]) {
     }
     return '${dt.day}/${dt.month}';
   }
-  final tag = locale.toString();
   return sameDay
-      ? intl.DateFormat.jm(tag).format(dt)
-      : intl.DateFormat.Md(tag).format(dt);
+      ? intl.DateFormat.jm(dateLocaleName(locale)).format(dt)
+      : intl.DateFormat.Md(dateLocaleName(locale)).format(dt);
 }
 
 /// REQ-CHAT-045/REQ-L10N-003/REQ-SMALL-003: "Discord style" timestamp —
@@ -1768,7 +1768,7 @@ String formatTimestamp(int ms, [Locale? locale]) {
 /// it to vary by locale.
 String discordStyleTimestamp(DateTime dt, L10n? l10n, Locale locale) {
   final now = DateTime.now();
-  final time = intl.DateFormat.jm(locale.toString()).format(dt);
+  final time = intl.DateFormat.jm(dateLocaleName(locale)).format(dt);
   final nowMs = now.millisecondsSinceEpoch;
   final dtMs = dt.millisecondsSinceEpoch;
   if (isSameDay(dtMs, nowMs)) return l10n?.todayAt(time) ?? 'Today at $time';

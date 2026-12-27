@@ -139,6 +139,9 @@ AI chats and reminders, and fixes for people with more than one account.
 
 ### Fixed
 
+- With the app in Esperanto, Interlingua, Interlingue, Kabyle, Cantonese or
+  Tibetan, messages and the chat list could not be drawn. Now they are, with
+  dates and built-in buttons in a close language where one's own is missing.
 - "Save file" in the notice about a file that is not opened could save the file
   refused before the one just tapped. The notice now names its file.
 - On Windows and Linux a link to a chat, or back from a browser sign-in, opens

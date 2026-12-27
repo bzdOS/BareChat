@@ -130,6 +130,7 @@ pub mod chat {
     pub const ENCRYPTION_STRIP: &str = "chat.encryption-strip";
     pub const CHECK_KEYS: &str = "chat.check-keys";
     pub const MESSAGE_LIST: &str = "chat.message-list";
+    pub const STICKY_DAY: &str = "chat.sticky-day";
     pub const MESSAGE_BUBBLE: &str = "chat.message-bubble";
     pub const SERVICE_LINE: &str = "chat.service-line";
     pub const ENCRYPTION_DIVIDER: &str = "chat.encryption-divider";

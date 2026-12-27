@@ -128,6 +128,7 @@ SPDX-License-Identifier: AGPL-3.0-or-later
     <widget id="encryption-strip" kind="text" semantics-id="chat.encryption-strip" key="encryption_strip" l10n-key="roomSettingsEndToEndEncrypted" />
     <widget id="check-keys" kind="button" semantics-id="chat.check-keys" key="check_keys" l10n-key="chatViewCheckKeys" />
     <widget id="message-list" kind="list" semantics-id="chat.message-list" />
+    <widget id="sticky-day" kind="button" semantics-id="chat.sticky-day" />
     <widget id="message-bubble" kind="list" semantics-id="chat.message-bubble" />
     <widget id="service-line" kind="text" semantics-id="chat.service-line" />
     <widget id="encryption-divider" kind="text" semantics-id="chat.encryption-divider" l10n-key="encryptionDivider" />

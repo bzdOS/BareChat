@@ -118,6 +118,7 @@ SEMANTICS_IDS = {
         'encryption-strip': 'chat.encryption-strip',
         'check-keys': 'chat.check-keys',
         'message-list': 'chat.message-list',
+        'sticky-day': 'chat.sticky-day',
         'message-bubble': 'chat.message-bubble',
         'service-line': 'chat.service-line',
         'encryption-divider': 'chat.encryption-divider',

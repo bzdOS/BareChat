@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'package:barechat/barechat/features/locale_fallbacks.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart' show StartupErrorIds, StartupErrorKeys;
 import 'package:barechat/barechat/ui/utils.dart' show confirmDialog, withSemanticsId;
 import 'package:barechat/l10n/l10n.dart';
@@ -42,7 +43,7 @@ class StartupErrorApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       locale: locale,
-      localizationsDelegates: L10n.localizationsDelegates,
+      localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: L10n.supportedLocales,
       home: Builder(
         builder: (context) {

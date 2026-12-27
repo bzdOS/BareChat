@@ -8,6 +8,7 @@
 /// dialogs); this sheet is what BareChat *can* actually offer: type a
 /// filename and the (already-attached-before) list filters live, instead
 /// of scrolling through it.
+import 'package:barechat/barechat/features/locale_fallbacks.dart';
 import 'package:barechat/barechat/features/sent_file_history.dart';
 import 'package:barechat/barechat/ui/generated/keys.g.dart'
     show ChatIds, ChatKeys;
@@ -184,7 +185,7 @@ class _BCRecentFilesPickerState extends State<BCRecentFilesPicker> {
                               overflow: TextOverflow.ellipsis,
                             ),
                             subtitle: Text(
-                              DateFormat.yMMMd().add_jm().format(entry.sentAt),
+                              DateFormat.yMMMd(dateLocaleName(Localizations.localeOf(context))).add_jm().format(entry.sentAt),
                             ),
                             onTap: () => Navigator.pop(context, entry),
                             trailing: IconButton(
