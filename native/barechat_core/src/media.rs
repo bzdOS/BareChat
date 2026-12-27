@@ -1026,7 +1026,7 @@ pub(crate) fn archive_key_from_file(path: &Path) -> Option<[u8; 32]> {
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    std::fs::write(path, k).ok()?;
+    crate::client_build::write_file_replacing(path, &k).ok()?;
     Some(k)
 }
 

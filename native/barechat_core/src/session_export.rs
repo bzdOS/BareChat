@@ -477,6 +477,50 @@ mod session_export_tests {
     }
 
     #[test]
+    fn a_marker_cut_short_is_not_a_store_without_encryption() {
+        let dir = temp_store_dir("cut_marker");
+        std::fs::write(Path::new(&dir).join(matrix_sdk::STATE_STORE_DATABASE_NAME), b"db").unwrap();
+        for text in ["", "{\"sche"] {
+            std::fs::write(store_marker_path(&dir), text).unwrap();
+            assert_eq!(store_state(&dir), (true, true), "{text:?}");
+        }
+        write_store_marker(&dir);
+        let whole = std::fs::read_to_string(store_marker_path(&dir)).unwrap();
+        assert!(whole.contains(STORE_MARKER_SCHEME), "the next open repairs it: {whole}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_store_asked_about_while_it_is_opened_again_is_encrypted_all_along() {
+        let dir = temp_store_dir("marker_race");
+        let key = std::ffi::CString::new(BASE64_STANDARD.encode(test_key(3))).unwrap();
+        write_store_marker(&dir);
+        let done = std::sync::atomic::AtomicBool::new(false);
+        std::thread::scope(|s| {
+            for _ in 0..2 {
+                s.spawn(|| {
+                    while !done.load(std::sync::atomic::Ordering::Relaxed) {
+                        let text = std::fs::read_to_string(store_marker_path(&dir)).unwrap_or_default();
+                        assert!(text.contains(STORE_MARKER_SCHEME), "read while it was written: {text:?}");
+                        assert_eq!(store_state(&dir), (true, true));
+                    }
+                });
+            }
+            let opened = std::panic::catch_unwind(|| {
+                let db = std::ffi::CString::new(dir.clone()).unwrap();
+                for _ in 0..30 {
+                    crate::barechat_destroy(crate::barechat_init(db.as_ptr(), key.as_ptr()));
+                    for _ in 0..200 { write_store_marker(&dir); }
+                }
+            });
+            done.store(true, std::sync::atomic::Ordering::Relaxed);
+            opened.unwrap();
+        });
+        crate::store::wait_teardown(Some(&dir));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn store_state_flags_a_pre_encryption_store_as_needing_migration() {
         // THE case this whole mechanism exists for. A database with no marker
         // is a store from a build that predates at-rest encryption. Opening

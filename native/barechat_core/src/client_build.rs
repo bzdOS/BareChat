@@ -171,10 +171,13 @@ pub(crate) fn passed_store_key(text: &str) -> Result<Option<[u8; 32]>, &'static 
 pub(crate) fn store_state(db_path: &str) -> (bool, bool) {
     let dir = Path::new(db_path);
     let marker = store_marker_path(db_path);
-    let encrypted = std::fs::read_to_string(&marker)
-        .ok()
-        .and_then(|s| serde_json::from_str::<StoreMarker>(&s).ok())
-        .is_some_and(|m| m.scheme == STORE_MARKER_SCHEME);
+    // A marker that is there and cannot be read is still a marker: a store
+    // taken for an unencrypted one opens without its key and looks signed out.
+    let encrypted = match std::fs::read_to_string(&marker) {
+        Ok(text) => serde_json::from_str::<StoreMarker>(&text)
+            .map_or(true, |m| m.scheme == STORE_MARKER_SCHEME),
+        Err(e) => e.kind() != std::io::ErrorKind::NotFound,
+    };
     // matrix-sdk names its state database with this exact constant, so an
     // existing one is the authoritative "a store lives here" signal —
     // session.json alone is not (an import writes it before any store
@@ -200,13 +203,18 @@ pub(crate) fn make_private_dir(path: &str) {
 }
 
 /// Record that the store at `db_path` is encrypted, so a later open knows to
-/// supply the key. Written only after the directory exists.
+/// supply the key. Written only after the directory exists, and only when it is
+/// not there yet: another handle may be asking about the same store.
 pub(crate) fn write_store_marker(db_path: &str) {
     let _ = std::fs::create_dir_all(db_path);
     make_private_dir(db_path);
-    if let Ok(json) = serde_json::to_string(&StoreMarker { scheme: STORE_MARKER_SCHEME.to_owned() })
-    {
-        let _ = std::fs::write(store_marker_path(db_path), json);
+    let marker = store_marker_path(db_path);
+    let Ok(json) = serde_json::to_string(&StoreMarker { scheme: STORE_MARKER_SCHEME.to_owned() }) else { return };
+    if std::fs::read_to_string(&marker).is_ok_and(|text| text == json) {
+        return;
+    }
+    if let Err(e) = write_file_replacing(&marker, json.as_bytes()) {
+        tracing::warn!("store marker not written path={} error={e}", marker.display());
     }
 }
 
@@ -783,9 +791,12 @@ pub(crate) fn try_save_session(
 
 /// Write `bytes` to a sibling temp file, flush it to disk, then rename it over
 /// `path`. The rename is retried a few times: on Windows a reader holding the
-/// target open (a scanner, a backup tool) makes it fail for a moment.
+/// target open (a scanner, a backup tool) makes it fail for a moment. One write
+/// at a time: two handles of one store share the name of the temp file.
 pub(crate) fn write_file_replacing(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|p| p.into_inner());
     let mut tmp_name = path.file_name().map(|n| n.to_os_string()).unwrap_or_default();
     tmp_name.push(".tmp");
     let tmp = path.with_file_name(tmp_name);

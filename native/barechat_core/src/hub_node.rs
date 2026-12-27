@@ -78,7 +78,7 @@ fn node_name(dir: &Path) -> Result<String, String> {
     if let Some(parent) = file.parent() {
         std::fs::create_dir_all(parent).map_err(|e| format!("hub node name: {e}"))?;
     }
-    std::fs::write(&file, &name).map_err(|e| format!("hub node name: {e}"))?;
+    crate::client_build::write_file_replacing(&file, name.as_bytes()).map_err(|e| format!("hub node name: {e}"))?;
     Ok(name)
 }
 // END_HUB_NODE_NAME
