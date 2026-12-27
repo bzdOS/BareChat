@@ -171,7 +171,8 @@ AI chats and reminders, and fixes for people with more than one account.
 - A picture or a video sent without a network keeps its picture while it waits;
   it could show as a name and a size, or as a plain file.
 - With more than one account, the one you switched to could look signed out
-  until it was opened again.
+  until it was opened again. On a poor connection a switch could also end on the
+  sign-in page.
 - Linux packages name every library the app needs to start.
 - On a system without root certificates the app says so instead of crashing;
   plain http and the local agent keep working.

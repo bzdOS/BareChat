@@ -388,6 +388,7 @@ class AccountManager extends ChangeNotifier {
         await AppState().endLiveSessions();
         _keptFiles += await b.keepUnsentMedia();
       }
+      _activating = target.userId;
       await _stopBackgroundSession(target.userId);
       _activeIndex = index;
       await _persist();
@@ -396,6 +397,7 @@ class AccountManager extends ChangeNotifier {
       // AppState.init()'s matching call for the normal-startup case.
       unawaited(AppState().calls.init());
       if (b.isLoggedIn) await b.startSync();
+      _activating = null;
       if (oldUserId != null && oldUserId != target.userId) {
         unawaited(_startBackgroundSessionForUserId(oldUserId));
       }
@@ -403,6 +405,7 @@ class AccountManager extends ChangeNotifier {
       failure = e.runtimeType;
       rethrow;
     } finally {
+      _activating = null;
       PerfTrace.event(
         'account_switch_end',
         ms: watch.elapsedMilliseconds,
@@ -508,6 +511,7 @@ class AccountManager extends ChangeNotifier {
   ) async {
     final account = _findByUserId(userId);
     if (account == null) return null;
+    await _starting[userId];
     final live = _background[userId]?.backend;
     RustSdkBackend? throwaway;
     if (live == null) {
@@ -565,27 +569,36 @@ class AccountManager extends ChangeNotifier {
 
   Future<void> _startBackgroundSessionForUserId(String userId) async {
     if (_background.containsKey(userId)) return; // already running
-    if (_starting.contains(userId)) return; // being opened
+    if (_starting.containsKey(userId)) return; // being opened
+    if (userId == _activating) return; // the app itself is opening it
     final account = _findByUserId(userId);
     if (account == null) return; // logged out/removed meanwhile
     // Safety net: never open the same store the active singleton is
     // currently using (see BackgroundAccountSession's own doc comment).
     if (account.dbPath == BareChatBackend().dbPath) return;
-    _starting.add(userId);
-    final BackgroundAccountSession? session;
+    final opened = Completer<void>();
+    _starting[userId] = opened.future;
+    BackgroundAccountSession? session;
     try {
       session = await backgroundSessionStarter(
         userId: account.userId,
         homeserver: account.homeserver,
         dbPath: account.dbPath,
       );
+      if (session != null) _background[userId] = session;
     } finally {
       _starting.remove(userId);
+      opened.complete();
     }
-    if (session != null) _background[userId] = session;
   }
 
-  final Set<String> _starting = {};
+  /// Accounts whose background session is being opened, each with the end of
+  /// that opening: until then the store is in use, though no session of it is
+  /// in [_background] yet.
+  final Map<String, Future<void>> _starting = {};
+
+  /// The account a switch is opening as the active one.
+  String? _activating;
 
   int _keptFiles = 0;
 
@@ -597,6 +610,7 @@ class AccountManager extends ChangeNotifier {
   }
 
   Future<void> _stopBackgroundSession(String userId) async {
+    await _starting[userId];
     final session = _background.remove(userId);
     session?.dispose();
   }

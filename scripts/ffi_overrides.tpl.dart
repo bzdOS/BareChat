@@ -61,6 +61,7 @@
   @override
   Future<void> init({String? dbPath, required StoreKey storeKey}) async {
     _check();
+    if (!await _storeFree(dbPath)) return;
     final path = dbPath?.toNativeUtf8(allocator: malloc) ?? nullptr;
     // Empty string, not nullptr, is the "no encryption" signal the Rust side
     // documents — decode_store_key treats both the same, but passing the
@@ -72,9 +73,6 @@
       // open store) would stay alive forever. Release it first, which also
       // closes its store before the new one opens.
       _releaseLiveHandle();
-      // An init after dispose() brings the backend back to life, so a later
-      // dispose() destroys this handle instead of returning early.
-      _destroyed = false;
       _openPath = dbPath;
       _handle = _init(path, key);
       // No handle: the core refused the storage key it was given.
@@ -720,7 +718,7 @@
   bool _destroyed = false;
   /// Handles replaced by a second [init]/[initOffUi] while background reads
   /// were still inside the core on them; destroyed when the last read ends.
-  final List<Pointer<Void>> _retiredHandles = [];
+  final List<(Pointer<Void>, String?)> _retiredHandles = [];
 
   /// Destroys the live handle and clears it, so a new one can take its place.
   /// With background reads in flight the destroy waits for them (same rule as
@@ -732,7 +730,7 @@
     // The deferred dispose (if any) was about this handle: it is handled here.
     _disposeDeferred = false;
     if (_ownProfileReadsInFlight > 0) {
-      _retiredHandles.add(old);
+      _retiredHandles.add((old, _openPath));
     } else {
       _destroy(old);
     }
@@ -747,14 +745,14 @@
   Completer<void>? _drained;
 
   bool _closing(String? path) =>
-      _retiredHandles.isNotEmpty ||
+      _retiredHandles.any((h) => path == null || h.$2 == path) ||
       ((_destroyed || _disposeDeferred) &&
           (path == null || _openPath == path));
 
   /// purpose: Resolves once the store at [dbPath] (null: every store) that its
   ///   owner released is really closed: the deferred destroys have run and the
   ///   core's closing threads have finished. Never blocks the UI isolate.
-  ///   Await it before deleting a store directory.
+  ///   Await it before opening the store again or deleting its directory.
   static Future<void> storeClosed(String? dbPath) async {
     while (true) {
       final closing =
@@ -764,6 +762,21 @@
           [for (final b in closing) (b._drained ??= Completer<void>()).future]);
     }
     await _waitTeardownIsolate(dbPath ?? '');
+  }
+
+  /// purpose: Before this backend opens the store at [dbPath]: lets go of what
+  ///   it holds and waits until nobody still has that store open. A client
+  ///   that is closing writes to it, and the core then fails to open it
+  ///   ("database is locked"), which reads as an account that is signed out.
+  /// output: false when the backend was disposed meanwhile: open nothing.
+  /// sideEffects: an init after dispose() brings the backend back to life, so
+  ///   a later dispose() destroys the new handle instead of returning early.
+  Future<bool> _storeFree(String? dbPath) async {
+    _releaseLiveHandle();
+    _destroyed = false;
+    if (dbPath == null || dbPath.isEmpty) return true;
+    await storeClosed(dbPath);
+    return !_destroyed && !_disposeDeferred;
   }
 
   static Future<void> _waitTeardownIsolate(String dbPath) => Isolate.run(() {
@@ -783,7 +796,7 @@
   /// The last in-flight background read ended: run what was held back for it.
   void _readsDrained() {
     _busyBackends.remove(this);
-    for (final h in _retiredHandles) {
+    for (final (h, _) in _retiredHandles) {
       _destroy(h);
     }
     _retiredHandles.clear();
@@ -853,6 +866,7 @@
     required StoreKey storeKey,
   }) async {
     _check();
+    if (!await _storeFree(dbPath)) return;
     // Same rule as [init]: never overwrite a live handle.
     _releaseLiveHandle();
     _openPath = dbPath;

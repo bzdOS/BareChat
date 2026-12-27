@@ -104,6 +104,70 @@ void main() {
     },
   );
 
+  group('a store is opened once its last client is closed:', () {
+    const path = '/nowhere/one.db';
+    const other = '/nowhere/two.db';
+    const key = StoreKey.unencrypted();
+    late _Core core;
+    late Completer<void> gate;
+    late Future<void> read;
+    late RustSdkBackend old;
+
+    setUp(() async {
+      core = _Core();
+      old = RustSdkBackend.withLookup(core.lookup);
+      await old.init(dbPath: path, storeKey: key);
+      gate = Completer<void>();
+      read = old.guardedReadForTest(() => gate.future);
+    });
+
+    Future<void> settle() =>
+        Future<void>.delayed(const Duration(milliseconds: 500));
+
+    test('another backend waits for the call inside the old one', () async {
+      old.dispose();
+      final next = RustSdkBackend.withLookup(core.lookup);
+      final opening = next.init(dbPath: path, storeKey: key);
+      await settle();
+      expect(core.inited, [100], reason: 'the old client still writes to it');
+      gate.complete();
+      await Future.wait([read, opening]);
+      expect(core.destroyed, contains(100));
+      expect(core.inited, [100, 101]);
+      next.dispose();
+    });
+
+    test('the same backend waits for its own old client', () async {
+      final opening = old.init(dbPath: path, storeKey: key);
+      await settle();
+      expect(core.inited, [100]);
+      gate.complete();
+      await Future.wait([read, opening]);
+      expect(core.inited, [100, 101]);
+      old.dispose();
+    });
+
+    test('another store is not held up', () async {
+      await old.init(dbPath: other, storeKey: key);
+      expect(core.inited, [100, 101]);
+      gate.complete();
+      await read;
+      expect(core.destroyed, contains(100));
+      expect(core.destroyed, isNot(contains(101)));
+      old.dispose();
+    });
+
+    test('disposed while it waited: nothing is opened', () async {
+      old.dispose();
+      final next = RustSdkBackend.withLookup(core.lookup);
+      final opening = next.init(dbPath: path, storeKey: key);
+      next.dispose();
+      gate.complete();
+      await Future.wait([read, opening]);
+      expect(core.inited, [100]);
+    });
+  });
+
   test('withLookup omitting wake symbols binds no real wake function', () {
     // Class guard for the finalize segfault: wake registration is optional.
     // A fake lookup that provides no wake symbol leaves the binding null
