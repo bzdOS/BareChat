@@ -754,6 +754,14 @@
   ///   core's closing threads have finished. Never blocks the UI isolate.
   ///   Await it before opening the store again or deleting its directory.
   static Future<void> storeClosed(String? dbPath) async {
+    await _callsEnded(dbPath);
+    await _waitTeardownIsolate(dbPath ?? '');
+  }
+
+  /// The part of [storeClosed] the core cannot know of: calls still inside it
+  /// hold back a destroy. A closing it was told of the core waits for itself,
+  /// in its own opening of the store.
+  static Future<void> _callsEnded(String? dbPath) async {
     while (true) {
       final closing =
           _busyBackends.where((b) => b._closing(dbPath)).toList();
@@ -761,12 +769,11 @@
       await Future.wait(
           [for (final b in closing) (b._drained ??= Completer<void>()).future]);
     }
-    await _waitTeardownIsolate(dbPath ?? '');
   }
 
   /// purpose: Before this backend opens the store at [dbPath]: lets go of what
-  ///   it holds and waits until nobody still has that store open. A client
-  ///   that is closing writes to it, and the core then fails to open it
+  ///   it holds and waits until no call is still inside a client of that
+  ///   store. Such a client writes to it, and the core then fails to open it
   ///   ("database is locked"), which reads as an account that is signed out.
   /// output: false when the backend was disposed meanwhile: open nothing.
   /// sideEffects: an init after dispose() brings the backend back to life, so
@@ -775,7 +782,7 @@
     _releaseLiveHandle();
     _destroyed = false;
     if (dbPath == null || dbPath.isEmpty) return true;
-    await storeClosed(dbPath);
+    await _callsEnded(dbPath);
     return !_destroyed && !_disposeDeferred;
   }
 
