@@ -206,6 +206,7 @@ class _StoriesBarState extends State<StoriesBar> {
     return SizedBox(
       height: _barHeight,
       child: ListView.builder(
+        addAutomaticKeepAlives: false,
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         itemCount: itemCount,

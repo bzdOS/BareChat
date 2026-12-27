@@ -22,6 +22,7 @@ CHECKS=(
   check_ffi_handle_guard.py check_no_double_free.py test_check_no_double_free.py check_arb_duplicates.py
   check_screen_session.py test_check_screen_session.py check_session_backend.py
   check_store_open.py test_check_store_open.py
+  check_row_keep_alive.py test_check_row_keep_alive.py
   ../tool/check_selectors.py ../tool/test_check_selectors.py ../tool/check_1024_no_alpha.py
   check_prefs_writes.py test_check_prefs_writes.py check_pref_key_literals.py
   check_ui_file_size.py test_check_ui_file_size.py check_ui_logic.py check_media_requests.py test_check_media_requests.py check_external_open.py test_check_external_open.py test_share_intake_kotlin.py

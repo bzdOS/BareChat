@@ -258,6 +258,7 @@ class _BCSpacesSidebarState extends State<BCSpacesSidebar> {
                       ),
                     )
                   : ListView(
+                    addAutomaticKeepAlives: false,
                       key: const Key('spaces-sidebar-tree'),
                       children: [
                         for (final space in topLevel)

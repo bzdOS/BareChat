@@ -1139,6 +1139,7 @@ class _HubOverviewPageState extends State<HubOverviewPage> {
   Widget _projectStrip() => SizedBox(
     height: 48,
     child: ListView.builder(
+      addAutomaticKeepAlives: false,
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
       itemCount: _rooms.length,

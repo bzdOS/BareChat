@@ -170,6 +170,8 @@ AI chats and reminders, and fixes for people with more than one account.
   unavailable".
 - A picture or a video sent without a network keeps its picture while it waits;
   it could show as a name and a size, or as a plain file.
+- After an account switch the chat list could stop taking the mouse: no click,
+  wheel or highlight worked until another screen was opened.
 - With more than one account, the one you switched to could look signed out
   until it was opened again. On a poor connection a switch could also end on the
   sign-in page.

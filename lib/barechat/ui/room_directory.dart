@@ -550,6 +550,7 @@ class _BCRoomDirectoryState extends State<BCRoomDirectory> {
       );
     }
     return ListView.builder(
+      addAutomaticKeepAlives: false,
       controller: _scrollController,
       itemCount:
           visibleRooms.length +

@@ -117,12 +117,15 @@ class CodeBlock extends StatelessWidget {
 /// Collapsible plain-text body: renders up to [maxLines] with an ellipsis and,
 /// when truncated, a "Show more"/"Show less" toggle that expands to full text.
 class ExpandableText extends StatefulWidget {
+  /// Names the message among those of its list.
+  final Object storageId;
   final String text;
   final int maxLines;
   final TextStyle style;
   final TextDirection? textDirection;
 
-  const ExpandableText({super.key, 
+  const ExpandableText({super.key,
+    required this.storageId,
     required this.text,
     required this.maxLines,
     required this.style,
@@ -133,24 +136,18 @@ class ExpandableText extends StatefulWidget {
   State<ExpandableText> createState() => _ExpandableTextState();
 }
 
-class _ExpandableTextState extends State<ExpandableText>
-    with AutomaticKeepAliveClientMixin<ExpandableText> {
-  bool _expanded = false;
+class _ExpandableTextState extends State<ExpandableText> {
+  // An opened message stays open when it is scrolled away and back
+  // (REQ-CHAT-048): the row is built anew, so the choice is kept in the
+  // enclosing PageStorage. The row itself is not kept alive, see
+  // scripts/check_row_keep_alive.py.
+  late bool _expanded =
+      PageStorage.maybeOf(context)?.readState(context, identifier: _id) == true;
 
-  // REQ-CHAT-048 ("open a chat with expanded details... scroll and confirm
-  // the element stays expanded"): without this, an expanded long message's
-  // `_expanded` flag lived only in this State object, which the enclosing
-  // timeline ListView.builder disposes once the bubble scrolls far enough
-  // off-screen — scrolling back created a brand-new State with `_expanded`
-  // back to its `false` default, silently re-collapsing a message the user
-  // had deliberately expanded. Only keeps the (comparatively rare) expanded
-  // bubbles alive off-screen, not every message in the timeline.
-  @override
-  bool get wantKeepAlive => _expanded;
+  Object get _id => (ExpandableText, widget.storageId);
 
   @override
   Widget build(BuildContext context) {
-    super.build(context); // required by AutomaticKeepAliveClientMixin
     final maxLines = widget.maxLines;
     final style = widget.style;
     return LayoutBuilder(
@@ -198,9 +195,8 @@ class _ExpandableTextState extends State<ExpandableText>
                 child: TextButton(
                   onPressed: () => setState(() {
                     _expanded = !_expanded;
-                    // Tells AutomaticKeepAliveClientMixin that
-                    // wantKeepAlive's value may just have changed.
-                    updateKeepAlive();
+                    PageStorage.maybeOf(context)
+                        ?.writeState(context, _expanded, identifier: _id);
                   }),
                   style: TextButton.styleFrom(
                     foregroundColor: style.color,

@@ -222,6 +222,7 @@ class _BCMediaLibraryState extends State<BCMediaLibrary> {
               ),
             )
           : GridView.builder(
+            addAutomaticKeepAlives: false,
               padding: const EdgeInsets.all(3),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 3,

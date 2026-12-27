@@ -565,6 +565,7 @@ class _HubViewBoardState extends State<HubViewBoard> {
       explicitChildNodes: true,
       child: board == null
           ? ListView.builder(
+            addAutomaticKeepAlives: false,
               padding: const EdgeInsets.all(14),
               itemCount: _count,
               itemBuilder: (context, i) => _padded(i),
@@ -724,6 +725,7 @@ class _HubViewBoardState extends State<HubViewBoard> {
             child: folded
                 ? const SizedBox.shrink()
                 : ListView.builder(
+                  addAutomaticKeepAlives: false,
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     itemCount: _length(board, column),
                     itemBuilder: (context, i) =>
@@ -935,6 +937,7 @@ class _HubViewBoardState extends State<HubViewBoard> {
     }
 
     final cardList = SliverList.builder(
+      addAutomaticKeepAlives: false,
       itemCount: _length(board, chosen),
       itemBuilder: (context, i) => _cardAt(context, board, chosen, i),
     );

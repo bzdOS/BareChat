@@ -166,6 +166,7 @@ class HubJournalList extends StatelessWidget {
   Widget build(BuildContext context) {
     if (lazy) {
       return ListView.builder(
+        addAutomaticKeepAlives: false,
         shrinkWrap: true,
         itemCount: entries.length,
         itemBuilder: (context, i) => _row(context, entries.length - 1 - i),
@@ -298,6 +299,7 @@ class HubPresenceStrip extends StatelessWidget {
           container: true,
           explicitChildNodes: true,
           child: ListView.builder(
+            addAutomaticKeepAlives: false,
             shrinkWrap: true,
             itemCount: everyone.length,
             itemBuilder: (context, i) => Align(

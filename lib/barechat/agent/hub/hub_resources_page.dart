@@ -251,6 +251,7 @@ class _HubResourcesPageState extends State<HubResourcesPage> {
                   ),
                 )
               : ListView.builder(
+                addAutomaticKeepAlives: false,
                   itemCount: rows.length,
                   itemBuilder: (context, i) => switch (rows[i]) {
                     final HubResource item => Semantics(
@@ -382,6 +383,7 @@ class _HubResourceDetailState extends State<HubResourceDetail> {
     if (graph == null) return const Center(child: CircularProgressIndicator());
     final rows = hubResourceTree(graph);
     return ListView(
+      addAutomaticKeepAlives: false,
       padding: const EdgeInsets.all(16),
       children: [
         Wrap(

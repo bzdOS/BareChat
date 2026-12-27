@@ -199,6 +199,7 @@ class _BCGifSearchSheetState extends State<BCGifSearchSheet> {
                           ),
                         )
                       : GridView.builder(
+                        addAutomaticKeepAlives: false,
                           padding: const EdgeInsets.all(8),
                           gridDelegate:
                               const SliverGridDelegateWithFixedCrossAxisCount(

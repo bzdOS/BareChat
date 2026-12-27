@@ -218,6 +218,7 @@ class BCSettingsList extends StatelessWidget {
   }) : _delegate = SliverChildBuilderDelegate(
          itemBuilder,
          childCount: itemCount,
+         addAutomaticKeepAlives: false,
        );
 
   final SliverChildDelegate _delegate;

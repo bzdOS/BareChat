@@ -213,6 +213,7 @@ class _HubProjectListState extends State<HubProjectList> {
     final l10n = L10n.of(context);
     final rooms = _found;
     final list = ListView.builder(
+      addAutomaticKeepAlives: false,
       controller: _scroll,
       itemExtent: _rowExtent,
       itemCount: rooms.length,

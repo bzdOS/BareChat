@@ -1022,6 +1022,7 @@ class HubList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView.separated(
+      addAutomaticKeepAlives: false,
       shrinkWrap: true,
       primary: false,
       itemCount: children.length,

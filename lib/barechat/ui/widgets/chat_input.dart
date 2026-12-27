@@ -253,6 +253,7 @@ class BCPendingFilesBar extends StatelessWidget {
       // shouldn't be able to push the composer itself off-screen.
       constraints: const BoxConstraints(maxHeight: 160),
       child: ListView.builder(
+        addAutomaticKeepAlives: false,
         shrinkWrap: true,
         padding: const EdgeInsets.symmetric(vertical: 4),
         itemCount: files.length,

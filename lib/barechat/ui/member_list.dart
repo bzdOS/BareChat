@@ -466,6 +466,7 @@ class BCMemberListState extends State<BCMemberList>
                           ),
                         )
                       : ListView.builder(
+                        addAutomaticKeepAlives: false,
                           itemCount: _filtered.length,
                           itemBuilder: (context, index) {
                             final member = _filtered[index];

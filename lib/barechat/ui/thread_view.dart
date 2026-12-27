@@ -548,6 +548,7 @@ void showThreadListSheet(
                 else
                   Flexible(
                     child: ListView(
+                      addAutomaticKeepAlives: false,
                       shrinkWrap: true,
                       children: [
                         for (final rootId in rootIds)

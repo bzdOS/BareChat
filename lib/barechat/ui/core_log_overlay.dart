@@ -191,6 +191,7 @@ class _CoreLogOverlayState extends State<CoreLogOverlay> {
                 height: 160,
                 color: const Color(0xFF000000).withValues(alpha: 0.6),
                 child: ListView.builder(
+                  addAutomaticKeepAlives: false,
                   controller: _scroll,
                   itemCount: _lines.length,
                   itemBuilder: (_, i) => Text(

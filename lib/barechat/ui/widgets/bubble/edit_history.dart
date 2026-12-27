@@ -27,6 +27,7 @@ Future<void> showEditHistoryDialog(BuildContext context, BCEvent event) {
       content: SizedBox(
         width: 360,
         child: ListView(
+          addAutomaticKeepAlives: false,
           shrinkWrap: true,
           children: [
             for (var i = 0; i < versions.length; i++)

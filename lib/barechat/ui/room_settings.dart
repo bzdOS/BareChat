@@ -924,6 +924,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
         content: SizedBox(
           width: double.maxFinite,
           child: ListView.builder(
+            addAutomaticKeepAlives: false,
             shrinkWrap: true,
             itemCount: failures.length,
             itemBuilder: (context, i) => ListTile(

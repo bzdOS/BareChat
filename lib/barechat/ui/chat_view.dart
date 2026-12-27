@@ -3605,6 +3605,7 @@ class BCChatViewController extends BCChatViewState
       showDragHandle: true,
       builder: (sheetCtx) => SafeArea(
         child: ListView.builder(
+          addAutomaticKeepAlives: false,
           shrinkWrap: true,
           itemCount: results.length,
           itemBuilder: (itemCtx, i) {
@@ -4756,6 +4757,7 @@ class BCChatViewController extends BCChatViewState
                       constraints: const BoxConstraints(maxHeight: 320),
                       key: ChatKeys.scheduledList,
                       child: Semantics(identifier: ChatIds.scheduledList, explicitChildNodes: true, child: ListView(
+                        addAutomaticKeepAlives: false,
                         shrinkWrap: true,
                         children: [
                           for (final m in scheduled)
@@ -5326,6 +5328,7 @@ class BCChatViewController extends BCChatViewState
                 const SizedBox(height: 12),
                 Expanded(
                   child: ListView(
+                    addAutomaticKeepAlives: false,
                     children: [
                       for (final row in rows)
                         Padding(
@@ -8940,6 +8943,7 @@ class BCChatViewController extends BCChatViewState
                           height: 120,
                           color: theme.colorScheme.surfaceContainerHigh,
                           child: ListView(
+                            addAutomaticKeepAlives: false,
                             children: [
                               if (_mentionResults.isNotEmpty)
                                 for (final m in _mentionResults)
@@ -9958,6 +9962,7 @@ class _ForwardRoomPickerState extends State<_ForwardRoomPicker> {
             const SizedBox(height: 8),
             Flexible(
               child: ListView(
+                addAutomaticKeepAlives: false,
                 shrinkWrap: true,
                 children: [
                   for (final (index, r) in filtered.indexed)

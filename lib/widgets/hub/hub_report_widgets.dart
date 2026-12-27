@@ -193,6 +193,7 @@ class HubDigestButton extends StatelessWidget {
           content: SizedBox(
             width: 480,
             child: ListView(
+              addAutomaticKeepAlives: false,
               shrinkWrap: true,
               children: [
                 for (final line in lines)

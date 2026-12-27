@@ -825,6 +825,7 @@ class _AgentChatViewState extends State<AgentChatView>
                     ),
                   )
                 : ListView.builder(
+                  addAutomaticKeepAlives: false,
                     reverse: true,
                     padding: const EdgeInsets.all(12),
                     itemCount: _messages.length,

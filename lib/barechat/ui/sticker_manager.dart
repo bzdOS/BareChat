@@ -27,6 +27,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:barechat/barechat/generated/design_icons.g.dart';
 import 'package:barechat/barechat/ui/widgets/bc_icon.dart';
+import 'package:barechat/barechat/ui/widgets/unkept_row.dart';
 
 class BCStickerManager extends StatefulWidget {
   final void Function(String mxcUrl)? onSend;
@@ -836,6 +837,7 @@ class _BCStickerManagerState extends State<BCStickerManager> {
                           ),
                         )
                       : GridView.builder(
+                        addAutomaticKeepAlives: false,
                           padding: const EdgeInsets.all(8),
                           gridDelegate:
                               const SliverGridDelegateWithFixedCrossAxisCount(
@@ -1010,6 +1012,7 @@ class _BCStickerManagerState extends State<BCStickerManager> {
                         SizedBox(
                           height: 64,
                           child: ListView(
+                            addAutomaticKeepAlives: false,
                             scrollDirection: Axis.horizontal,
                             padding: const EdgeInsets.symmetric(horizontal: 8),
                             children: _recent.map((url) {
@@ -1106,6 +1109,7 @@ class _BCStickerManagerState extends State<BCStickerManager> {
                         SizedBox(
                           height: 64,
                           child: ListView(
+                            addAutomaticKeepAlives: false,
                             scrollDirection: Axis.horizontal,
                             padding: const EdgeInsets.symmetric(horizontal: 8),
                             children: _saved.map((url) {
@@ -1343,6 +1347,7 @@ class _BCStickerManagerState extends State<BCStickerManager> {
                                     ),
                                   Expanded(
                                     child: GridView.builder(
+                                      addAutomaticKeepAlives: false,
                                       padding: const EdgeInsets.all(8),
                                       gridDelegate:
                                           const SliverGridDelegateWithFixedCrossAxisCount(
@@ -1502,21 +1507,23 @@ class _BCManagePacksDialogState extends State<BCManagePacksDialog> {
                   },
                   children: [
                     for (final p in _packs)
-                      ListTile(
+                      BCUnkeptRow(
                         key: ValueKey(p.name),
-                        leading: const BCIcon(BCIcons.grip),
-                        title: Text(
-                          p.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(
-                          l10n.stickerCountLabel(p.stickers.length),
-                        ),
-                        trailing: IconButton(
-                          icon: const BCIcon(BCIcons.trash),
-                          tooltip: l10n.deletePackTooltip,
-                          onPressed: () => _delete(p.name),
+                        child: ListTile(
+                          leading: const BCIcon(BCIcons.grip),
+                          title: Text(
+                            p.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(
+                            l10n.stickerCountLabel(p.stickers.length),
+                          ),
+                          trailing: IconButton(
+                            icon: const BCIcon(BCIcons.trash),
+                            tooltip: l10n.deletePackTooltip,
+                            onPressed: () => _delete(p.name),
+                          ),
                         ),
                       ),
                   ],

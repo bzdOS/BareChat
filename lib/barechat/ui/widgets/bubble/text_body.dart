@@ -98,6 +98,7 @@ extension BubbleTextBody on BCMessageBubbleInputs {
                 ),
               )
             : ExpandableText(
+                storageId: event.id,
                 text: displayBody,
                 maxLines:
                     AppState().doubleOf(
@@ -282,6 +283,7 @@ extension BubbleTextBody on BCMessageBubbleInputs {
                         l10n?.chatViewCopyPlainTextTooltip ??
                         'Copy plain text',
                     child: ExpandableText(
+                      storageId: event.id,
                       text: displayBody,
                       maxLines:
                           AppState().doubleOf(

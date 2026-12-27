@@ -256,6 +256,7 @@ class _BCShareTargetPageState extends State<BCShareTargetPage> {
             child: rooms.isEmpty
                 ? Center(child: Text(l10n.shareTargetNoMatchingRooms))
                 : ListView.builder(
+                  addAutomaticKeepAlives: false,
                     itemCount: rooms.length,
                     itemBuilder: (context, i) {
                       final r = rooms[i];

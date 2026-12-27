@@ -34,6 +34,7 @@ import 'package:barechat/barechat/agent/ui/agent_list_entry.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
 import 'package:barechat/barechat/ui/widgets/burst_coalescer.dart';
 import 'package:barechat/barechat/ui/widgets/chat_list_item.dart';
+import 'package:barechat/barechat/ui/widgets/unkept_row.dart';
 import 'package:barechat/barechat/ui/widgets/dialogs.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/utils/platform_infos.dart';
@@ -2611,6 +2612,7 @@ class BCChatListController extends BCChatListState
     };
     return [
       SliverList.builder(
+        addAutomaticKeepAlives: false,
         itemCount: listItems.length,
         itemBuilder: (context, index) => listItems[index],
         findChildIndexCallback: (key) => places[key],
@@ -2670,30 +2672,32 @@ class BCChatListController extends BCChatListState
       itemBuilder: (context, index) {
         final room = roomsInOrder[index];
         final isInvite = room.membership == BCMembership.invite;
-        return ListTile(
+        return BCUnkeptRow(
           key: ValueKey(room.id),
-          contentPadding: EdgeInsets.zero,
-          title: BCChatListItem(
-            room: room,
-            onTap: () => onChatTap(room),
-            highlight: _searchQuery,
-            onAccept: isInvite ? () => _acceptInvite(room) : null,
-            onDecline: isInvite ? () => _declineInvite(room) : null,
-            onInviteInfo: isInvite ? () => _showInviteInfo(room) : null,
-            notificationCountOverride: room.isSpace
-                ? _notificationCountFor(room)
-                : null,
-            hasUnreadOverride: room.isSpace ? _isUnread(room) : null,
-            folder: _app.folderOf(room.id),
-            keyboardHighlighted: room.id == _highlightedSearchRoomId,
-            presence: _dmPresence[room.id],
-            disambiguator: disambiguators[room.id],
-          ),
-          trailing: ReorderableDragStartListener(
-            index: index,
-            child: const Padding(
-              padding: EdgeInsets.only(right: 8),
-              child: BCIcon(BCIcons.grip),
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: BCChatListItem(
+              room: room,
+              onTap: () => onChatTap(room),
+              highlight: _searchQuery,
+              onAccept: isInvite ? () => _acceptInvite(room) : null,
+              onDecline: isInvite ? () => _declineInvite(room) : null,
+              onInviteInfo: isInvite ? () => _showInviteInfo(room) : null,
+              notificationCountOverride: room.isSpace
+                  ? _notificationCountFor(room)
+                  : null,
+              hasUnreadOverride: room.isSpace ? _isUnread(room) : null,
+              folder: _app.folderOf(room.id),
+              keyboardHighlighted: room.id == _highlightedSearchRoomId,
+              presence: _dmPresence[room.id],
+              disambiguator: disambiguators[room.id],
+            ),
+            trailing: ReorderableDragStartListener(
+              index: index,
+              child: const Padding(
+                padding: EdgeInsets.only(right: 8),
+                child: BCIcon(BCIcons.grip),
+              ),
             ),
           ),
         );

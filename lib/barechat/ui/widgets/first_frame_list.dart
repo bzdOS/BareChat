@@ -59,6 +59,9 @@ class _BCFirstFrameListState extends State<BCFirstFrameList> {
   double? _extent;
   bool _stepQueued = false;
 
+  /// What rows remember while they are away (an opened long message).
+  final _rowStorage = PageStorageBucket();
+
   /// Kept between the widening frames: a new delegate would build every row again.
   late SliverChildBuilderDelegate _delegate = _newDelegate();
 
@@ -66,6 +69,7 @@ class _BCFirstFrameListState extends State<BCFirstFrameList> {
     widget.itemBuilder,
     childCount: widget.itemCount,
     findChildIndexCallback: widget.findChildIndexCallback,
+    addAutomaticKeepAlives: false,
   );
 
   @override
@@ -101,14 +105,17 @@ class _BCFirstFrameListState extends State<BCFirstFrameList> {
   }
 
   @override
-  Widget build(BuildContext context) => ListView.custom(
-    controller: widget.controller,
-    reverse: true,
-    scrollCacheExtent: _extent == null
-        ? null
-        : ScrollCacheExtent.pixels(_extent!),
-    padding: widget.padding,
-    semanticChildCount: widget.itemCount,
-    childrenDelegate: _delegate,
+  Widget build(BuildContext context) => PageStorage(
+    bucket: _rowStorage,
+    child: ListView.custom(
+      controller: widget.controller,
+      reverse: true,
+      scrollCacheExtent: _extent == null
+          ? null
+          : ScrollCacheExtent.pixels(_extent!),
+      padding: widget.padding,
+      semanticChildCount: widget.itemCount,
+      childrenDelegate: _delegate,
+    ),
   );
 }

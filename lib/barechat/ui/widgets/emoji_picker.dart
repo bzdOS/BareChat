@@ -156,6 +156,7 @@ class BCEmojiPickerState extends State<BCEmojiPicker> {
     return SizedBox(
       height: 36,
       child: ListView.builder(
+        addAutomaticKeepAlives: false,
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         itemCount: keys.length,
@@ -303,6 +304,7 @@ class BCEmojiPickerState extends State<BCEmojiPicker> {
     bool active = true,
   }) {
     return GridView.builder(
+      addAutomaticKeepAlives: false,
       padding: const EdgeInsets.all(8),
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),

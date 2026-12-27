@@ -163,6 +163,7 @@ class _BCRecentFilesPickerState extends State<BCRecentFilesPicker> {
                       ),
                     )
                   : ListView.builder(
+                    addAutomaticKeepAlives: false,
                       shrinkWrap: true,
                       itemCount: filtered.length,
                       itemBuilder: (context, i) {

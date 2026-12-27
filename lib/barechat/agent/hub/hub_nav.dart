@@ -109,6 +109,7 @@ class HubNav extends StatelessWidget {
         title,
         lines.join('\n'),
         ListView(
+          addAutomaticKeepAlives: false,
           shrinkWrap: true,
           children: [
             for (final line in lines)
