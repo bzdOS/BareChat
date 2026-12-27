@@ -3096,6 +3096,19 @@ impl QueueStorage {
         for dependent in canonicalized_dependent_requests {
             let dependent_id = dependent.own_transaction_id.clone();
 
+            // `mark_as_sent` marks the dependents and then removes the request, in two
+            // writes. A client closed between them leaves a request that was sent; its
+            // media is gone from the cache once the dependent is applied, so it would be
+            // wedged at the head of the queue and nothing after it would ever be sent.
+            if dependent.parent_key.is_some()
+                && store
+                    .remove_send_queue_request(&self.room_id, &dependent.parent_transaction_id)
+                    .await
+                    .map_err(RoomSendQueueStorageError::StateStoreError)?
+            {
+                debug!(txn_id = %dependent.parent_transaction_id, "removed a request that had been sent");
+            }
+
             match self.try_apply_single_dependent_request(&client, dependent, new_updates).await {
                 Ok(should_remove) => {
                     if should_remove {

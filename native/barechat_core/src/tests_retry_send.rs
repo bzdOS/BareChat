@@ -362,6 +362,7 @@ mod retry_pending_send_tests {
         Queued,
         Uploading,
         UploadMarkedRequestStays,
+        SentUploadStays,
         UploadDone,
         RequestGoneDependentWaits,
         RequestGoneUnnoted,
@@ -371,9 +372,9 @@ mod retry_pending_send_tests {
         KeptWhileSendingEvent,
     }
 
-    const POINTS: [Point; 12] = [
+    const POINTS: [Point; 13] = [
         Point::NotedOnly, Point::UploadRequestOnly, Point::Queued, Point::Uploading,
-        Point::UploadMarkedRequestStays, Point::UploadDone, Point::RequestGoneDependentWaits,
+        Point::UploadMarkedRequestStays, Point::SentUploadStays, Point::UploadDone, Point::RequestGoneDependentWaits,
         Point::RequestGoneUnnoted, Point::EventQueuedDependentStays, Point::SendingEvent,
         Point::KeptWhileQueued, Point::KeptWhileSendingEvent,
     ];
@@ -426,9 +427,18 @@ mod retry_pending_send_tests {
                     let records = c.state_store();
                     let upload = records.load_send_queue_requests(room.room_id()).await.unwrap()[0]
                         .transaction_id.clone();
-                    if point == Point::UploadRequestOnly {
+                    // What a store of an earlier version was left with: the message
+                    // went, its upload stays and nothing waits for it.
+                    if point == Point::SentUploadStays {
+                        crate::media_reconcile::unmark(&db, txn);
+                    }
+                    if matches!(point, Point::UploadRequestOnly | Point::SentUploadStays) {
                         for d in records.load_dependent_queued_requests(room.room_id()).await.unwrap() {
                             records.remove_dependent_queued_request(room.room_id(), &d.own_transaction_id).await.unwrap();
+                        }
+                        if point == Point::SentUploadStays {
+                            records.update_send_queue_request_status(room.room_id(), &upload,
+                                Some(matrix_sdk::QueueWedgeError::MissingMediaContent)).await.unwrap();
                         }
                         return;
                     }
@@ -507,19 +517,22 @@ mod retry_pending_send_tests {
                 let addr = barechat_init(db.as_ptr(), std::ptr::null()) as usize;
                 let before = st2.puts.lock().unwrap().len();
                 assert_eq!(barechat_sync_start(addr as *mut BareChatClient, std::ptr::null()), 0);
+                let gone = point == Point::SentUploadStays;
                 let unsent = matches!(point, Point::NotedOnly | Point::UploadRequestOnly
                     | Point::RequestGoneDependentWaits | Point::RequestGoneUnnoted
                     | Point::KeptWhileQueued | Point::KeptWhileSendingEvent);
                 let settled = (0..HANG_GUARD_TRIES).any(|_| {
                     std::thread::sleep(Duration::from_millis(100));
                     let now = listed(addr, &dir);
-                    if unsent { now.iter().any(|e| e["wedged"] == true) }
+                    if gone { now.is_empty() }
+                    else if unsent { now.iter().any(|e| e["wedged"] == true) }
                     else { st2.puts.lock().unwrap().len() > before && now.is_empty() }
                 });
                 std::thread::sleep(Duration::from_millis(500));
                 let now = listed(addr, &dir);
                 let mut said = String::new();
                 if !settled { said = format!("not settled: asked={:?} listed={now:?}", asked(&st2)); }
+                else if gone { if !asked(&st2).is_empty() { said = format!("sent again: {:?}", asked(&st2)); } }
                 else if unsent {
                     let retry = point != Point::NotedOnly;
                     if now.len() != 1 || now[0]["transaction_id"] != TXN || now[0]["can_retry"] != retry {
@@ -552,6 +565,20 @@ mod retry_pending_send_tests {
                     }
                 } else if asked(&st2) != [TXN.to_owned()].into() {
                     said = format!("asked={:?}", asked(&st2));
+                }
+                // Whatever became of the file, the next message of the room goes.
+                let (c, rt) = client_of(addr);
+                let left = rt.block_on(async {
+                    let id = RoomId::parse(ROOM).unwrap();
+                    c.get_room(&id).unwrap().send_queue()
+                        .send_raw_with_txn(text_content("after"), "m.room.message".into(), Some("txn-after".to_string().into()))
+                        .await.expect("the next message is queued");
+                    until(|| asked(&st2).contains("txn-after")).await;
+                    tokio::time::sleep(Duration::from_millis(300)).await;
+                    c.state_store().load_send_queue_requests(&id).await.unwrap()
+                });
+                if !asked(&st2).contains("txn-after") || !left.is_empty() {
+                    said = format!("{said} the next message: asked={:?} left={left:?}", asked(&st2));
                 }
                 (addr, said)
             }).await.unwrap();

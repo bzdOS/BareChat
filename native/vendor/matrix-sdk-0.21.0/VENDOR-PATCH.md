@@ -31,6 +31,8 @@ BareChat carries a patched copy of `matrix-sdk` 0.21.0 (bumped from 0.18.0).
 
 - **Device list trust** (`client/device_list_trust.rs`, `Client::doubt_device_lists`, `room/mod.rs` `preshare_room_key`): after a break of the connection (a failed sync round, renewed connections, a sleep) a device list answered before it is asked for again before a room key is shared; `query_device_lists` records when each answered query was asked; `allow_unanswered_device_lists` lets a room through when the caller's hold limit ends. Guarded by `barechat_core` `tests_send_queue_resume` (`a_text_typed_*`).
 
+- **A sent request does not come back** (`send_queue/mod.rs`, `apply_dependent_requests`): `mark_as_sent` marks the dependents and removes the request in two writes; a client closed between them left an upload that had been made at the head of the queue, wedged for want of its media, and the room sent nothing more. A dependent with a parent key means the parent was sent: the parent is removed first. Guard test `a_client_closed_at_any_point_of_a_file_send_leaves_no_stuck_entry`.
+
 ## libolm-compat
 0.21 dropped vodozemac `libolm-compat`. Not re-enabled. See crypto VENDOR-PATCH.md.
 

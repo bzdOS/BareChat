@@ -184,6 +184,26 @@ pub(crate) async fn reconcile(db: &str, key: Option<&[u8; 32]>, client: &Client)
             }
             unmark(db, &txn);
         }
+        remove_uploads_for_nothing(client, id).await;
+    }
+}
+
+/// An upload that no message waits for any more: the message was sent from a
+/// store whose client was closed before the upload left the queue. It cannot be
+/// made again (its bytes were let go), and it held up every later message of
+/// the room without being shown. Stores of 0.7.0 and earlier may hold one.
+async fn remove_uploads_for_nothing(client: &Client, room: &ruma::RoomId) {
+    let store = client.state_store();
+    // Read again: the pass above may have removed records.
+    let Ok(requests) = store.load_send_queue_requests(room).await else { return };
+    let Ok(dependents) = store.load_dependent_queued_requests(room).await else { return };
+    for r in &requests {
+        if let QueuedRequestKind::MediaUpload { related_to, .. } = &r.kind
+            && !dependents.iter().any(|d| own_id(d) == related_to.as_str())
+            && !crate::media_send::is_unqueued(related_to.as_str())
+        {
+            let _ = store.remove_send_queue_request(room, &r.transaction_id).await;
+        }
     }
 }
 
