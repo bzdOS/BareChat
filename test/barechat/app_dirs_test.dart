@@ -12,9 +12,13 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 
 /// What path_provider answers: null is what it says when the program is missing.
 class _Paths extends PathProviderPlatform {
-  _Paths(this.documents, this.downloads);
+  _Paths(this.documents, this.downloads, {this.temporary});
   final String? documents;
   final String? downloads;
+  final String? temporary;
+
+  @override
+  Future<String?> getTemporaryPath() async => temporary;
 
   @override
   Future<String?> getApplicationDocumentsPath() async => documents;
@@ -88,4 +92,13 @@ void main() {
     },
     skip: Platform.isLinux,
   );
+
+  test('a temporary directory the system only names is made', () async {
+    final caches = '${home.path}/Library/Caches/im.example.app';
+    PathProviderPlatform.instance = _Paths(null, null, temporary: caches);
+    expect(Directory(caches).existsSync(), isFalse);
+    final given = await AppDirs.temporary();
+    expect(given.path, caches);
+    expect(given.existsSync(), isTrue);
+  });
 }

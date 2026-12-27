@@ -24,7 +24,7 @@ class AppDirs {
       (await _once('support', getApplicationSupportDirectory))!;
 
   static Future<Directory> temporary() async =>
-      (await _once('temporary', getTemporaryDirectory))!;
+      (await _once('temporary', _temporary))!;
 
   /// Null where the platform has no downloads directory.
   static Future<Directory?> downloads() => _once('downloads', _downloads);
@@ -39,6 +39,11 @@ class AppDirs {
   /// The process environment; replaced by tests.
   @visibleForTesting
   static Map<String, String>? environment;
+
+  /// On macOS the answer is the app's own folder among the caches, and the
+  /// system does not make it: on a new install it is not there.
+  static Future<Directory?> _temporary() async =>
+      (await getTemporaryDirectory()).create(recursive: true);
 
   static Future<Directory?> _documents() async {
     try {

@@ -85,4 +85,37 @@ void main() {
       expect(removed, 0);
     });
   });
+
+  group('TempCleanup.openedDir', () {
+    late Directory home;
+    setUp(() {
+      home = Directory.systemTemp.createTempSync('bc_opened_dir_test');
+    });
+    tearDown(() async {
+      await TempCleanup.forgetOpened();
+      home.deleteSync(recursive: true);
+    });
+
+    test('the caches the system cleared while the app runs', () async {
+      final caches = Directory('${home.path}/caches')..createSync();
+      final first = await TempCleanup.openedDir(caches);
+      caches.deleteSync(recursive: true);
+      final second = await TempCleanup.openedDir(caches);
+      expect(second.path, isNot(first.path));
+      expect(second.existsSync(), isTrue);
+      expect((await TempCleanup.openedDir(caches)).path, second.path);
+    });
+
+    test('a failure is not remembered', () async {
+      final place = '${home.path}/taken';
+      final inTheWay = File(place)..writeAsStringSync('x');
+      await expectLater(
+        TempCleanup.openedDir(Directory(place)),
+        throwsA(isA<FileSystemException>()),
+      );
+      inTheWay.deleteSync();
+      final dir = await TempCleanup.openedDir(Directory(place));
+      expect(dir.existsSync(), isTrue);
+    });
+  });
 }

@@ -37,7 +37,20 @@ class TempCleanup {
       if (dir.existsSync()) return dir;
     }
     _openedParent = temporary.path;
-    return _opened = temporary.createTemp('bc_open-').then(_close);
+    final making = _opened = _make(temporary);
+    try {
+      return await making;
+    } catch (_) {
+      // A failure is not a directory: the next file asks again.
+      if (identical(_opened, making)) _opened = null;
+      rethrow;
+    }
+  }
+
+  /// The system may clear its caches while the app runs, [temporary] with them.
+  static Future<Directory> _make(Directory temporary) async {
+    await temporary.create(recursive: true);
+    return _close(await temporary.createTemp('bc_open-'));
   }
 
   /// The new directory, closed to everyone but its owner: Dart makes it open
