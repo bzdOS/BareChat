@@ -39,6 +39,16 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "Microsoft Corporation"
 SPDX-License-Identifier = "MIT"
 
+# flutter_secure_storage_windows 4.1.0, vendored as a local fork (see its
+# PATCH.md). BSD-3-Clause; the copyright line is the one in its LICENSE file.
+[[annotations]]
+path = [
+    "third_party/flutter_secure_storage_windows/**"
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2017 German Saprykin"
+SPDX-License-Identifier = "BSD-3-Clause"
+
 # flutter_webrtc 1.6.0, vendored as a local fork (see its PATCH.md). The package
 # is MIT licensed; the copyright line is the one in its LICENSE file. Files
 # that carry another license in their own header are annotated separately

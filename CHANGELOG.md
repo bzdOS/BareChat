@@ -140,6 +140,10 @@ AI chats and reminders, and fixes for people with more than one account.
 
 ### Fixed
 
+- On Windows the app could lose the key to its own storage while signing in for
+  the first time. After the next start it then said "BareChat could not start",
+  and the sign-in and the message keys on that computer were gone. The key is
+  now written safely and checked at once.
 - With the app in Esperanto, Interlingua, Interlingue, Kabyle, Cantonese or
   Tibetan, messages and the chat list could not be drawn. Now they are, with
   dates and built-in buttons in a close language where one's own is missing.

@@ -213,6 +213,7 @@ dev_dependencies:
   audioplayers_platform_interface: ^7.2.0
   flutter_image_compress_platform_interface: ^1.1.0
   flutter_secure_storage_platform_interface: ^2.0.3
+  flutter_secure_storage_windows: ^4.1.0
   image_picker_linux: ^0.2.2
   plugin_platform_interface: ^2.1.8
   record_platform_interface: ^2.1.0
@@ -369,3 +370,9 @@ dependency_overrides:
   # exact change and the condition for removing this override).
   flutter_webrtc:
     path: third_party/flutter_webrtc
+  # Windows, a lost store key: local fork of flutter_secure_storage_windows
+  # 4.1.0. Its calls did not take turns on the one file that holds every secret
+  # (see third_party/flutter_secure_storage_windows/PATCH.md for the loss, the
+  # exact change and the condition for removing this override).
+  flutter_secure_storage_windows:
+    path: third_party/flutter_secure_storage_windows

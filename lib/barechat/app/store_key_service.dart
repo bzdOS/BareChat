@@ -176,7 +176,12 @@ class StoreKeyService {
     if (existing != null) return existing;
 
     final key = _generateKey(randomB64: randomB64 ?? _randomB64);
-    await _storage.write(key: secureStorageKeyFor(dbPath), value: key);
+    final name = secureStorageKeyFor(dbPath);
+    await _storage.write(key: name, value: key);
+    // Data encrypted with a key that was not kept is lost at the next start.
+    if (await _storage.read(key: name) != key) {
+      throw StateError('the secure storage did not keep the store key');
+    }
     return key;
   }
 
