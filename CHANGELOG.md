@@ -140,6 +140,7 @@ AI chats and reminders, and fixes for people with more than one account.
 
 ### Fixed
 
+- A message to the chat you have open no longer shows a notice over that chat.
 - On Windows the app could lose the key to its own storage while signing in for
   the first time. After the next start it then said "BareChat could not start",
   and the sign-in and the message keys on that computer were gone. The key is

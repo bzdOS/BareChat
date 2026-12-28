@@ -128,7 +128,7 @@ functions:
   # JSON {"ok":true,"rev":N,"state":{...}} or {"ok":false,"error":"..."}.
   # Generated as RustSdkBackend.chatListState(configJson): the decoded map.
   # REQ-PUSH-002: should the in-app "new message" banner show for this update
-  # of the list? rows_json: [{id, membership, is_muted, notification_count}].
+  # of the list? rows_json: [{id, membership, is_muted, on_screen, notification_count}].
   # JSON {"room_id":"!x","kind":"new_message"}, {} for none, or
   # {"ok":false,"error":"..."}. Generated as RustSdkBackend.chatListBanner (the decoded map).
   - name: barechat_chat_list_banner

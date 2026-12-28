@@ -19,6 +19,8 @@
 // constraint). WHETHER a banner shows (grown count, first sight of a room,
 // muted, 4 s burst cooling, invites) is the core's decision and is tested in
 // native/barechat_core/src/tests_chat_list_banner.rs.
+import 'dart:convert';
+
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -131,4 +133,17 @@ void main() {
       expect(text, contains('New message'));
     },
   );
+
+  test('the core is told which room is on screen', () {
+    final rows =
+        jsonDecode(
+              bannerRowsJson([
+                BCRoom('!a:localhost', notificationCount: 1),
+                BCRoom('!b:localhost', notificationCount: 2),
+              ], onScreen: '!a:localhost'),
+            )
+            as List;
+    expect(rows.map((r) => r['on_screen']), [true, false]);
+    expect(rows.map((r) => r['notification_count']), [1, 2]);
+  });
 }

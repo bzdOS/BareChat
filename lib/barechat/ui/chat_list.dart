@@ -88,6 +88,19 @@ class BCChatList extends StatefulWidget {
   BCChatListController createState() => BCChatListController();
 }
 
+/// What the core's banner decision (chat_list_banner.rs) needs of every room;
+/// [onScreen] is the room whose chat is open.
+String bannerRowsJson(List<BCRoom> rooms, {String? onScreen}) => jsonEncode([
+  for (final r in rooms)
+    {
+      'id': r.id,
+      'membership': r.membership.name,
+      'is_muted': r.isMuted,
+      'on_screen': r.id == onScreen,
+      'notification_count': r.notificationCount,
+    },
+]);
+
 /// purpose: The in-app SnackBar text for [room]'s newly-arrived message
 /// (REQ-PUSH-002). Whether a banner shows at all (grown count, muted, burst
 /// cooling) is the core's decision (chat_list_banner.rs); this only words it.
@@ -1473,15 +1486,7 @@ class BCChatListController extends BCChatListState
     final Map<String, dynamic> answer;
     try {
       answer = await core.chatListBanner(
-        jsonEncode([
-          for (final r in rooms)
-            {
-              'id': r.id,
-              'membership': r.membership.name,
-              'is_muted': r.isMuted,
-              'notification_count': r.notificationCount,
-            },
-        ]),
+        bannerRowsJson(rooms, onScreen: _app.activeRoomId),
       );
     } catch (e) {
       debugPrint('BCChatList: core banner decision unavailable: $e');

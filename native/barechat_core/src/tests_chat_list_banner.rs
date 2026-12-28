@@ -10,7 +10,7 @@ use crate::chat_list_banner::{banner_decide, banner_json, BannerRow, BannerState
 use crate::client_types::AccountState;
 
 fn row(id: &str, membership: &str, muted: bool, n: u32) -> BannerRow {
-    BannerRow { id: id.into(), membership: membership.into(), is_muted: muted, notification_count: n }
+    BannerRow { id: id.into(), membership: membership.into(), is_muted: muted, on_screen: false, notification_count: n }
 }
 
 /// A state that has already seen `!a` at 0 unread.
@@ -36,6 +36,17 @@ fn a_room_seen_for_the_first_time_does_not_fire() {
 fn a_muted_room_shows_no_banner() {
     let mut st = seeded();
     assert_eq!(banner_decide(&mut st, &[row("!a", "join", true, 1)], 10_000), None);
+}
+
+#[test]
+fn the_room_on_screen_shows_no_banner_and_quiets_no_other() {
+    let mut st = BannerState::default();
+    let open = |n| BannerRow { on_screen: true, ..row("!a", "join", false, n) };
+    banner_decide(&mut st, &[open(0), row("!b", "join", false, 0)], 0);
+    assert_eq!(banner_decide(&mut st, &[open(1), row("!b", "join", false, 0)], 10_000), None);
+    assert_eq!(banner_decide(&mut st, &[open(1), row("!b", "join", false, 1)], 10_500), Some("!b".into()));
+    // Closed again: what was read on screen is not news.
+    assert_eq!(banner_decide(&mut st, &[row("!a", "join", false, 1), row("!b", "join", false, 1)], 20_000), None);
 }
 
 #[test]

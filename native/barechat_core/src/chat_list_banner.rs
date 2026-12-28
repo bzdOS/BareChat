@@ -11,7 +11,8 @@
 //!   Rules: only joined rooms are considered; a room is a candidate when its
 //!   unread count grew against the previous count the core saw (a room never
 //!   seen before is only recorded, it never fires); a muted room never fires and
-//!   never extends the burst; every candidate extends the burst, and the banner
+//!   never extends the burst, and neither does the room on screen: its message
+//!   is being read already; every candidate extends the burst, and the banner
 //!   shows only when the list was quiet for [`QUIET_MS`] before the signal. At
 //!   most one banner per call, so two rooms that grew in the same update give
 //!   one banner (this replaces the old 400 ms debounce timer in Dart).
@@ -31,6 +32,8 @@ pub(crate) struct BannerRow {
     pub id: String,
     pub membership: String,
     pub is_muted: bool,
+    /// The chat the user has open.
+    pub on_screen: bool,
     pub notification_count: u32,
 }
 
@@ -45,7 +48,7 @@ pub(crate) struct BannerState {
 /// purpose: Decides whether to show the "new message" banner for this update
 ///   of the room list, and for which room.
 /// input: `state`: what the previous calls left; `rows`: every room of the list
-///   (id, membership, is_muted, notification_count); `now_ms`: the current time
+///   (id, membership, is_muted, on_screen, notification_count); `now_ms`: the current time
 ///   in ms (a parameter, so tests need no sleep).
 /// output: the id of the room to show a banner for, or None. At most one.
 /// sideEffects: updates `state` (the counts of all joined rooms, the time of the
@@ -60,7 +63,7 @@ pub(crate) fn banner_decide(state: &mut BannerState, rows: &[BannerRow], now_ms:
         }
         let prev = state.counts.get(&r.id).copied();
         let grew = matches!(prev, Some(p) if r.notification_count > p) && r.notification_count > 0;
-        if grew && !r.is_muted {
+        if grew && !r.is_muted && !r.on_screen {
             let cooling = matches!(signal_before, Some(s) if now_ms - s < QUIET_MS);
             state.last_signal_ms = Some(now_ms);
             if !cooling && show.is_none() {
@@ -77,7 +80,7 @@ pub(crate) fn banner_decide(state: &mut BannerState, rows: &[BannerRow], now_ms:
 ///   this update of the chat list (REQ-PUSH-002). Dart passes the rows it shows
 ///   and gets back at most one room; it forms the text itself and shows it.
 /// input: `rows_json`: JSON array of `{id, membership, is_muted,
-///   notification_count}`.
+///   on_screen, notification_count}`.
 /// output: `{"room_id":"!x","kind":"new_message"}` to show a banner, `{}` for
 ///   none, `{"ok":false,"error":"..."}` for malformed input.
 /// sideEffects: updates this account's remembered counts and last-signal time;
