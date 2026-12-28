@@ -91,7 +91,7 @@ pub(crate) fn spawn_member_recount(
         }.await;
         MEMBER_RECOUNT_INFLIGHT.lock().unwrap_or_else(|p| p.into_inner()).remove(&key);
         let Some(room) = fetched else { return };
-        push_room_row(&account, &client, &room, state, unread).await;
+        push_room_row(&account, &client, &room, state, unread, true).await;
     }))
 }
 
@@ -106,20 +106,27 @@ pub(crate) fn spawn_row_refresh(
     unread: Arc<Mutex<UnreadStore>>,
 ) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
-        push_room_row(&account, &client, &room, Some(state), Some(unread)).await;
+        push_room_row(&account, &client, &room, Some(state), Some(unread), true).await;
     })
 }
 
 /// purpose: Build one joined room's row and give it to the core's chat list
 ///   and, when `state` is given, to the slot `barechat_sync_poll` drains.
-async fn push_room_row(
+///   Without `preview` the row says nothing about the latest event, so the one
+///   the tick chose (ignored users left out) stays.
+pub(crate) async fn push_room_row(
     account: &Arc<AccountState>,
     client: &Client,
     room: &Room,
     state: Option<Arc<Mutex<SyncState>>>,
     unread: Option<Arc<Mutex<UnreadStore>>>,
+    preview: bool,
 ) {
     let mut row = room_to_json_async(account, client, room).await;
+    if !preview {
+        row["latest_event"] = serde_json::Value::Null;
+        row["latest_event_time"] = serde_json::json!(0);
+    }
     row["membership"] = serde_json::json!("join");
     if let Some(flag) = room_encrypted_nonblocking(account, client, room) {
         row["is_encrypted"] = serde_json::json!(flag);
@@ -1172,6 +1179,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
         // The way to the server is watched while something waits to be sent;
         // it ends with the loop.
         let link = crate::link_watch::LinkWatch::start(account.clone(), client.clone(), resume_gate.clone());
+        let _receipt_rows = crate::unread::ReceiptRows::start(account.clone(), client.clone(), state.clone(), unread.clone());
         loop {
             let settings = round_settings(was_offline, next.as_deref());
             let round_started = std::time::Instant::now();

@@ -1628,6 +1628,7 @@ room_json_keys:
   - tags
   - pinned_event_ids
   - fully_read
+  - read_marker
   - latest_event
   - latest_event_time
   - joined_at

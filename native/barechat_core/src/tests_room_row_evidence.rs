@@ -142,6 +142,94 @@ mod room_row_evidence_tests {
         json
     }
 
+    fn message(n: u32) -> serde_json::Value {
+        serde_json::json!({
+            "type": "m.room.message", "sender": "@bob:localhost",
+            "event_id": format!("$m{n}"), "origin_server_ts": TS_LAST + n as u64,
+            "content": { "msgtype": "m.text", "body": format!("hello {n}") },
+        })
+    }
+
+    /// One sync answer of a server that sends no unread counts: new messages
+    /// and the event alice's read receipt points at.
+    fn read_up_to(batch: &str, timeline: Vec<serde_json::Value>, receipt: &str) -> String {
+        let state: Vec<_> = base_state().into_iter().filter(|e| e["type"] != "m.room.encryption").collect();
+        let content = serde_json::json!({ receipt: { "m.read": { "@alice:localhost": { "ts": TS_LAST } } } });
+        let room = serde_json::json!({
+            "state": { "events": state },
+            "timeline": { "events": timeline, "limited": false },
+            "ephemeral": { "events": [{ "type": "m.receipt", "content": content }] },
+        });
+        serde_json::json!({ "next_batch": batch, "rooms": { "join": { ROOM: room } } }).to_string()
+    }
+
+    /// One tick's row, as the sync loop finishes it, once the SDK's own count
+    /// (computed behind the sync) has reached `counted`.
+    async fn shown_after_sync(
+        client: &Client, st: &Arc<AccountState>, store: &Mutex<UnreadStore>, counted: u64,
+    ) -> u64 {
+        client.sync_once(SyncSettings::default().timeout(Duration::from_secs(2))).await.expect("sync");
+        let room = client.get_room(&RoomId::parse(ROOM).unwrap()).expect("room");
+        tokio::time::timeout(Duration::from_secs(60), async {
+            while room.num_unread_notifications() != counted {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        }).await.unwrap_or_else(|_| panic!("the SDK counts {}, not {counted}", room.num_unread_notifications()));
+        let mut row = room_to_json_async(st, client, &room).await;
+        finish_unread(store, ROOM, &mut row, &[], "@alice:localhost", true);
+        row["merged_notification_count"].as_u64().expect("merged count")
+    }
+
+    /// Three new messages, then another device reads up to the second.
+    #[tokio::test]
+    async fn a_read_on_another_device_lowers_the_row_count() {
+        let body = Arc::new(Mutex::new(read_up_to("s1", (0..4).map(message).collect(), "$m0")));
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let server = tokio::spawn(serve(listener, body.clone()));
+        let (client, dir) = client_before_sync("partread", &url).await;
+        let st = AccountState::shared();
+        let store = Mutex::new(UnreadStore::default());
+        assert_eq!(shown_after_sync(&client, &st, &store, 3).await, 3);
+        *body.lock().unwrap() = read_up_to("s2", vec![], "$m2");
+        assert_eq!(shown_after_sync(&client, &st, &store, 1).await, 1, "read up to the second of three");
+        server.abort();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The SDK counts behind the sync, so a tick's row can miss a read; the
+    /// receipt watch publishes the row again. No tick builds the second row.
+    #[tokio::test]
+    async fn a_count_the_sdk_changes_is_published_again() {
+        let body = Arc::new(Mutex::new(read_up_to("s1", (0..4).map(message).collect(), "$m0")));
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let server = tokio::spawn(serve(listener, body.clone()));
+        let (client, dir) = client_before_sync("republish", &url).await;
+        let st = AccountState::shared();
+        let store = Arc::new(Mutex::new(UnreadStore::default()));
+        let slot = Arc::new(Mutex::new(SyncState::default()));
+        let _watch = crate::unread::ReceiptRows::start(st.clone(), client.clone(), slot.clone(), store.clone());
+        assert_eq!(shown_after_sync(&client, &st, &store, 3).await, 3);
+        *body.lock().unwrap() = read_up_to("s2", vec![], "$m2");
+        client.sync_once(SyncSettings::default().timeout(Duration::from_secs(2))).await.expect("sync");
+        let published = || -> Option<u64> {
+            let payload = slot.lock().unwrap().result.clone()?;
+            let payload: serde_json::Value = serde_json::from_str(&payload).unwrap();
+            payload["rooms"][0]["merged_notification_count"].as_u64()
+        };
+        tokio::time::timeout(Duration::from_secs(60), async {
+            while published() != Some(1) {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        }).await.unwrap_or_else(|_| panic!("published {:?}, not 1", published()));
+        let row: serde_json::Value = serde_json::from_str(slot.lock().unwrap().result.as_deref().unwrap()).unwrap();
+        assert!(row["rooms"][0]["latest_event"].is_null(), "a count update says nothing about the preview");
+        assert_eq!(row["rooms"][0]["latest_event_time"], 0);
+        server.abort();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[tokio::test]
     async fn encrypted_history_with_summary_is_not_an_empty_row() {
         let j = row("summary", sync_body(Some(3), vec![encrypted(1, TS_LAST - 5000), encrypted(2, TS_LAST)], None)).await;
@@ -267,9 +355,9 @@ mod room_row_evidence_tests {
         }
     }
 
-    /// A signed-in client of `serve_full` that has taken the first sync, with
-    /// the SDK's own request retries off.
-    async fn synced_client(label: &str, url: &str) -> (Client, std::path::PathBuf) {
+    /// A signed-in client with the event cache on and the SDK's own request
+    /// retries off, before its first sync.
+    async fn client_before_sync(label: &str, url: &str) -> (Client, std::path::PathBuf) {
         let dir = std::env::temp_dir().join(format!("bc_row_{label}_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
@@ -281,6 +369,12 @@ mod room_row_evidence_tests {
             tokens: matrix_sdk::SessionTokens { access_token: "tok_tk".into(), refresh_token: None },
         }).await.unwrap();
         let _ = client.event_cache().expect("event cache").subscribe_to_room_generic_updates();
+        (client, dir)
+    }
+
+    /// `client_before_sync` of `serve_full` that has taken the first sync.
+    async fn synced_client(label: &str, url: &str) -> (Client, std::path::PathBuf) {
+        let (client, dir) = client_before_sync(label, url).await;
         client.sync_once(SyncSettings::default().timeout(Duration::from_secs(2))).await.expect("sync");
         (client, dir)
     }

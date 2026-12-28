@@ -74,28 +74,32 @@ pub struct RoomUnread {
     pub notification: u64,
     pub unread: u64,
     pub has_new: bool,
-    pub fully_read: Option<String>,
+    /// The event the user's read receipt points at: what the SDK counts from.
+    pub read_marker: Option<String>,
 }
 
-/// purpose: The unread merge rule, an exact copy of Dart's `RoomStore.merge`
-///   (room_store.dart, the `existing != null` branch). First sight of a room
-///   takes the raw value; a changed read marker is a read reset and takes the
-///   raw value; otherwise both counts stay monotonic (max) and
-///   `has_new = raw.has_new || merged_notification > 0`.
+/// purpose: The unread merge rule of Dart's `RoomStore.merge` (room_store.dart,
+///   the `existing != null` branch). First sight of a room takes the raw value;
+///   a changed read marker is a read reset and takes the raw value; otherwise
+///   both counts stay monotonic (max) and
+///   `has_new = raw.has_new || merged_notification > 0`. A room with nothing
+///   new keeps no unread count: the raw one is taken, so a read room does not
+///   bring its old count back with the next message.
 /// input: previous merged value (None = room not in the store), raw value.
 /// output: the merged value.
 /// sideEffects: none.
 pub fn merge_unread(prev: Option<&RoomUnread>, raw: &RoomUnread) -> RoomUnread {
     let Some(p) = prev else { return raw.clone() };
-    if p.fully_read != raw.fully_read {
+    if p.read_marker != raw.read_marker {
         return raw.clone();
     }
     let notification = raw.notification.max(p.notification);
+    let has_new = raw.has_new || notification > 0;
     RoomUnread {
         notification,
-        unread: raw.unread.max(p.unread),
-        has_new: raw.has_new || notification > 0,
-        fully_read: raw.fully_read.clone(),
+        unread: if has_new { raw.unread.max(p.unread) } else { raw.unread },
+        has_new,
+        read_marker: raw.read_marker.clone(),
     }
 }
 
@@ -128,14 +132,24 @@ pub(crate) fn room_unread_from_json(row: &serde_json::Value) -> RoomUnread {
         notification: row.get("notification_count").and_then(|v| v.as_u64()).unwrap_or(0),
         unread: row.get("unread_count").and_then(|v| v.as_u64()).unwrap_or(0),
         has_new: row.get("has_new_messages").and_then(|v| v.as_bool()).unwrap_or(false),
-        fully_read: row.get("fully_read").and_then(|v| v.as_str()).map(String::from),
+        read_marker: row.get("read_marker").and_then(|v| v.as_str()).map(String::from),
     }
 }
 
-/// Shadow fields: the merged values next to the raw ones. Nothing reads them
-/// yet (stage 1); the raw `notification_count` etc. are untouched.
+/// The number a room shows on its row: the server's count, else, when the
+/// server gives none while the client counted new messages, the client's.
+fn shown_count(m: &RoomUnread) -> u64 {
+    match m.notification {
+        0 if m.has_new => m.unread,
+        n => n,
+    }
+}
+
+/// The merged values next to the raw ones, which stay untouched. The UI and
+/// the chat list model read these; the merged notification count is the number
+/// to show ([`shown_count`]), the store keeps the server's.
 pub(crate) fn write_merged_unread(row: &mut serde_json::Value, m: &RoomUnread) {
-    row["merged_notification_count"] = serde_json::json!(m.notification);
+    row["merged_notification_count"] = serde_json::json!(shown_count(m));
     row["merged_unread_count"] = serde_json::json!(m.unread);
     row["merged_has_new_messages"] = serde_json::json!(m.has_new);
 }
@@ -148,7 +162,7 @@ pub(crate) fn write_merged_unread(row: &mut serde_json::Value, m: &RoomUnread) {
 ///   read on another device) and the local count must not overrule it. Without
 ///   a marker the server has no read position and its 0 means nothing.
 pub(crate) fn server_counts_unknown(raw: &RoomUnread) -> bool {
-    raw.notification == 0 && raw.unread == 0 && raw.fully_read.is_none()
+    raw.notification == 0 && raw.unread == 0 && raw.read_marker.is_none()
 }
 
 /// purpose: Finish the unread part of one JOINED room row of a sync tick:
@@ -172,7 +186,7 @@ pub(crate) fn finish_unread(
     if with_fallback {
         let raw = room_unread_from_json(room_json);
         if server_counts_unknown(&raw) {
-            let fallback = count_unread_from_events(new_events, self_id, raw.fully_read.as_deref());
+            let fallback = count_unread_from_events(new_events, self_id, raw.read_marker.as_deref());
             if fallback > 0 {
                 room_json["notification_count"] = serde_json::json!(fallback);
                 room_json["unread_count"] = serde_json::json!(fallback);
@@ -202,16 +216,89 @@ pub(crate) fn clear_unread(bc: &BareChatClient) {
     bc.unread.lock().unwrap_or_else(|p| p.into_inner()).clear();
 }
 
+/// How long the rows of rooms the SDK reports are collected before they are
+/// compared, so that the tick of the same response has stored its own first.
+const RECEIPT_SETTLE: Duration = Duration::from_millis(300);
+
+// START_RECEIPT_ROWS
+// purpose: The SDK counts unread behind the sync: the tick's row may be built
+//   before a read on another device (or a new message) is counted, and nothing
+//   else rebuilds it. When the SDK reports receipts changed, the row of a room
+//   whose stored count or marker differs is published again.
+// input: the account, its client, the loop's result slot, the unread store.
+// output: a guard; dropping it ends the watch.
+// END_RECEIPT_ROWS
+pub(crate) struct ReceiptRows(tokio::task::JoinHandle<()>);
+
+impl ReceiptRows {
+    pub(crate) fn start(
+        account: Arc<AccountState>,
+        client: Client,
+        state: Arc<Mutex<SyncState>>,
+        unread: Arc<Mutex<UnreadStore>>,
+    ) -> Self {
+        use tokio::sync::broadcast::error::RecvError;
+        let mut updates = client.room_info_notable_update_receiver();
+        Self(tokio::spawn(async move {
+            loop {
+                let mut rooms = std::collections::HashSet::new();
+                let mut next = updates.recv().await;
+                tokio::time::sleep(RECEIPT_SETTLE).await;
+                loop {
+                    match next {
+                        Ok(u) if u.reasons.contains(matrix_sdk_base::RoomInfoNotableUpdateReasons::READ_RECEIPT) => {
+                            rooms.insert(u.room_id);
+                        }
+                        Ok(_) => {}
+                        // Missed reports: every room is compared.
+                        Err(RecvError::Lagged(_)) => {
+                            rooms.extend(client.joined_rooms().iter().map(|r| r.room_id().to_owned()));
+                        }
+                        Err(RecvError::Closed) => return,
+                    }
+                    next = match updates.try_recv() {
+                        Ok(u) => Ok(u),
+                        Err(tokio::sync::broadcast::error::TryRecvError::Lagged(n)) => Err(RecvError::Lagged(n)),
+                        Err(_) => break,
+                    };
+                }
+                for id in rooms {
+                    let Some(room) = client.get_room(&id) else { continue };
+                    if row_is_behind(&unread, &room) {
+                        crate::sync_loop::push_room_row(&account, &client, &room, Some(state.clone()), Some(unread.clone()), false).await;
+                    }
+                }
+            }
+        }))
+    }
+}
+
+impl Drop for ReceiptRows {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
+/// Whether the SDK counts a joined room otherwise than its published row. A
+/// room no tick has published yet is left to the tick.
+fn row_is_behind(store: &Mutex<UnreadStore>, room: &Room) -> bool {
+    let store = store.lock().unwrap_or_else(|p| p.into_inner());
+    let Some(shown) = store.get(room.room_id().as_str()) else { return false };
+    let marker = room.read_receipts().latest_active.map(|r| r.event_id.to_string());
+    matches!(room.state(), matrix_sdk::RoomState::Joined)
+        && (shown.read_marker != marker || shown.unread != room.num_unread_notifications())
+}
+
 #[cfg(test)]
 mod unread_store_tests {
     use super::*;
     use serde_json::json;
 
     fn ru(n: u64, u: u64, h: bool, fr: Option<&str>) -> RoomUnread {
-        RoomUnread { notification: n, unread: u, has_new: h, fully_read: fr.map(String::from) }
+        RoomUnread { notification: n, unread: u, has_new: h, read_marker: fr.map(String::from) }
     }
     fn row(n: u64, u: u64, h: bool, fr: Option<&str>) -> serde_json::Value {
-        json!({"notification_count": n, "unread_count": u, "has_new_messages": h, "fully_read": fr})
+        json!({"notification_count": n, "unread_count": u, "has_new_messages": h, "read_marker": fr})
     }
     fn ev(id: &str, sender: &str) -> serde_json::Value { json!({"event_id": id, "sender": sender}) }
 
@@ -253,7 +340,7 @@ mod unread_store_tests {
     #[test]
     fn struct_has_no_highlight() {
         // exhaustive destructure: adding a highlight field breaks compilation here
-        let RoomUnread { notification: _, unread: _, has_new: _, fully_read: _ } = ru(0, 0, false, None);
+        let RoomUnread { notification: _, unread: _, has_new: _, read_marker: _ } = ru(0, 0, false, None);
     }
 
     /// Parity table: input sequence -> expected sequence, as Dart's
@@ -359,6 +446,25 @@ mod unread_store_tests {
         assert_eq!(r["notification_count"], 0);
         assert_eq!(r["merged_notification_count"], 0);
         assert_eq!(r["merged_has_new_messages"], false);
+    }
+
+    #[test]
+    fn a_server_without_counts_still_numbers_the_row() {
+        // The server sends no unread_notifications at all; the client counted
+        // three new messages. The row carries that number, a read clears it,
+        // and the next message counts from one.
+        let st = Mutex::new(UnreadStore::default());
+        let mut r = row(0, 3, true, None);
+        finish_unread(&st, "!r:s", &mut r, &[], "@me:s", true);
+        assert_eq!(r["merged_notification_count"], 3);
+        assert_eq!(r["notification_count"], 0);
+        let mut read = row(0, 0, false, None);
+        finish_unread(&st, "!r:s", &mut read, &[], "@me:s", true);
+        assert_eq!(read["merged_notification_count"], 0);
+        assert_eq!(read["merged_has_new_messages"], false);
+        let mut next = row(0, 1, true, None);
+        finish_unread(&st, "!r:s", &mut next, &[], "@me:s", true);
+        assert_eq!(next["merged_notification_count"], 1);
     }
 
     #[test]

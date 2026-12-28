@@ -30,6 +30,7 @@ abstract final class RoomJsonKeys {
   static const tags = 'tags';
   static const pinnedEventIds = 'pinned_event_ids';
   static const fullyRead = 'fully_read';
+  static const readMarker = 'read_marker';
   static const latestEvent = 'latest_event';
   static const latestEventTime = 'latest_event_time';
   static const joinedAt = 'joined_at';

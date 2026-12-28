@@ -223,7 +223,7 @@ pub async fn console_view_json(client: &Client, room_id: &str, limit: u64) -> Re
 ///  - unread: the app's own rule in the sync tick: the SDK's
 ///    notification/unread count when non-zero, else the fallback
 ///    `count_unread_from_events` over the room's events with the read marker
-///    (`fully_read`) as cut-off. The app feeds it the sync delta; here the
+///    (`read_marker`) as cut-off. The app feeds it the sync delta; here the
 ///    delta is the last `events_limit` events of `/messages`.
 ///  - preview: `preview_event_from_delta` + `preview_event_value` over the same
 ///    events, restricted to message-like events (the app's chat list ignores
@@ -321,7 +321,7 @@ pub async fn console_rooms_json(client: &Client, events_limit: u64) -> Result<se
         let notif = rj.get("notification_count").and_then(|v| v.as_u64()).unwrap_or(0);
         let unread_sdk = rj.get("unread_count").and_then(|v| v.as_u64()).unwrap_or(0);
         let unread = if server_counts_unknown(&room_unread_from_json(&rj)) {
-            count_unread_from_events(&msgs, &self_id, rj.get("fully_read").and_then(|v| v.as_str()))
+            count_unread_from_events(&msgs, &self_id, rj.get("read_marker").and_then(|v| v.as_str()))
         } else {
             notif.max(unread_sdk)
         };

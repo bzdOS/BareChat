@@ -144,6 +144,9 @@ AI chats and reminders, and fixes for people with more than one account.
   the first time. After the next start it then said "BareChat could not start",
   and the sign-in and the message keys on that computer were gone. The key is
   now written safely and checked at once.
+- The number of unread messages and the Unread filter follow what you have
+  read, here or on another device. They kept the old count until the app was
+  started again.
 - With the app in Esperanto, Interlingua, Interlingue, Kabyle, Cantonese or
   Tibetan, messages and the chat list could not be drawn. Now they are, with
   dates and built-in buttons in a close language where one's own is missing.

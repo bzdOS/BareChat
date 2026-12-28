@@ -70,6 +70,9 @@ pub(crate) fn room_to_json(room: &Room) -> serde_json::Value {
 
     // 0.21: fully_read_event_id() removed; keep None for now (TODO restore)
     let fully_read: Option<String> = None;
+    // The read receipt the client's own counts start from, moved by a read on
+    // any device; the unread store resets on it.
+    let read_marker = room.read_receipts().latest_active.map(|r| r.event_id.to_string());
 
     let mut last_ts: u64 = 0;
     if let Some(ts) = room.latest_event_timestamp() {
@@ -118,6 +121,7 @@ pub(crate) fn room_to_json(room: &Room) -> serde_json::Value {
         "tags": serde_json::Map::new(),
         "pinned_event_ids": pinned,
         "fully_read": fully_read,
+        "read_marker": read_marker,
         "latest_event": last_event_val,
         "latest_event_time": last_ts,
         "member_count": member_count,
