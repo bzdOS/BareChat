@@ -43,6 +43,8 @@ around it in `lib/barechat/`.
 BareChat is a client: the account lives on a Matrix server that you choose, as mail
 does. There is no BareChat server and no account to create with the project.
 
+<img src="docs/screenshots/phone-login.png" width="32%" align="right" alt="The sign-in screen on a phone: homeserver, username, password, and buttons to go on without an account or to the hub">
+
 **You have a Matrix account.** Type your homeserver, your username and password, and
 sign in. If the server signs people in through a browser, use the single sign-on button
 under the form.
@@ -131,6 +133,8 @@ local Ollama or LM Studio). For the OpenAI-style providers the model list is
 loaded from the provider once a key is saved; you can also type a model name.
 Reasoning effort and the reply limit are settings. The model and provider are
 chosen per conversation from the chip in the chat header.
+
+<img src="docs/screenshots/phone-agent.png" width="32%" align="right" alt="A chat with the agent on a phone: it read a chat opened to it, answered, and set a reminder">
 
 **Setting up a key.** Open the app settings and tap *AI agents / API key*, pick a
 provider, paste its key and save. A separate key is kept for each provider. The

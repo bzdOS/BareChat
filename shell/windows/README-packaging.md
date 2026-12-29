@@ -13,9 +13,9 @@ deliberately not wired up yet, and why.
 Read it alongside:
 
 - [`windows/CMakeLists.txt`](CMakeLists.txt) — how the Rust core is built and where the DLL lands
-- [`windows/installer/barechat.iss`](installer/barechat.iss) — the Inno Setup script
-- `msix_config:` in [`../pubspec.yaml`](../pubspec.yaml) — MSIX metadata
-- [`../tool/windows/build.ps1`](../tool/windows/build.ps1) — the one Windows build recipe (incremental, no `flutter clean`); in the guest it runs through `tool/windows/guest_build.py`
+- [`windows/installer/barechat.iss`](../../windows/installer/barechat.iss) — the Inno Setup script
+- `msix_config:` in [`../pubspec.yaml`](../../pubspec.yaml) — MSIX metadata
+- [`../tool/windows/build.ps1`](../../tool/windows/build.ps1) — the one Windows build recipe (incremental, no `flutter clean`); in the guest it runs through `tool/windows/guest_build.py`
 
 ## Status at a glance
 
@@ -35,7 +35,7 @@ Read it alongside:
 1. **Visual Studio 2022** with the *Desktop development with C++* workload
    (MSVC toolset + Windows SDK). Build Tools 2022 is enough — the full IDE is not
    required.
-2. **Flutter 3.44.7** — the version pinned in [`../.tool_versions.yaml`](../.tool_versions.yaml).
+2. **Flutter 3.44.7** — the version pinned in [`../.tool_versions.yaml`](../../.tool_versions.yaml).
    `flutter config --enable-windows-desktop` once.
 3. **Rust stable** via [rustup](https://rustup.rs/), host triple
    `x86_64-pc-windows-msvc`.
@@ -73,7 +73,7 @@ Compress-Archive -Path build\windows\x64\runner\Release\* `
 
 ## Channel 2 — Inno Setup installer
 
-[`installer/barechat.iss`](installer/barechat.iss) packages the same directory
+[`installer/barechat.iss`](../../windows/installer/barechat.iss) packages the same directory
 into a conventional Windows installer: Start Menu entry, optional desktop
 shortcut, Add/Remove Programs entry, uninstaller.
 
@@ -100,7 +100,7 @@ Design decisions worth knowing before you change the script:
 
 ## Channel 3 — MSIX
 
-`msix_config:` in [`../pubspec.yaml`](../pubspec.yaml) drives the
+`msix_config:` in [`../pubspec.yaml`](../../pubspec.yaml) drives the
 [`msix`](https://pub.dev/packages/msix) package:
 
 ```powershell
