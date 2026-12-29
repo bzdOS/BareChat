@@ -34,6 +34,27 @@ around it in `lib/barechat/`.
 
 ---
 
+## First start
+
+BareChat is a client: the account lives on a Matrix server that you choose, as mail
+does. There is no BareChat server and no account to create with the project.
+
+**You have a Matrix account.** Type your homeserver, your username and password, and
+sign in. If the server signs people in through a browser, use the single sign-on button
+under the form.
+
+**You do not have one.** Type the address of a server that lets people register, tap
+**No account? Register**, choose a name and a password. If the server gives out
+registration tokens, there is a field for one. Large public servers such as matrix.org
+do not take registrations from this form: create the account on their site, then sign in
+here. To run a server of your own, see [mrgd](https://github.com/bzdOS/mrgd#run).
+
+**You want only the AI agent or the task hub.** Tap **Continue without an account**.
+You can add an account later.
+
+Then save your **recovery key** when the app offers it. It opens your earlier encrypted
+messages on a new device, and nobody can restore it for you.
+
 ## Privacy
 
 [PRIVACY.md](PRIVACY.md) states what the app stores, what it sends, and to whom
@@ -77,7 +98,8 @@ configured, and PRIVACY.md says exactly what, and how to keep it from happening.
 - 🤖 Built-in AI agents with your own key: several providers and models, reminders,
   reading chats you open to them, sending only after you confirm — see [Agents](#agents)
 - 🗂️ A task hub inside the app: a board of projects and tasks on your own device,
-  optionally shared through a hubd hub — see [Task hub](#task-hub)
+  optionally shared through a hubd hub; its page is a plugin you can change
+  while the app runs — see [Task hub](#task-hub)
 - 🔄 Interoperable with Element, Nheko, NeoChat, and every other Matrix client
 
 ## Agents
@@ -174,19 +196,56 @@ screen, the hub in the side rail or the tabs, or the hub button in the agent
 chat opens your projects and their tasks. The page is a board: work columns with
 review marks, people, pace, machines, reports, the task graph, laws, the journal
 and the hub's resource cards with their links.
-Each device keeps its own copy, readable without a network. What the hub does
-is its plugin, hubd's `plugin/`: the build carries a pinned copy
-([`vendor/hubd-plugin`](native/barechat_core/vendor/hubd-plugin)), and a newer
-version that the hub itself carries takes over at run time.
+Each device keeps its own copy, readable without a network.
 
-The hub can be connected over ssh to a repository served by a
-[hubd](https://github.com/bzdOS/hubd) hub: `scripts/device-gate.sh` there issues
-the connection code, and a hubd node merges what the device sends. A plain git
-hosting service is not enough. On the hub page, paste the connection code (a
-JSON record with the repository address, its host key and a key for this device)
-in one paste. The device then exchanges with that repository after you change
-something, when you open or refresh the hub, and every 30 seconds while the hub
-page is open.
+![The hub page in the light theme: a board of tasks in columns, the dependency graph, laws and the project journal](docs/screenshots/hub-light.png)
+
+### Change the hub while the app runs
+
+The hub page is not compiled into the app. It is a plugin: one Lua file that says what
+the page shows and what its buttons do. The app draws it with its own widgets. Put a
+newer version of that file into your hub, and every connected device switches to it at
+its next exchange: no new build, no app store, no restart.
+
+You need a hub that the app is [connected to](#connect-the-app-to-your-hub). On a machine
+that has the hub (`~/.hubd` by default):
+
+1. Copy the plugin that this app carries, from a clone of this repository:
+
+   ```bash
+   mkdir -p ~/.hubd/plugins/hub
+   cp native/barechat_core/vendor/hubd-plugin/{manifest.toml,hub.lua,widgets.md} ~/.hubd/plugins/hub/
+   ```
+
+2. Change `hub.lua`: the words, the order of the columns, what a card shows. The parts a
+   page can be built from are listed in [`WIDGETS.md`](lib/widgets/hub/WIDGETS.md).
+3. Raise `version` in `manifest.toml`. The app takes only a version newer than its own
+   and than the one it runs.
+4. Commit and sync the hub as you usually do. Open the hub page: it is the new one.
+
+An agent can do all four steps for you: ask it for the page you want.
+
+**If something is wrong with it,** the app keeps the page it had. A new version is first
+tried in a sandbox: it must load, draw the whole hub within limits of memory and time, and
+ask for no more rights than the version the app came with. It cannot reach the network,
+your chats or your files; it reads the hub and writes to it only through the actions it
+declares.
+
+**What still needs a new version of the app:** a kind of widget the app does not have yet.
+
+### Connect the app to your hub
+
+A new hub on this device works by itself. To see the hub your agents write to:
+
+1. On the machine that has the hub, set it up as
+   [hubd describes](https://github.com/bzdOS/hubd/blob/main/docs/self-hosting.md#a-device-that-carries-its-own-hub):
+   the hub is a git repository there, and `scripts/device-gate.sh` issues a connection code
+   for one device. A plain git hosting service is not enough: hubd merges what the device sends.
+2. In the app open the hub page, choose **Connect the fleet hub** and paste the whole code at
+   once. It holds the address, the server's key and a key for this device: treat it as a password.
+
+The device then exchanges with that repository after you change something, when you open or
+refresh the hub, and every 30 seconds while the hub page is open.
 
 The agent reads the hub without asking; adding or changing a task and writing a
 report ask first.
