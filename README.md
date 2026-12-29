@@ -21,9 +21,13 @@ reminders, look at the chats *you* open to it and, only after you confirm, write
 a message for you. The agent is optional: nothing is sent to any model provider
 until you save a key and ask it something. See [Agents](#agents).
 
-![The hub page in the light theme: a board of tasks in columns, the dependency graph, laws and the project journal](docs/screenshots/hub-light.png)
-
 ![A chat in the dark theme: the chat list beside an end-to-end encrypted conversation with a picture, a file and a reply](docs/screenshots/chat-dark.png)
+
+<p>
+<img src="docs/screenshots/phone-chats.png" width="32%" alt="The chat list on a phone: the AI agent, the hub and five chats">
+<img src="docs/screenshots/phone-chat.png" width="32%" alt="An end-to-end encrypted chat on a phone, with a picture, a file and a reply">
+<img src="docs/screenshots/phone-hub.png" width="32%" alt="The task hub on a phone: projects, a board and the dependency graph">
+</p>
 
 It began as a fork of [FluffyChat](https://github.com/krille-chan/fluffychat)
 and keeps its AGPL license, its Matrix feature depth, and much of its UI
